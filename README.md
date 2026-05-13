@@ -8,6 +8,12 @@ The goal is not simply to eliminate enemies.
 
 The goal is to **resolve the crisis with the lowest possible damage**.
 
+<img width="1672" height="941" alt="8320f2ca-ded9-4ea3-89b2-b12e8ddd70dc" src="https://github.com/user-attachments/assets/8b60987b-f174-46dd-b429-84501614efff" />
+
+<img width="1536" height="1024" alt="3dcf7f8f-95c6-4fe4-9208-09a5e8f49781" src="https://github.com/user-attachments/assets/c3d54838-655e-46a1-b1b9-63019ba569db" />
+
+
+
 ---
 
 ## Core Concept
