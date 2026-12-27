@@ -71,10 +71,15 @@ func _camera() -> void:
 	var initial_size := camera.size
 	var anchor := Vector2(2, -2)
 	var cursor := _screen(anchor)
+	# A 2560×1080 window rounds the logical width to 1706. Test the projection
+	# in pixels and measure zoom drift from the actual point under the cursor.
+	var before_zoom := camera.ground_at(cursor)
 	check(camera.projection == Camera3D.PROJECTION_ORTHOGONAL, "Orthographic projection")
+	check(_screen(before_zoom).distance_to(cursor) < 0.5, "Cursor projection within half a pixel")
 	_mouse(cursor, MOUSE_BUTTON_WHEEL_UP, true)
+	_mouse(cursor, MOUSE_BUTTON_WHEEL_UP, false)
 	check(camera.size < initial_size, "Wheel zoom")
-	check(camera.ground_at(cursor).distance_to(anchor) < 0.001, "Zoom stays under cursor")
+	check(camera.ground_at(cursor).distance_to(before_zoom) < 0.001, "Zoom stays under cursor")
 	_mouse(cursor, MOUSE_BUTTON_MIDDLE, true)
 	_motion(cursor + Vector2(40, 30))
 	_mouse(cursor + Vector2(40, 30), MOUSE_BUTTON_MIDDLE, false)
