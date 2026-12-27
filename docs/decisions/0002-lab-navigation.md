@@ -14,4 +14,4 @@ Use Godot's built-in `AStarGrid2D` on the X/Z plane. `LabMap` supplies the board
 
 ## Consequences
 
-The lab can test paths and timing headlessly without a physics step or navmesh bake. Positions snap to the grid. Group placement reserves final destinations, with no dynamic avoidance while moving. Revisit `NavigationRegion3D` and `NavigationAgent3D` when the world needs irregular terrain, moving blockers or multiple levels. Runtime failures and dependency propagation belong to the command graph work.
+The lab can test paths and timing headlessly without a physics step or navmesh bake. Positions snap to the grid. Each actor's current position and pending Move endpoints stay reserved against other actors during planning. A later GO can reuse vacated cells once the current batch finishes. Moving agents can still cross paths. Revisit `NavigationRegion3D` and `NavigationAgent3D` when the world needs irregular terrain, moving blockers or multiple levels. Runtime failures and dependency propagation belong to the command graph work.

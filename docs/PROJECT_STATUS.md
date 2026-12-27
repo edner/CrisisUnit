@@ -17,6 +17,12 @@ The lab supports four selectable agents, group placement, isometric pan and zoom
 
 **Next task** is CU-003, the command graph and its failure and cancellation tests, followed by CU-004 for the timeline.
 
+### PR #2 review fixes
+
+Commit `43e44f9` updates `lab_session.gd`, adds an occupancy regression to `test_lab_session.gd`, and adds the [headless runner](TESTING.md). Move destinations must stay clear of other agents' current positions and pending stops. Vacated cells become available for the next GO. The rule applies to destinations and agents can still cross along their routes.
+
+On Godot 4.8 stable and macOS, the occupancy regression failed against the old implementation and passed with the fix. Import, all three headless suites, the smoke test and the rendered command lab input suite passed with the tracked project settings. The runner returned status 1 when a temporary copy of the world suite logged a script error while reporting zero assertion failures.
+
 ## Foundation history
 Stage: foundation, v0.0.1 command lab. Owner: Edner. Existing public README with two mockup embeds is the original concept, preserved remotely.
 Implemented: four primitive operators; orthographic 3D scene; roster selection; typed abstract command scheduler with parallel actors and sequential dependencies, GO, pause, reset, move/observe/hold demo; basic text queue; headless tests; shared planning and model-neutral workflow.

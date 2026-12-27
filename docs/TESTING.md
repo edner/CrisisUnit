@@ -1,14 +1,15 @@
 # Testing
-From repository root with Godot 4.8 standard installed (use actual executable path if not on PATH):
+Run the import, three headless suites and smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+
 ```sh
-godot --version
-godot --headless --path game --editor --import --quit
-godot --headless --path game --script res://tests/test_command_plan.gd
-godot --headless --path game --script res://tests/test_lab_session.gd
-godot --headless --path game --script res://tests/test_command_lab.gd
-godot --headless --path game --quit-after 10
+sh game/tests/run_headless.sh
+# If Godot is not on PATH:
+GODOT_BIN="/absolute/path/to/Godot" sh game/tests/run_headless.sh
 ```
-The runners exit nonzero on assertion failures. Check logs for script errors as well. The first suite checks scheduler behavior. The second checks obstacle clearance, group validation, route timing and follow-up orders. The third sends input through the viewport to test the camera, selection, HUD and movement.
+
+The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messages even on exit code zero, and requires a successful completion report from each suite. Use this command for automated validation because a direct Godot script invocation can exit successfully after a runtime error.
+
+The suites cover the scheduler, world routing and input through the viewport. The world suite tests that an agent cannot target another agent's occupied cell or pending stop, and that vacated cells become available for the next GO.
 
 ## CU-002 graphical checks
 
