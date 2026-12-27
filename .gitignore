@@ -1,0 +1,14 @@
+.godot/
+.import/
+.export/
+export/
+build/
+dist/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+*.log
+.idea/
+.vscode/

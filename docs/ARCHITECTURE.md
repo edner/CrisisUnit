@@ -1,0 +1,17 @@
+# Architecture
+Godot 4.8 standard + typed GDScript; Compatibility renderer for early performance and portability; no .NET or provider-specific dependencies. 3D orthographic; Blender for original meshes; Git LFS binary sources. Upgrade engine only via ADR and regression.
+## Current
+game/scenes/command_lab.tscn → command_lab.gd (scene + prototype HUD) → command_plan.gd (pure RefCounted scheduler). tests/test_command_plan.gd is independent of rendering.
+## Target modules
+- Domain: typed Order, ActorState, MissionState, Plan, simulation clock, events; no scene/UI dependencies.
+- Command scheduler: validation, graph, shared barriers, cancellation, deterministic event log.
+- World: NavigationRegion3D/NavigationAgent3D, interaction points, query and observation abstraction, original level scenes. Collision/path tests required before production.
+- NPC: finite states for virtual characters, seeded scenario variations, plausibility not real procedures. Observation data separated from hidden state.
+- Presentation: Camera3D, selection, roster, context actions, timeline, objective display, report.
+- Input: action map + ownership switch for optional manual mode, no second camera required initially.
+- Data: typed resources for unit roles, abstract equipment, objectives and scenarios. Stable IDs, versioned data; no secrets.
+- Test: deterministic scheduler, domain assertions, headless load, scenario smoke, visual snapshots and human playtest.
+## Interfaces
+HUD sends intents → controller validates → domain updates → signals/events → HUD + presentation read state. World adapter reports arrival/blocked. Session owns simulation clock; no independent UI timers for game logic. Keep reusable systems separate from content. Prefer small commits and no premature framework.
+## Performance
+Target smooth 60 fps at 1080p on M4 16GB (goal, not measured). Start with primitive meshes; profile actual Metal/Compatibility behavior, memory and navigation. Windows as second target.

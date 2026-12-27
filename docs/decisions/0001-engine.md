@@ -1,0 +1,3 @@
+# ADR 0001 — Godot and model-neutral collaboration
+Status: proposed for owner review (2026-12-26).
+Use Godot 4.8 stable standard (https://godotengine.org/download/archive/4.8-stable/), GDScript typed, Compatibility renderer for early prototyping; desktop first. Compared with Unity/Unreal, smaller dependency surface and text-based scenes suit this solo prototyping workflow. C# may be revisited on demonstrated need; no Unreal migration before vertical slice. Source of truth is Git, not any assistant. Alternatives: Unity for ecosystem, Unreal for visual fidelity; higher setup burden for current MVP. Revisit after CU-008 with real performance data.

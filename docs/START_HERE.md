@@ -1,0 +1,3 @@
+# Start here
+Read [revised plan](DEVELOPMENT_PLAN.md), [shared rules](../AGENTS.md), [status](PROJECT_STATUS.md), [roadmap](../ROADMAP.md), [backlog](BACKLOG.md), [design](GAME_DESIGN.md), [architecture](ARCHITECTURE.md), [command system](COMMAND_SYSTEM.md), [HUD](HUD_SPECIFICATION.md), [NPCs](AI_SYSTEM.md), [art](ART_DIRECTION.md), [AI workflow](AI_WORKFLOW.md), [benchmark](MODEL_BENCHMARK.md) and [testing](TESTING.md).
+Open game/project.godot in Godot 4.8 standard; run F5. Open repository root in Codex and Antigravity. The lab is an initial engineering proof, not a polished game or a remake. The original README remains the historical concept and images.
