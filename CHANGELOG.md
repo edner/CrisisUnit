@@ -1,4 +1,9 @@
 # Changelog
+## Unreleased — CU-003
+- Added typed commands, independent actor queues, saved subgroups, multiple dependencies and synchronized starts.
+- Added conditional waits, timeouts, selective cancellation, failure propagation and a simulation event log.
+- Integrated interrupted moves with navigation and added graph, world and viewport regression coverage.
+
 ## Unreleased — CU-002
 - Added isometric pan and zoom, individual and group selection, and visual route planning in the command lab.
 - Scheduled moves follow the preview around static obstacles. Blocked group orders leave the queue unchanged.

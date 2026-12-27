@@ -1,5 +1,5 @@
 # Testing
-Run the import, three headless suites and smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, four headless suites and smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -9,7 +9,15 @@ GODOT_BIN="/absolute/path/to/Godot" sh game/tests/run_headless.sh
 
 The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messages even on exit code zero, and requires a successful completion report from each suite. Use this command for automated validation because a direct Godot script invocation can exit successfully after a runtime error.
 
-The suites cover the scheduler, world routing and input through the viewport. The world suite tests that an agent cannot target another agent's occupied cell or pending stop, and that vacated cells become available for the next GO.
+The suites cover the original scheduler contract, the command graph, world routing and input through the viewport. The graph suite checks FIFO exclusivity, independent progress, joins and barriers, cycle rejection, deadlines, failure propagation, selective cancellation and matching event sequences across frame sizes. The world suite covers reservation rules, group edits, route failure and replanning from an interrupted position.
+
+## CU-003 graphical checks
+
+1. Select A2 and A4. Save with Shift + F2, select A1, then recall F2. A2 and A4 should be selected.
+2. Press T and C, queue Move, then press B and J. Select A1 and queue Observe. The two moves should share a start ID and the observation should depend on both.
+3. Press GO. After one second both moves should still be waiting. Press G to start them together. Pause before arrival.
+4. Select A2, press X and resume. A2 should stay at the interruption point, its route should disappear and A1's Observe should be cancelled. A4 should finish normally.
+5. Repeat from Reset and withhold G. Expect the condition timeout after the initial delay plus 10 simulation seconds, a failed command and cancellation of the remaining blocked orders.
 
 ## CU-002 graphical checks
 

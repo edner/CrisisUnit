@@ -21,6 +21,14 @@ States must use icons/text in addition to color. HUD must not reveal unobserved 
 | Zoom / recenter | Wheel at cursor or + and − buttons / Center or Home |
 | Plan Move | Left or right click open ground. Queue move targets each agent's training pad |
 | Execute / pause | GO starts drafts. Pause, Resume or Space toggles the clock during execution |
-| Reset | Restore the initial view, selection, queue and agent positions |
+| Reset | Restore the initial view, selection and positions. Clear commands, groups and conditions |
+| Save / recall a subgroup | Shift + F1–F4 saves the selection. An empty selection clears that slot. F1–F4 recalls the saved agents |
+| Delay the next submission | T cycles through 0, 1, 3 and 5 seconds from GO |
+| Set / release a condition | C toggles the next submission's wait for G. G sets the round's release signal. The waiting limit is 10 simulation seconds |
+| Start together | B links the last draft of each selected agent at a single start barrier |
+| Join dependencies | J remembers the last draft of each selected agent. Select the recipient and queue an action to wait for all remembered orders. Press J again before queuing to clear the link |
+| Cancel | X cancels the first pending order of each selected agent. Shift + X cancels the last. Both propagate to dependent orders |
+
+Hover over Commands for shortcuts. T, C and J apply to the next accepted submission. The queue shows one-based order IDs, shared start IDs, delays, conditions, dependencies and failure or cancellation reasons. The advanced timeline is planned for CU-004.
 
 The roster marks selected agents with [x]. Rings and highlighted ID tags follow their positions. Direction arrows and labeled endpoints identify planned paths. Active paths shorten as agents advance. An amber message explains blocked orders. See [planned routes](screenshots/cu-002-routes.png) and [blocked target](screenshots/cu-002-blocked.png).

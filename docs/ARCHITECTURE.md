@@ -3,8 +3,9 @@ Godot 4.8 standard + typed GDScript; Compatibility renderer for early performanc
 ## Current
 `game/scenes/command_lab.tscn` loads `scripts/command_lab.gd`, which handles input, selection and wiring. The remaining modules live under `game/scripts/`.
 
-- `command_plan.gd` owns the scheduler, shared time, order states and dependency checks. It has no scene or pathfinding dependencies.
-- `world/lab_session.gd` validates intents, expands selections into orders and advances positions from scheduler time. `world/lab_map.gd` defines geometry and routing. `world/move_route.gd` samples movement along the planned path. See [ADR 0002](decisions/0002-lab-navigation.md).
+- `command_plan.gd` owns actor queues, the shared simulation clock, conditions and state transitions. It publishes start, completion, failure and cancellation signals. The plan has no scene or pathfinding dependencies.
+- `commands/` contains typed orders and options, named agent groups, event records and graph validation. [ADR 0003](decisions/0003-command-graph.md) describes shared starts and propagation. The [command contract](COMMAND_SYSTEM.md) documents scheduling semantics.
+- `world/lab_session.gd` validates intents, expands selections into orders and advances positions from scheduler time. It checks routes before starting, detects occupied destinations during movement and releases previews on termination. `world/lab_map.gd` defines geometry and routing. `world/move_route.gd` samples the planned path. See [ADR 0002](decisions/0002-lab-navigation.md).
 - `presentation/lab_camera.gd` projects screen input onto the board. `lab_world.gd` builds the greybox and meshes. `lab_overlay.gd` draws paths and selection markers and handles projected hit tests. `lab_hud.gd` emits intents and renders plan state.
 
 [Tests](TESTING.md) cover the scheduler, the scene-independent world and viewport input separately.

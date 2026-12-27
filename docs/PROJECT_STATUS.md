@@ -1,8 +1,25 @@
 # Shared status — 2026-12-27
 
-## CU-002 — World and selection
+## CU-003 — Command graph and synchronization
 
-Implemented locally in `c740080` on `feature/cu-002-world-selection`, based on `develop/holiday-foundation` at `5adfcb5`. Ready for owner review. No merge to main.
+Implemented in `703c6a1` on `develop/holiday-foundation` after the CU-002 merge `ad89a22`. The lab now supports independent queues, saved subgroups, multiple dependencies, shared starts, delays, named conditions, selective cancellation, failure reasons and an in-memory event log. See the [command contract](COMMAND_SYSTEM.md), [controls](HUD_SPECIFICATION.md) and [ADR 0003](decisions/0003-command-graph.md).
+
+Changes span `game/scripts/commands/`, `command_plan.gd`, `command_lab.gd`, `presentation/lab_hud.gd`, `world/lab_session.gd`, `world/lab_map.gd`, the headless runner and the graph, world and viewport suites.
+
+**Validation** on macOS 26.6.2, Apple M4, Godot 4.8.stable.official.6b1d9928d, Compatibility renderer
+
+- Import, all four [headless suites](TESTING.md) with zero failures and ten-frame smoke passed locally and from a clean archive of `703c6a1`. The graph test compared event traces for 0.1 s and 10 s steps.
+- Automated graphical playthrough passed at 1152×720. A2 and A4 started together after release. Cancelling A2 while paused removed its route and cancelled the dependent Observe. A4 resumed and finished independently. See [planned synchronization](screenshots/cu-003-sync.png) and [selective cancellation](screenshots/cu-003-cancel.png).
+
+**Limits** include static geometry, possible crossings in transit, session-only event history and planning between rounds. A cancelled order also cancels its dependent queue suffix. The lab exposes four group slots and one manual release signal. The domain accepts named groups and conditions. Human playtests and Windows validation remain pending.
+
+**Next task** is CU-004 for timeline editing, keyboard access and status feedback.
+
+## Previous milestones
+
+### CU-002 — World and selection
+
+Implemented in `c740080` on `feature/cu-002-world-selection` and merged into `develop/holiday-foundation` by PR #2 at `ad89a22`.
 
 The lab supports four selectable agents, group placement, isometric pan and zoom, click-to-plan movement and previews around six static obstacles. Blocked requests leave the queue intact. GO starts new orders together and preserves completed history. See [controls](HUD_SPECIFICATION.md), [command behavior](COMMAND_SYSTEM.md) and [ADR 0002](decisions/0002-lab-navigation.md).
 
@@ -15,9 +32,7 @@ The lab supports four selectable agents, group placement, isometric pan and zoom
 
 **Limits** include static obstacles and grid-snapped destinations. Agents may cross in transit. Overlaid paths and tags can overlap. No runtime replanning, cancellation or full timeline yet. The scheduler still uses frame deltas and one earlier dependency per order. Human playtests, Windows, exports and performance measurements remain pending.
 
-**Next task** is CU-003, the command graph and its failure and cancellation tests, followed by CU-004 for the timeline.
-
-### PR #2 review fixes
+#### PR #2 review fixes
 
 Commit `43e44f9` updates `lab_session.gd`, adds an occupancy regression to `test_lab_session.gd`, and adds the [headless runner](TESTING.md). Move destinations must stay clear of other agents' current positions and pending stops. Vacated cells become available for the next GO. The rule applies to destinations and agents can still cross along their routes.
 
