@@ -31,6 +31,7 @@ run_suite() {
 
 run_godot --editor --import --quit
 run_suite test_command_plan 'Command plan'
+run_suite test_command_graph 'Command graph'
 run_suite test_lab_session 'Lab session'
 run_suite test_command_lab 'Command lab'
 run_godot --quit-after 10

@@ -6,6 +6,9 @@ const LabCamera = preload("res://scripts/presentation/lab_camera.gd")
 const World = preload("res://scripts/presentation/lab_world.gd")
 const Overlay = preload("res://scripts/presentation/lab_overlay.gd")
 const Hud = preload("res://scripts/presentation/lab_hud.gd")
+const Order = preload("res://scripts/commands/command_order.gd")
+const DELAYS: Array[float] = [0.0, 1.0, 3.0, 5.0]
+const RELEASE := &"release"
 
 var session := Session.new()
 var camera := LabCamera.new()
@@ -17,6 +20,7 @@ var _drag_button := MOUSE_BUTTON_NONE
 var _origin := Vector2.ZERO
 var _additive := false
 var _orders_changed := false
+var _next := Order.Options.new()
 
 
 func _ready() -> void:
@@ -31,6 +35,8 @@ func _ready() -> void:
 	camera.framing_changed.connect(overlay.queue_redraw)
 	session.plan.started.connect(_on_order_changed)
 	session.plan.completed.connect(_on_order_changed)
+	session.plan.cancelled.connect(_on_order_changed)
+	session.plan.failed.connect(_on_order_changed)
 	hud.layer = 2
 	add_child(hud)
 	hud.selected.connect(_select)
@@ -57,6 +63,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera.home()
 		elif event.keycode == KEY_SPACE:
 			_pause()
+		elif event.keycode >= KEY_F1 and event.keycode <= KEY_F4:
+			_group_key("F%d" % (event.keycode - KEY_F1 + 1), event.shift_pressed)
+		elif event.keycode == KEY_X:
+			_cancel_selected(event.shift_pressed)
+		elif event.keycode == KEY_G and session.plan.running:
+			session.plan.set_condition(RELEASE, true)
+			_refresh("Release signal sent.")
+		elif not session.plan.running:
+			_planning_key(event.keycode)
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
@@ -122,19 +137,83 @@ func _zoom(factor: float) -> void:
 	camera.zoom_at(get_viewport().get_visible_rect().size * 0.5, factor)
 
 
+func _group_key(slot: StringName, save: bool) -> void:
+	if save:
+		if selection.is_empty():
+			session.groups.remove(slot)
+			_refresh("Cleared %s." % slot)
+		elif session.groups.define(slot, selection):
+			_refresh("Saved %d agents in %s." % [selection.size(), slot])
+		return
+	var members := session.groups.members(slot)
+	if members.is_empty():
+		_refresh("Empty group. Use Shift + %s to save a selection." % slot)
+		return
+	selection.assign(members)
+	_refresh()
+
+
+func _planning_key(key: Key) -> void:
+	match key:
+		KEY_T:
+			_next.delay = DELAYS[(DELAYS.find(_next.delay) + 1) % DELAYS.size()]
+		KEY_C:
+			_next.condition = RELEASE if _next.condition.is_empty() else &""
+		KEY_J, KEY_B:
+			if key == KEY_J and not _next.dependencies.is_empty():
+				_next.dependencies.clear()
+				_refresh()
+				return
+			var ids: Array[int] = []
+			for actor: int in selection:
+				var queue := session.plan.queue_for(actor)
+				if not queue.is_empty():
+					ids.append(queue[-1])
+			if ids.is_empty() or ids.size() != selection.size():
+				_refresh("Queue an order for each selected agent first.")
+				return
+			if key == KEY_J:
+				_next.dependencies = ids
+			elif not session.plan.synchronize(ids):
+				_refresh("Sync needs at least two independent, unsynced orders.")
+				return
+		_:
+			return
+	_refresh()
+
+
+func _cancel_selected(last: bool) -> void:
+	for actor: int in selection:
+		var queue := session.plan.queue_for(actor)
+		if not queue.is_empty():
+			session.plan.cancel(queue[-1] if last else queue[0])
+	if not session.plan.valid_options(_next):
+		_next.dependencies.clear()
+	_refresh()
+
+
 func _move(screen: Vector2) -> void:
 	if camera.hits_block(screen):
 		_refresh("Route blocked • Choose open ground.")
 		return
-	_refresh(session.queue_move(selection, camera.ground_at(screen)))
+	_submitted(session.queue_move(selection, camera.ground_at(screen), _next))
 
 
 func _queue(action: String) -> void:
-	_refresh(session.queue_action(selection, action))
+	_submitted(session.queue_action(selection, action, _next))
+
+
+func _submitted(error: String) -> void:
+	if error.is_empty():
+		_next = Order.Options.new()
+	_refresh(error)
 
 
 func _go() -> void:
-	session.plan.execute()
+	if not session.plan.execute():
+		_refresh("Cannot start this plan.")
+		return
+	_next = Order.Options.new()
 	_refresh()
 
 
@@ -146,6 +225,7 @@ func _pause() -> void:
 
 func _reset() -> void:
 	session.reset()
+	_next = Order.Options.new()
 	camera.home()
 	_select(0, false)
 
@@ -174,4 +254,4 @@ func _refresh(message: String = "") -> void:
 	_orders_changed = false
 	_sync_units()
 	overlay.selection = selection
-	hud.refresh(session.plan, selection, message)
+	hud.refresh(session.plan, selection, message, _next)

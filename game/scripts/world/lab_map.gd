@@ -54,6 +54,9 @@ func route(start: Vector2, goal: Vector2) -> PackedVector2Array:
 	var path := _grid.get_point_path(Vector2i((start / CELL).round()), Vector2i((goal / CELL).round()))
 	# Keep turns, removing only collinear cells. Never smooth across a corner.
 	var turns := PackedVector2Array()
+	# Cancellation can leave the agent between two adjacent walkable cell centers.
+	if not path.is_empty() and start != path[0]:
+		turns.append(start)
 	for i: int in range(path.size()):
 		if i > 0 and i + 1 < path.size() and path[i] - path[i - 1] == path[i + 1] - path[i]:
 			continue

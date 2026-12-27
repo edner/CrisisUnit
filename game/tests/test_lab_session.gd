@@ -18,6 +18,10 @@ func _initialize() -> void:
 	_group()
 	_occupied_destination()
 	_schedule()
+	_named_groups()
+	_interrupt_move()
+	_navigation_failure()
+	_occupied_on_arrival()
 	print("Lab session: %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -70,7 +74,7 @@ func _group() -> void:
 	check(ends[0] == Vector2(0, 4), "First actor takes snapped target")
 	session.plan.execute()
 	session.advance(0.1)
-	for order: Dictionary in session.plan.orders:
+	for order: Plan.Order in session.plan.orders:
 		check(order.state == Plan.State.ACTIVE, "Group starts in parallel")
 	session.advance(5.0)
 	check(session.positions == ends and session.routes.is_empty(), "Long frame reaches all endpoints")
@@ -141,3 +145,98 @@ func _schedule() -> void:
 			"Follow-up keeps history completed")
 	session.reset()
 	check(not plan.running and session.routes.is_empty(), "Reset while moving")
+
+
+func _named_groups() -> void:
+	var session := Session.new()
+	var actors: Array[int] = [1, 3]
+	check(session.groups.define(&"Blue", actors), "Create group")
+	actors.clear()
+	check(not session.groups.define(&"Blue", [1, 1]), "Reject duplicate actor")
+	check(not session.groups.define(&"Blue", [1, 4]), "Reject unknown actor")
+	var blue := session.groups.members(&"Blue")
+	check(blue == [1, 3], "Invalid edits preserve ordered membership")
+	var options := Plan.Order.Options.new()
+	options.delay = 2.0
+	options.condition = &"ready"
+	check(session.queue_action(blue, "Move", options).is_empty(), "Group movement with options")
+	blue.clear()
+	check(session.groups.members(&"Blue") == [1, 3], "Caller cannot mutate roster")
+	session.groups.define(&"Blue", [0])
+	check(session.queue_action(session.groups.members(&"Blue"), "Observe").is_empty(), "New members")
+	var plan := session.plan
+	check(plan.synchronize([0, 1]), "Sync both queued moves")
+	plan.execute()
+	session.advance(2.5)
+	check(session.positions == LabMap.SPAWNS, "Gate holds both routes")
+	check(plan.orders[2].actor == 0 and plan.orders[2].state == Plan.State.DONE, "Parallel observation")
+	plan.set_condition(&"ready", true)
+	session.advance(5.0)
+	check(session.positions[1] == LabMap.pad(1) and session.positions[3] == LabMap.pad(3),
+			"Group edit preserved the original Move assignments")
+	session.reset()
+	check(session.groups.members(&"Blue").is_empty(), "Reset clears saved groups")
+
+
+func _interrupt_move() -> void:
+	var session := Session.new()
+	var plan := session.plan
+	session.queue_action([1, 2], "Move")
+	session.queue_action([1], "Observe")
+	session.queue_move([1], Vector2(3, -2))
+	plan.execute()
+	session.advance(0.17)
+	plan.paused = true
+	var stopped := session.positions[1]
+	check(plan.cancel(0), "Cancel an active Move while paused")
+	check(session.routes.keys() == [1] and plan.orders[3].state == Plan.State.CANCELLED,
+			"Remove only the affected previews")
+	plan.paused = false
+	session.advance(5.0)
+	check(session.positions[1] == stopped and stopped != LabMap.SPAWNS[1], "No jump on cancellation")
+	check(session.positions[2] == LabMap.pad(2), "Other Move finishes normally")
+	check(session.queue_move([1], Vector2(3, -2)).is_empty(), "Cancelled destination is reusable")
+	check(session.visible_path(4)[0] == stopped, "Replan from actual off-grid position")
+	plan.execute()
+	session.advance(0.01)
+	check(stopped.distance_to(session.positions[1]) <= 0.041, "Resume without jumping to a cell")
+	session.advance(10)
+	check(session.positions[1] == Vector2(3, -2), "Replanned route completes")
+
+
+func _navigation_failure() -> void:
+	var session := Session.new()
+	var plan := session.plan
+	session.queue_action([0, 1], "Move")
+	plan.synchronize([0, 1])
+	session.queue_action([0], "Hold")
+	var blocks: Array[Rect2] = LabMap.BLOCKS.duplicate()
+	blocks.append(Rect2(-2.5, -2.5, 1, 1))
+	session.map = LabMap.new(blocks)
+	plan.execute()
+	check(plan.orders[1].state == Plan.State.FAILED and plan.orders[0].state == Plan.State.CANCELLED,
+			"Blocked route prevents the entire barrier from starting")
+	check(not plan.running and session.positions == LabMap.SPAWNS and session.routes.is_empty(),
+			"No partial movement, stale preview or waiting dependent")
+	check(session.queue_action([0], "Move").is_empty(), "Recover after preflight failure")
+	plan.execute()
+	session.advance(0.23)
+	var stopped := session.positions[0]
+	check(plan.fail(3, "Blocked in transit"), "World can report a runtime failure")
+	check(session.positions[0] == stopped and session.routes.is_empty(), "Failure preserves progress")
+
+
+func _occupied_on_arrival() -> void:
+	var session := Session.new()
+	var plan := session.plan
+	session.queue_move([0], Vector2(-4, 4))
+	session.queue_move([1], Vector2(-4, 3))
+	plan.execute()
+	session.advance(0.25)
+	var prior := session.positions[1]
+	plan.cancel(0)
+	session.advance(0.01)
+	check(plan.orders[1].state == Plan.State.FAILED and plan.orders[1].failure_reason.contains("occupied"),
+			"Recheck before advancing if another agent stops at the destination")
+	check(session.positions[1] == prior and plan.elapsed == 0.25, "No extra movement into occupied cell")
+	check(not plan.running and session.routes.is_empty(), "Arrival failure drains the plan")

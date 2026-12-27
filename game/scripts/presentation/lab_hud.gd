@@ -10,6 +10,7 @@ signal home
 signal zoom(factor: float)
 
 const Plan = preload("res://scripts/command_plan.gd")
+const Order = preload("res://scripts/commands/command_order.gd")
 const LabMap = preload("res://scripts/world/lab_map.gd")
 const NAVY := Color("#101f2e")
 const PANEL := Color("#162838")
@@ -97,7 +98,18 @@ func _dock() -> void:
 	queue.add_child(_timeline)
 	var actions := VBoxContainer.new()
 	upper.add_child(actions)
-	_label(actions, "COMMANDS", 13, MUTED)
+	var help := _label(actions, "COMMANDS    •    Hover for shortcuts", 13, MUTED)
+	help.mouse_filter = Control.MOUSE_FILTER_STOP
+	help.tooltip_text = "\n".join([
+		"Shift + F1–F4   Save group (empty selection clears it)",
+		"F1–F4   Recall group",
+		"T   Next order delay from GO (0 / 1 / 3 / 5 s)",
+		"C   Next order waits for G (10 s timeout)",
+		"G   Release conditional orders this round",
+		"J   Next order waits for selected agents' last orders",
+		"B   Start selected agents' last orders together",
+		"X / Shift + X   Cancel first / last pending orders and dependents"
+	])
 	var row := HBoxContainer.new()
 	actions.add_child(row)
 	row.add_theme_constant_override("separation", 8)
@@ -119,17 +131,19 @@ func update_clock(plan: Plan) -> void:
 	if plan.running:
 		state = "PAUSED" if plan.paused else "RUNNING"
 	elif not plan.orders.is_empty() and not plan.can_execute():
-		state = "COMPLETE"
+		state = "FINISHED"
 	_status.text = "%s     %05.1f s" % [state, plan.elapsed]
 
 
-func refresh(plan: Plan, selection: Array[int], message: String) -> void:
+func refresh(plan: Plan, selection: Array[int], message: String, options: Order.Options) -> void:
 	update_clock(plan)
 	_notice.add_theme_color_override("font_color", AMBER if not message.is_empty() else MUTED)
 	_notice.text = message
 	if message.is_empty():
 		if plan.running:
 			_notice.text = "Plan paused." if plan.paused else "Executing synchronized orders."
+		elif options.delay > 0 or not options.condition.is_empty() or not options.dependencies.is_empty():
+			_notice.text = "Next order" + _requirements(options.delay, options.condition, options.dependencies)
 		elif selection.is_empty():
 			_notice.text = "Select an agent to queue actions."
 		else:
@@ -144,12 +158,32 @@ func refresh(plan: Plan, selection: Array[int], message: String) -> void:
 	_pause.disabled = not plan.running
 	_pause.text = "Resume" if plan.paused else "Pause"
 	var lines := PackedStringArray()
-	for order: Dictionary in plan.orders:
-		lines.append("%02d     A%d    /    %s    •    %s    •    %.1f s" % [order.id + 1,
-				order.actor + 1, order.action, Plan.State.keys()[order.state].to_lower(), order.duration])
+	for order: Order in plan.orders:
+		var line := "%02d   A%d   /   %s   •   %s   •   %.1f s" % [order.id + 1,
+				order.actor + 1, order.action, Plan.State.keys()[order.state].to_lower(), order.duration]
+		if order.sync_id >= 0:
+			line += "   Sync #%d" % (order.sync_id + 1)
+		if order.state in [Plan.State.DRAFT, Plan.State.WAITING]:
+			line += _requirements(order.delay, order.condition, order.dependencies)
+		if not order.failure_reason.is_empty():
+			line += "   " + order.failure_reason
+		lines.append(line)
 	var summary := "Queue actions, then press GO to start." if lines.is_empty() else "\n".join(lines)
 	if _timeline.text != summary:
 		_timeline.text = summary
+
+
+func _requirements(delay: float, condition: StringName, dependencies: Array[int]) -> String:
+	var result := ""
+	if delay > 0:
+		result += "   GO + %.1f s" % delay
+	if not condition.is_empty():
+		result += "   Wait for G" if condition == &"release" else "   Gate %s" % condition
+	if not dependencies.is_empty():
+		result += "   After"
+		for id: int in dependencies:
+			result += " #%d" % (id + 1)
+	return result
 
 
 func _style(color: Color) -> StyleBoxFlat:

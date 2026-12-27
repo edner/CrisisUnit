@@ -39,9 +39,10 @@ func _click(position: Vector2, shift := false) -> void:
 	_mouse(position, MOUSE_BUTTON_LEFT, false, shift)
 
 
-func _key(code: Key) -> void:
+func _key(code: Key, shift := false) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
+	event.shift_pressed = shift
 	event.pressed = true
 	root.push_input(event, true)
 	event.pressed = false
@@ -60,6 +61,7 @@ func _run() -> void:
 	_camera()
 	_selection()
 	_orders()
+	_graph_controls()
 	print("Command lab: %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -138,3 +140,42 @@ func _orders() -> void:
 	check(not plan.paused and lab.world.units[1].position == LabMap.world(LabMap.pad(1)), "Resume")
 	lab._reset()
 	check(plan.orders.is_empty() and lab.selection == [0], "Reset lab")
+
+
+func _graph_controls() -> void:
+	var plan := lab.session.plan
+	_key(KEY_2, true)
+	_key(KEY_F1, true)
+	_key(KEY_3)
+	_key(KEY_F1)
+	check(lab.selection == [0, 1], "Recall a saved subgroup")
+	_click(lab.hud._actions[2].get_global_rect().get_center())
+	_click(lab.hud._actions[0].get_global_rect().get_center())
+	_key(KEY_X, true)
+	check(plan.queue_for(0) == [0] and plan.queue_for(1) == [1] and lab.session.routes.is_empty(),
+			"Cancel the final draft while preserving earlier orders")
+	lab._reset()
+	_key(KEY_2, true)
+	_key(KEY_T)
+	_key(KEY_C)
+	_click(lab.hud._actions[0].get_global_rect().get_center())
+	_key(KEY_B)
+	_key(KEY_J)
+	_key(KEY_3)
+	_click(lab.hud._actions[2].get_global_rect().get_center())
+	check(plan.orders[2].dependencies == [0, 1] and plan.orders[2].delay == 0, "Join applies to next order")
+	check(lab.hud._timeline.text.contains("Sync") and lab.hud._timeline.text.contains("After #1 #2"),
+			"Queue displays barrier and prerequisites")
+	_click(lab.hud._go.get_global_rect().get_center())
+	lab._process(1.5)
+	check(lab.session.positions == LabMap.SPAWNS, "Conditional move waits for signal")
+	_key(KEY_G)
+	lab._process(0.1)
+	check(plan.orders[0].since == 1.5 and plan.orders[1].since == 1.5, "Release via keyboard")
+	_key(KEY_1)
+	_key(KEY_X)
+	check(lab.hud._timeline.text.contains("cancelled") and lab.session.routes.keys() == [1],
+			"Selective cancellation updates the queue and previews")
+	lab._process(5)
+	check(lab.session.positions[1] == LabMap.pad(1) and not plan.running, "Peer finishes independently")
+	lab._reset()
