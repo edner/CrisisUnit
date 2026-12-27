@@ -1,4 +1,9 @@
 # Changelog
+## Unreleased — CU-002
+- Added isometric pan and zoom, individual and group selection, and visual route planning in the command lab.
+- Scheduled moves follow the preview around static obstacles. Blocked group orders leave the queue unchanged.
+- Added world and viewport tests. Follow-up GO runs only new orders.
+
 ## v0.0.1 — foundation
 - Added Godot 4.8 command lab and deterministic scheduler tests.
 - Added original design, 30-day plan, backlog, architecture and cross-agent collaboration guidelines.

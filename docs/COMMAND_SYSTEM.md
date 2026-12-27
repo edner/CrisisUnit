@@ -6,3 +6,9 @@ Draft → Waiting → Active → Done / Failed / Cancelled. GO inicia relógio d
 A1 Move, A2 Observe, A3 Hold; após Move concluído, A1 Interact; todos sincronizam no mesmo GO. O HUD indica esperando / executando / concluído / impedido. Sem sequências operacionais reais.
 ## Próximos passos
 CU-003: modelos tipados de ordem e estado, grupos, validação, testes de ciclos, atrasos, conflitos, cancelamento e falhas. CU-004: timeline por agente, edição e fila de eventos, prévia de comandos. Controle manual P1 suspende/reconcilia ordens do agente selecionado sem interromper os outros.
+
+## CU-002 — Movimento no laboratório
+
+O clique no piso cria ordens Move em rascunho. O primeiro agente selecionado recebe a célula indicada. Na ordem de seleção, os demais escolhem o menor tempo de percurso entre as oito posições vizinhas a um intervalo de uma unidade, respeitando destinos já reservados. O botão Queue move usa as plataformas individuais. Se faltar uma rota, o HUD indica o bloqueio e o grupo inteiro mantém o plano anterior. Um agente que já está no destino planejado dispensa outro Move.
+
+Cada ordem depende da última do mesmo agente. O próximo Move começa no destino planejado anterior, inclusive quando há Observe ou Hold entre os dois. GO inicia apenas os rascunhos e preserva as ordens concluídas. Durante execução e pausa a fila fica bloqueada para edição. Reset limpa histórico, rotas e posições. Consulte a [decisão de navegação](decisions/0002-lab-navigation.md) para a relação entre distância, tempo e chegada.

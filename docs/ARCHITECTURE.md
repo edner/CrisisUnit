@@ -1,7 +1,13 @@
 # Architecture
 Godot 4.8 standard + typed GDScript; Compatibility renderer for early performance and portability; no .NET or provider-specific dependencies. 3D orthographic; Blender for original meshes; Git LFS binary sources. Upgrade engine only via ADR and regression.
 ## Current
-game/scenes/command_lab.tscn → command_lab.gd (scene + prototype HUD) → command_plan.gd (pure RefCounted scheduler). tests/test_command_plan.gd is independent of rendering.
+`game/scenes/command_lab.tscn` loads `scripts/command_lab.gd`, which handles input, selection and wiring. The remaining modules live under `game/scripts/`.
+
+- `command_plan.gd` owns the scheduler, shared time, order states and dependency checks. It has no scene or pathfinding dependencies.
+- `world/lab_session.gd` validates intents, expands selections into orders and advances positions from scheduler time. `world/lab_map.gd` defines geometry and routing. `world/move_route.gd` samples movement along the planned path. See [ADR 0002](decisions/0002-lab-navigation.md).
+- `presentation/lab_camera.gd` projects screen input onto the board. `lab_world.gd` builds the greybox and meshes. `lab_overlay.gd` draws paths and selection markers and handles projected hit tests. `lab_hud.gd` emits intents and renders plan state.
+
+[Tests](TESTING.md) cover the scheduler, the scene-independent world and viewport input separately.
 ## Target modules
 - Domain: typed Order, ActorState, MissionState, Plan, simulation clock, events; no scene/UI dependencies.
 - Command scheduler: validation, graph, shared barriers, cancellation, deterministic event log.

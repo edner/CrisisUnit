@@ -9,5 +9,5 @@
    ```
 3. In Codex, open the cloned repository root. In Antigravity, open exactly the same folder. Use one IDE at a time or separate worktrees/branches for parallel changes.
 4. In Godot Project Manager, import game/project.godot and press F5. On macOS use the Godot application directly or its executable in Contents/MacOS for headless commands.
-5. Run docs/TESTING.md commands using the Godot executable. Read AGENTS.md and docs/PROJECT_STATUS.md before starting. Next task CU-002.
+5. Run docs/TESTING.md commands using the Godot executable. Read AGENTS.md and docs/PROJECT_STATUS.md for the current branch and next task before starting.
 6. Before switching IDEs: save files, inspect git status, commit scoped changes, update status and push using your authenticated Git client. Do not directly change main; use pull requests.
