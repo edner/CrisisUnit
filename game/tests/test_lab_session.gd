@@ -16,6 +16,7 @@ func check(condition: bool, message: String) -> void:
 func _initialize() -> void:
 	_navigation()
 	_group()
+	_occupied_destination()
 	_schedule()
 	print("Lab session: %d failures" % failures)
 	quit(1 if failures else 0)
@@ -75,6 +76,30 @@ func _group() -> void:
 	check(session.positions == ends and session.routes.is_empty(), "Long frame reaches all endpoints")
 	session.reset()
 	check(session.positions == LabMap.SPAWNS and session.plan.orders.is_empty(), "Reset clears plan")
+
+
+func _occupied_destination() -> void:
+	var session := Session.new()
+	var occupied := LabMap.SPAWNS[0]
+	var intermediate := Vector2(-4, 3)
+	var final := Vector2(-4, 4)
+	check(session.queue_action([0], "Hold").is_empty(), "A1 holds at spawn")
+	check(session.queue_move([0], intermediate).is_empty(), "A1 plans an intermediate stop")
+	check(session.queue_action([0], "Hold").is_empty(), "A1 holds at the intermediate stop")
+	check(session.queue_move([0], final).is_empty(), "A1 plans to leave both cells")
+
+	check(session.queue_move([1], occupied).contains("blocked"), "A2 cannot target a spawn still occupied by A1")
+	check(session.queue_move([1], intermediate).contains("blocked"), "A2 cannot target A1's pending stop")
+	check(session.queue_move([1, 0], occupied).contains("blocked"), "Selecting A1 does not release its occupied cell")
+	check(session.plan.orders.size() == 4 and session.routes.size() == 2, "Blocked requests leave the queued plan intact")
+
+	check(session.plan.execute(), "Execute A1's plan")
+	for i: int in range(5):
+		session.advance(2.0)
+	check(not session.plan.running and session.positions[0] == final, "A1 arrives at the final stop")
+	check(session.positions[1] == LabMap.SPAWNS[1], "A2 does not enter the reserved cells")
+	check(session.queue_move([1], occupied).is_empty(), "A2 can target the vacated spawn in the next run")
+	check(session.queue_move([1], intermediate).is_empty(), "A2 can target the completed intermediate stop")
 
 
 func _schedule() -> void:

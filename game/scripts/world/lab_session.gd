@@ -70,13 +70,18 @@ func _available(candidate: Vector2, reserved: Array[Vector2]) -> bool:
 
 
 func _plan_moves(actors: Array[int], target: Vector2, use_pads: bool) -> String:
-	# Validate the whole group before touching the plan. Reserve other agents' final cells.
-	var reserved: Array[Vector2] = []
-	for i: int in range(positions.size()):
-		if not actors.has(i):
-			reserved.append(_destinations[i])
+	# Validate the whole group before touching the plan.
+	var assigned: Array[Vector2] = []
 	var pending: Dictionary[int, MoveRoute] = {}
 	for actor: int in actors:
+		var reserved := assigned.duplicate()
+		# There is no dependency on other agents vacating a cell in this run.
+		for other: int in range(positions.size()):
+			if other != actor:
+				reserved.append(positions[other])
+		for id: int in routes:
+			if plan.orders[id].actor != actor:
+				reserved.append(routes[id].points[-1])
 		var goal := LabMap.pad(actor) if use_pads else target
 		var exact := use_pads or actor == actors[0]
 		for offset: Vector2 in OFFSETS:
@@ -93,7 +98,7 @@ func _plan_moves(actors: Array[int], target: Vector2, use_pads: bool) -> String:
 				pending[actor] = option
 		if not pending.has(actor):
 			return "Route blocked for A%d • Choose a free area." % (actor + 1)
-		reserved.append(pending[actor].points[-1])
+		assigned.append(pending[actor].points[-1])
 	var moved := false
 	for actor: int in pending:
 		var route := pending[actor]
