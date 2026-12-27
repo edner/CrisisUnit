@@ -1,8 +1,7 @@
 extends SceneTree
 ## Independent CU-003 audit (docs/reviews/CU-003_TECHNICAL_REVIEW.md).
-## CONTRACT lines must pass. FINDING lines document observed behavior referenced by the
-## review and do not fail the suite. Not part of run_headless.sh. Run with:
-##   godot --headless --path game --script res://tests/audit/test_cu003_audit.gd
+## The original fuzz, replay and performance scenarios remain intact.
+## Findings are now failing contracts under the approved D-1 to D-3 rules.
 const Plan = preload("res://scripts/command_plan.gd")
 const Order = preload("res://scripts/commands/command_order.gd")
 const Session = preload("res://scripts/world/lab_session.gd")
@@ -13,7 +12,6 @@ const FUZZ_SEEDS := 400
 const FUZZ_STEPS: Array[float] = [0.25, 0.5, 1.0, 2.0]
 
 var failures := 0
-var findings := 0
 var _fz_plan: Plan
 var _fz_busy: Dictionary[int, int] = {}
 var _fz_violations: Array[String] = []
@@ -25,12 +23,6 @@ func check(condition: bool, message: String) -> void:
 	else:
 		failures += 1
 		push_error("CONTRACT fail  " + message)
-
-
-func finding(id: String, reproduced: bool, detail: String) -> void:
-	if reproduced:
-		findings += 1
-	print("FINDING %s %s  %s" % [id, "reproduced" if reproduced else "not reproduced", detail])
 
 
 func _initialize() -> void:
@@ -47,7 +39,7 @@ func _initialize() -> void:
 	_fifo_edges()
 	_skipped_move_target()
 	_performance()
-	print("CU-003 audit: %d contract failures, %d findings reproduced" % [failures, findings])
+	print("CU-003 audit: %d failures" % failures)
 	quit(1 if failures else 0)
 
 
@@ -258,8 +250,8 @@ func _listener_condition() -> void:
 	var starts: Array[float] = []
 	for step: float in [0.25, 0.3, 10.0]:
 		starts.append(_listener_run(step))
-	finding("F-01", not (is_equal_approx(starts[0], starts[1]) and is_equal_approx(starts[1], starts[2])),
-			"condition set by a started listener at t=1.0 releases the gated order at %s for steps 0.25/0.3/10"
+	check(starts == [1.0, 1.0, 1.0],
+			"F-01 condition set by a started listener at t=1.0 releases the gated order at %s for steps 0.25/0.3/10"
 			% str(starts))
 
 
@@ -288,8 +280,8 @@ func _world_failure_position() -> void:
 	for step: float in [0.1, 0.25, 1.0]:
 		var result := _world_failure_run(step)
 		report.append("step %.2f fails at %.2f s, %.3f u from the failure-time position" % [step, result[0], result[1]])
-		stale = stale or result[1] > 0.001
-	finding("F-02", stale, "; ".join(report))
+		stale = stale or result[1] > 0.001 or result[0] != 0.5
+	check(not stale, "F-02 " + " / ".join(report))
 
 
 func _barrier_timeout() -> void:
@@ -306,8 +298,8 @@ func _barrier_timeout() -> void:
 	plan.advance(3.0)
 	plan.set_condition(&"go", true)
 	plan.advance(5.0)
-	finding("F-03", plan.orders[a].state == State.FAILED,
-			"signal sent at 3 s, barrier ready at 4 s, gated member %s at %.1f s (%s)" % [
+	check(plan.orders[a].state == State.DONE and plan.orders[a].since == 4 and plan.orders[b].since == 4,
+			"F-03 signal sent at 3 s, barrier ready at 4 s, gated member %s at %.1f s (%s)" % [
 			State.keys()[plan.orders[a].state], plan.orders[a].finished_at, plan.orders[a].failure_reason])
 
 
@@ -325,9 +317,20 @@ func _condition_restart() -> void:
 	for second: int in range(8):
 		plan.set_condition(&"c", second % 2 == 0)
 		plan.advance(1.0)
-	finding("F-04", plan.orders[a].state == State.WAITING,
-			"2 s timeout, signal toggled every second: still %s after 8 s, about 4 s of which were false"
-			% State.keys()[plan.orders[a].state])
+	# D-1 deliberately keeps this group waiting until t=9. Once eligible, a
+	# second gate holds the group while c changes false/true/false.
+	check(plan.orders[a].condition_since == -1 and plan.orders[a].state == State.WAITING,
+			"F-04 no timeout before peer delay")
+	plan.paused = true
+	check(plan.edit_timing(b, 9, &"peer"), "F-04 add a second condition before eligibility")
+	plan.paused = false
+	plan.advance(1)
+	plan.set_condition(&"c", true)
+	plan.advance(1)
+	plan.set_condition(&"c", false)
+	plan.advance(1)
+	check(plan.orders[a].state == State.FAILED and plan.orders[a].finished_at == 11
+			and plan.orders[b].state == State.CANCELLED, "F-04 toggling c cannot extend the deadline")
 
 
 func _listener_snapshot() -> void:
@@ -342,9 +345,7 @@ func _listener_snapshot() -> void:
 	plan.advance(0.5)
 	plan.fail(root, "Blocked")
 	plan.failed.disconnect(on_failed)
-	finding("F-05", seen == [State.WAITING],
-			"inside failed(root) the dependent is still %s; it is cancelled after the handler returns"
-			% State.keys()[seen[0]])
+	check(seen == [State.CANCELLED], "F-05 failed listener sees the committed cancellation")
 
 
 func _replan_while_paused() -> void:
@@ -354,10 +355,14 @@ func _replan_while_paused() -> void:
 	plan.execute()
 	plan.advance(1.0)
 	plan.paused = true
-	var refused := plan.enqueue(2, &"New", 1.0) == -1 and not plan.add_dependency(b, a)
-	var pair: Array[int] = [a, b]
-	refused = refused and not plan.synchronize(pair)
-	finding("F-06", refused, "while paused: enqueue, add_dependency and synchronize are all refused")
+	var c := plan.enqueue(2, &"New", 1.0)
+	var d := plan.enqueue(3, &"Peer", 1.0)
+	check(c == 2 and d == 3 and plan.add_dependency(c, a) and plan.synchronize([c, d])
+			and not plan.add_dependency(b, a) and not plan.synchronize([a, b]),
+			"F-06 edit waiting orders and protect active orders")
+	plan.paused = false
+	plan.advance(10)
+	check(plan.orders[c].since == 5 and plan.orders[d].since == 5, "F-06 resume the same clock")
 
 
 func _suffix_cancellation() -> void:
@@ -368,8 +373,9 @@ func _suffix_cancellation() -> void:
 	plan.execute()
 	plan.advance(0.5)
 	plan.cancel(observe)
-	finding("F-07", plan.orders[hold].state == State.CANCELLED and plan.orders[later].state == State.CANCELLED,
-			"cancelling an active Observe also cancels the actor's later Hold and Observe")
+	check(plan.orders[hold].state == State.CANCELLED and plan.orders[later].state == State.CANCELLED
+			and plan.orders[later].cause_id == observe,
+			"F-07 approved policy, cancelling an active Observe also cancels the actor's later Hold and Observe")
 
 
 func _fifo_edges() -> void:
@@ -379,8 +385,10 @@ func _fifo_edges() -> void:
 	var options := Order.Options.new()
 	options.dependencies = [implicit]
 	var explicit := plan.enqueue(0, &"C", 1.0, options)
-	finding("F-08", plan.orders[implicit].dependencies == [first] and plan.orders[explicit].dependencies == [implicit],
-			"queue (implicit) and operator (explicit) prerequisites share one list and are indistinguishable")
+	check(plan.orders[implicit].predecessor == first and plan.orders[implicit].explicit_dependencies.is_empty()
+			and plan.orders[explicit].predecessor == implicit
+			and plan.orders[explicit].explicit_dependencies == [implicit],
+			"F-08 an explicit edge survives even when it duplicates FIFO")
 
 
 func _skipped_move_target() -> void:
@@ -392,8 +400,9 @@ func _skipped_move_target() -> void:
 	session.queue_action(team, "Observe")
 	var result := session.queue_action(team, "Move")
 	var last := session.plan.orders[session.plan.queue_for(0)[-1]].action
-	finding("F-09", result.is_empty() and last == &"Observe",
-			"group Move accepted but A1 was already at its pad; A1's last draft (B/J target) is %s" % last)
+	check(result.is_empty() and last == &"Observe" and session.last_submission.get(0) == -1
+			and session.skipped(0) and session.last_submission[1] == session.plan.queue_for(1)[-1],
+			"F-09 skipped move has no link target despite a previous Observe")
 
 
 # --- Performance -----------------------------------------------------------------

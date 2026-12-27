@@ -62,6 +62,7 @@ func _run() -> void:
 	_selection()
 	_orders()
 	_graph_controls()
+	_skipped_move()
 	print("Command lab: %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -183,4 +184,34 @@ func _graph_controls() -> void:
 			"Selective cancellation updates the queue and previews")
 	lab._process(5)
 	check(lab.session.positions[1] == LabMap.pad(1) and not plan.running, "Peer finishes independently")
+	lab._reset()
+
+
+func _skipped_move() -> void:
+	var plan := lab.session.plan
+	_click(lab.hud._actions[0].get_global_rect().get_center())
+	_click(lab.hud._go.get_global_rect().get_center())
+	lab._process(10)
+	_key(KEY_2, true)
+	_click(lab.hud._actions[1].get_global_rect().get_center())
+	_click(lab.hud._actions[0].get_global_rect().get_center())
+	check(lab.hud._notice.text.contains("A1") and lab.session.skipped(0),
+			"Partial group Move warns the skipped actor")
+	_key(KEY_B)
+	_key(KEY_J)
+	check(plan.orders[1].sync_id == -1 and plan.orders[3].sync_id == -1
+			and lab._next.dependencies.is_empty() and lab.hud._notice.text.contains("A1"),
+			"F-09 sync and join must not pick an old Observe")
+	_click(lab.hud._actions[2].get_global_rect().get_center())
+	_key(KEY_B)
+	check(plan.orders[4].sync_id == 4 and plan.orders[5].sync_id == 4,
+			"A fresh submission restores both link targets")
+	_click(lab.hud._go.get_global_rect().get_center())
+	_key(KEY_SPACE)
+	_click(lab.hud._actions[1].get_global_rect().get_center())
+	check(plan.paused and plan.orders.size() == 8 and plan.orders[6].state == Lab.Order.State.WAITING,
+			"An existing action can be submitted during pause")
+	_key(KEY_SPACE)
+	lab._process(20)
+	check(plan.orders[7].state == Lab.Order.State.DONE and not plan.running, "Paused additions drain")
 	lab._reset()
