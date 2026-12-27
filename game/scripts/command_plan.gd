@@ -19,14 +19,18 @@ func add_order(actor: int, action: String, delay: float, duration: float, after:
 		"duration": duration, "after": after, "state": State.DRAFT, "since": 0.0})
 	return id
 
+func can_execute() -> bool:
+	return not running and not orders.is_empty() and orders.back().state == State.DRAFT
+
 func execute() -> bool:
-	if running or orders.is_empty():
+	if not can_execute():
 		return false
 	elapsed = 0.0
 	paused = false
 	running = true
 	for order: Dictionary in orders:
-		order.state = State.WAITING
+		if order.state == State.DRAFT:
+			order.state = State.WAITING
 	return true
 
 func advance(delta: float) -> void:

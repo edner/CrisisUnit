@@ -1,0 +1,61 @@
+extends RefCounted
+## Static greybox geometry in X/Z. All walkable positions are cell centers.
+const FLOOR := Rect2(-7, -5, 14, 10)
+const CELL := 0.5
+const RADIUS := 0.34
+const HEIGHT := 0.85
+const BLOCKS: Array[Rect2] = [
+	Rect2(-5.5, -4.5, 9, 0.5),
+	Rect2(-6, -2.5, 1, 3),
+	Rect2(-3.5, -1, 3, 1.5),
+	Rect2(1, -1, 1.5, 2),
+	Rect2(4, -3, 1.5, 1.5),
+	Rect2(4, 1.5, 1.5, 1.5),
+]
+const SPAWNS: Array[Vector2] = [Vector2(-4, 2), Vector2(-2, 2), Vector2(0, 2), Vector2(2, 2)]
+
+var _grid := AStarGrid2D.new()
+
+
+func _init(blocks: Array[Rect2] = BLOCKS) -> void:
+	var region := Rect2i(Vector2i(FLOOR.position / CELL) + Vector2i.ONE,
+			Vector2i(FLOOR.size / CELL) - Vector2i.ONE)
+	_grid.region = region
+	_grid.cell_size = Vector2.ONE * CELL
+	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_grid.update()
+	for x: int in range(region.position.x, region.end.x):
+		for y: int in range(region.position.y, region.end.y):
+			var cell := Vector2i(x, y)
+			for block: Rect2 in blocks:
+				if block.grow(RADIUS).has_point(Vector2(cell) * CELL):
+					_grid.set_point_solid(cell)
+					break
+
+
+static func pad(actor: int) -> Vector2:
+	return SPAWNS[actor] * Vector2(1, -1)
+
+
+static func world(point: Vector2, height: float = 0.0) -> Vector3:
+	return Vector3(point.x, height, point.y)
+
+
+func walkable(point: Vector2) -> bool:
+	var cell := Vector2i((point / CELL).round())
+	return _grid.is_in_boundsv(cell) and not _grid.is_point_solid(cell)
+
+
+func route(start: Vector2, goal: Vector2) -> PackedVector2Array:
+	if not walkable(start) or not walkable(goal):
+		return PackedVector2Array()
+	var path := _grid.get_point_path(Vector2i((start / CELL).round()), Vector2i((goal / CELL).round()))
+	# Keep turns, removing only collinear cells. Never smooth across a corner.
+	var turns := PackedVector2Array()
+	for i: int in range(path.size()):
+		if i > 0 and i + 1 < path.size() and path[i] - path[i - 1] == path[i + 1] - path[i]:
+			continue
+		turns.append(path[i])
+	return turns

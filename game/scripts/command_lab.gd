@@ -1,160 +1,177 @@
 extends Node3D
 
-const Plan = preload("res://scripts/command_plan.gd")
-var plan: RefCounted = Plan.new()
-var units: Array[MeshInstance3D] = []
-var selection: int = 0
-var timeline: RichTextLabel
-var status: Label
-var targets: Dictionary = {}
-var go_button: Button
+const LabMap = preload("res://scripts/world/lab_map.gd")
+const Session = preload("res://scripts/world/lab_session.gd")
+const LabCamera = preload("res://scripts/presentation/lab_camera.gd")
+const World = preload("res://scripts/presentation/lab_world.gd")
+const Overlay = preload("res://scripts/presentation/lab_overlay.gd")
+const Hud = preload("res://scripts/presentation/lab_hud.gd")
+
+var session := Session.new()
+var camera := LabCamera.new()
+var world := World.new()
+var overlay := Overlay.new()
+var hud := Hud.new()
+var selection: Array[int] = [0]
+var _drag_button := MOUSE_BUTTON_NONE
+var _origin := Vector2.ZERO
+var _additive := false
+var _orders_changed := false
+
 
 func _ready() -> void:
-	var camera: Camera3D = Camera3D.new()
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	add_child(world)
 	add_child(camera)
-	camera.position = Vector3(11, 16, 14)
-	camera.look_at(Vector3.ZERO)
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 20.0
-	camera.current = true
-	var light: DirectionalLight3D = DirectionalLight3D.new()
-	add_child(light)
-	light.rotation_degrees = Vector3(-55, -35, 0)
-	light.light_energy = 1.4
-	_box(Vector3(0, -0.22, 0), Vector3(14, 0.4, 10), Color("#34434c"))
-	for i: int in range(4):
-		var unit: MeshInstance3D = _box(Vector3(-4 + i * 2, 0.55, 2), Vector3(0.65, 1.1, 0.65), Color("#48b7de"))
-		units.append(unit)
-		var marker: Label3D = Label3D.new()
-		unit.add_child(marker)
-		marker.position = Vector3(0, 0.9, 0)
-		marker.text = "A%d" % (i + 1)
-		marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_box(Vector3(-4 + i * 2, 0.02, -2), Vector3(1.2, 0.05, 1.2), Color("#718777"))
-	_box(Vector3(0, 0.2, -4.5), Vector3(12, 0.4, 0.3), Color("#84949c"))
-	_build_hud()
-	plan.started.connect(_on_started)
-	plan.completed.connect(_on_completed)
-	_refresh()
-
-func _box(at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
-	var node: MeshInstance3D = MeshInstance3D.new()
-	var mesh: BoxMesh = BoxMesh.new()
-	mesh.size = size
-	node.mesh = mesh
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.albedo_color = color
-	node.material_override = material
-	add_child(node)
-	node.position = at
-	return node
-
-func _build_hud() -> void:
-	var layer: CanvasLayer = CanvasLayer.new()
+	var layer := CanvasLayer.new()
 	add_child(layer)
-	var root: MarginContainer = MarginContainer.new()
-	layer.add_child(root)
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("margin_left", 18)
-	root.add_theme_constant_override("margin_right", 18)
-	root.add_theme_constant_override("margin_top", 12)
-	root.add_theme_constant_override("margin_bottom", 12)
-	var column: VBoxContainer = VBoxContainer.new()
-	root.add_child(column)
-	var heading: Label = Label.new()
-	heading.text = "CRISIS UNIT   /   COMMAND LAB  •  v0.0.1"
-	column.add_child(heading)
-	status = Label.new()
-	column.add_child(status)
-	var roster: HBoxContainer = HBoxContainer.new()
-	column.add_child(roster)
-	for i: int in range(4):
-		_button(roster, "A%d" % (i + 1), _select.bind(i))
-	var spacer: Control = Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(spacer)
-	var panel: PanelContainer = PanelContainer.new()
-	column.add_child(panel)
-	var stack: VBoxContainer = VBoxContainer.new()
-	panel.add_child(stack)
-	timeline = RichTextLabel.new()
-	timeline.custom_minimum_size = Vector2(0, 110)
-	stack.add_child(timeline)
-	var row: HBoxContainer = HBoxContainer.new()
-	stack.add_child(row)
-	_button(row, "Queue move", _queue.bind("Move"))
-	_button(row, "Queue observe", _queue.bind("Observe"))
-	_button(row, "Queue hold", _queue.bind("Hold"))
-	go_button = _button(row, "GO", _go)
-	_button(row, "Pause / resume", _pause)
-	_button(row, "Reset", _reset)
-
-func _button(parent: Control, label: String, callback: Callable) -> Button:
-	var button: Button = Button.new()
-	button.text = label
-	button.pressed.connect(callback)
-	parent.add_child(button)
-	return button
-
-func _select(index: int) -> void:
-	selection = index
+	overlay.camera = camera
+	overlay.session = session
+	layer.add_child(overlay)
+	camera.framing_changed.connect(overlay.queue_redraw)
+	session.plan.started.connect(_on_order_changed)
+	session.plan.completed.connect(_on_order_changed)
+	hud.layer = 2
+	add_child(hud)
+	hud.selected.connect(_select)
+	hud.select_all.connect(_all)
+	hud.action_requested.connect(_queue)
+	hud.go.connect(_go)
+	hud.pause.connect(_pause)
+	hud.reset.connect(_reset)
+	hud.home.connect(camera.home)
+	hud.zoom.connect(_zoom)
 	_refresh()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode >= KEY_1 and event.keycode <= KEY_4:
+			_select(event.keycode - KEY_1, event.shift_pressed or event.is_command_or_control_pressed())
+		elif event.keycode == KEY_ESCAPE:
+			selection.clear()
+			_refresh()
+		elif event.keycode == KEY_A and event.is_command_or_control_pressed():
+			_all()
+		elif event.keycode == KEY_HOME:
+			camera.home()
+		elif event.keycode == KEY_SPACE:
+			_pause()
+	if event is InputEventMouseButton and event.pressed:
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_UP:
+				camera.zoom_at(event.position, 1.15)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				camera.zoom_at(event.position, 1.0 / 1.15)
+			MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_LEFT:
+				_drag_button = event.button_index
+				_origin = event.position
+				_additive = event.shift_pressed or event.is_command_or_control_pressed()
+			MOUSE_BUTTON_RIGHT:
+				_move(event.position)
+
+
+# Only capture drags started on the map, including releases over a HUD panel.
+func _input(event: InputEvent) -> void:
+	if _drag_button == MOUSE_BUTTON_NONE:
+		return
+	if event is InputEventMouseMotion:
+		if _drag_button == MOUSE_BUTTON_MIDDLE:
+			camera.drag(_origin, event.position)
+			_origin = event.position
+		elif overlay.marquee.has_area() or event.position.distance_to(_origin) > 5:
+			overlay.marquee = Rect2(_origin, event.position - _origin).abs()
+			overlay.queue_redraw()
+	elif event is InputEventMouseButton and event.button_index == _drag_button and not event.pressed:
+		if _drag_button == MOUSE_BUTTON_LEFT:
+			if overlay.marquee.has_area():
+				if not _additive:
+					selection.clear()
+				for actor: int in overlay.enclosed():
+					if not selection.has(actor):
+						selection.append(actor)
+				_refresh()
+			elif event.position.distance_to(_origin) <= 5 and get_viewport().gui_get_hovered_control() == null:
+				var actor := overlay.pick(event.position)
+				if actor >= 0:
+					_select(actor, _additive)
+				else:
+					_move(event.position)
+		_drag_button = MOUSE_BUTTON_NONE
+		overlay.marquee = Rect2()
+		overlay.queue_redraw()
+		get_viewport().set_input_as_handled()
+
+
+func _select(actor: int, toggle: bool) -> void:
+	if not toggle:
+		selection.clear()
+	if selection.has(actor):
+		selection.erase(actor)
+	else:
+		selection.append(actor)
+	_refresh()
+
+
+func _all() -> void:
+	selection.assign(range(session.positions.size()))
+	_refresh()
+
+
+func _zoom(factor: float) -> void:
+	camera.zoom_at(get_viewport().get_visible_rect().size * 0.5, factor)
+
+
+func _move(screen: Vector2) -> void:
+	if camera.hits_block(screen):
+		_refresh("Route blocked • Choose open ground.")
+		return
+	_refresh(session.queue_move(selection, camera.ground_at(screen)))
+
 
 func _queue(action: String) -> void:
-	var previous: int = -1
-	for order: Dictionary in plan.orders:
-		if order.actor == selection:
-			previous = int(order.id)
-	plan.add_order(selection, action, 0.0, 1.2, previous)
-	_refresh()
+	_refresh(session.queue_action(selection, action))
+
 
 func _go() -> void:
-	plan.execute()
+	session.plan.execute()
 	_refresh()
+
 
 func _pause() -> void:
-	if plan.running:
-		plan.paused = not plan.paused
-	_refresh()
-
-func _reset() -> void:
-	plan.clear()
-	targets.clear()
-	for i: int in range(units.size()):
-		units[i].position = Vector3(-4 + i * 2, 0.55, 2)
-	_refresh()
-
-func _on_started(id: int) -> void:
-	var order: Dictionary = plan.orders[id]
-	if order.action == "Move":
-		var actor: int = int(order.actor)
-		targets[actor] = Vector3(-4 + actor * 2, 0.55, -2)
-	_refresh()
-
-func _on_completed(id: int) -> void:
-	var order: Dictionary = plan.orders[id]
-	var actor: int = int(order.actor)
-	if order.action == "Move" and targets.has(actor):
-		units[actor].position = targets[actor]
-		targets.erase(actor)
-	_refresh()
-
-func _process(delta: float) -> void:
-	if plan.running and not plan.paused:
-		for actor: int in targets:
-			units[actor].position = units[actor].position.move_toward(targets[actor], delta * 4.0)
-		plan.advance(delta)
+	if session.plan.running:
+		session.plan.paused = not session.plan.paused
 		_refresh()
 
-func _refresh() -> void:
-	if status == null:
-		return
-	status.text = "Selected A%d  |  %s  |  %.1fs" % [selection + 1,
-		"PAUSED" if plan.paused else ("RUNNING" if plan.running else "PLANNING"), plan.elapsed]
-	go_button.disabled = plan.running or plan.orders.is_empty()
-	var lines: PackedStringArray = []
-	for order: Dictionary in plan.orders:
-		var states: Array[String] = ["draft", "waiting", "active", "done", "cancelled"]
-		lines.append("A%d  •  %s  •  %s" % [int(order.actor) + 1, order.action, states[int(order.state)]])
-	timeline.text = "\n".join(lines) if not lines.is_empty() else "Select an agent and queue actions. GO starts the shared schedule."
+
+func _reset() -> void:
+	session.reset()
+	camera.home()
+	_select(0, false)
+
+
+func _on_order_changed(_id: int) -> void:
+	_orders_changed = true
+
+
+func _process(delta: float) -> void:
+	if session.plan.running and not session.plan.paused:
+		session.advance(delta)
+		if _orders_changed:
+			_refresh()
+		else:
+			_sync_units()
+			hud.update_clock(session.plan)
+
+
+func _sync_units() -> void:
+	for i: int in range(session.positions.size()):
+		world.units[i].position = LabMap.world(session.positions[i])
+	overlay.queue_redraw()
+
+
+func _refresh(message: String = "") -> void:
+	_orders_changed = false
+	_sync_units()
+	overlay.selection = selection
+	hud.refresh(session.plan, selection, message)

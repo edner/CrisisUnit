@@ -1,0 +1,95 @@
+extends Node3D
+## Original primitive greybox. The footprints come from the same map as the pathfinder.
+const LabMap = preload("res://scripts/world/lab_map.gd")
+const CYAN := Color("#49e6f8")
+const STEEL := Color("#7d939d")
+const INK := Color("#132839")
+
+var units: Array[Node3D] = []
+
+
+func _ready() -> void:
+	get_viewport().msaa_3d = Viewport.MSAA_4X
+	var sky := WorldEnvironment.new()
+	sky.environment = Environment.new()
+	sky.environment.background_mode = Environment.BG_COLOR
+	sky.environment.background_color = Color("#0b1521")
+	sky.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	sky.environment.ambient_light_color = Color("#bccde4")
+	sky.environment.ambient_light_energy = 0.55
+	add_child(sky)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-48, -32, 0)
+	light.light_energy = 0.95
+	light.shadow_enabled = true
+	light.directional_shadow_max_distance = 60
+	add_child(light)
+	_floor()
+	for block: Rect2 in LabMap.BLOCKS:
+		_obstacle(block)
+	for i: int in range(LabMap.SPAWNS.size()):
+		_pad(LabMap.pad(i))
+		units.append(_agent())
+
+
+func _floor() -> void:
+	var floor_rect := LabMap.FLOOR
+	_box(self, Vector3(0, -0.21, 0), LabMap.world(floor_rect.size, 0.42), Color("#23394a"))
+	_box(self, Vector3(0, -0.045, 0), LabMap.world(floor_rect.size, 0.09), Color("#425964"))
+	for x: int in range(-6, 7):
+		_box(self, Vector3(x, 0, 0), Vector3(0.024, 0.01, 10), Color("#344a57"))
+	for z: int in range(-4, 5):
+		_box(self, Vector3(0, 0, z), Vector3(14, 0.01, 0.024), Color("#344a57"))
+	for side: int in [-1, 1]:
+		_box(self, Vector3(0, 0, 4.92 * side), Vector3(13.85, 0.02, 0.055), STEEL)
+		_box(self, Vector3(6.92 * side, 0, 0), Vector3(0.055, 0.02, 9.85), STEEL)
+		for corner: int in [-1, 1]:
+			_box(self, Vector3(6.5 * corner, 0.01, 4.92 * side), Vector3(0.9, 0.02, 0.1), CYAN)
+			_box(self, Vector3(6.92 * corner, 0.01, 4.5 * side), Vector3(0.1, 0.02, 0.9), CYAN)
+
+
+func _obstacle(rect: Rect2) -> void:
+	var center := rect.get_center()
+	var h := LabMap.HEIGHT
+	_box(self, LabMap.world(center, (h - 0.19) / 2), LabMap.world(rect.size, h - 0.19), Color("#263b4b"))
+	_box(self, LabMap.world(center, h - 0.095), LabMap.world(rect.size, 0.19), STEEL)
+	_box(self, LabMap.world(center, h), LabMap.world(rect.size - Vector2.ONE * 0.13, 0.01), Color("#566c77"))
+	for side: int in [-1, 1]:
+		var corner := center + (rect.size / 2 - Vector2.ONE * 0.14) * side
+		_box(self, LabMap.world(corner, h + 0.01), Vector3(0.2, 0.02, 0.1), Color("#ffbc56"))
+
+
+func _pad(point: Vector2) -> void:
+	_box(self, LabMap.world(point, 0.009), Vector3(1.16, 0.018, 1.16), Color("#2e535f"))
+	for side: int in [-1, 1]:
+		for corner: int in [-1, 1]:
+			_box(self, LabMap.world(point + Vector2(0.45 * side, 0.56 * corner), 0.02),
+					Vector3(0.26, 0.02, 0.04), CYAN)
+			_box(self, LabMap.world(point + Vector2(0.56 * side, 0.45 * corner), 0.02),
+					Vector3(0.04, 0.02, 0.26), CYAN)
+
+
+func _agent() -> Node3D:
+	var unit := Node3D.new()
+	add_child(unit)
+	unit.rotation.y = PI * 0.25
+	for side: int in [-1, 1]:
+		_box(unit, Vector3(0.12 * side, 0.19, 0), Vector3(0.18, 0.38, 0.26), INK)
+		_box(unit, Vector3(0.245 * side, 0.56, 0), Vector3(0.13, 0.29, 0.27), STEEL)
+	_box(unit, Vector3(0, 0.53, 0), Vector3(0.38, 0.42, 0.34), Color("#2d9bb9"))
+	_box(unit, Vector3(0, 0.89, 0), Vector3(0.37, 0.32, 0.35), Color("#44b3ce"))
+	_box(unit, Vector3(0, 0.88, 0.16), Vector3(0.38, 0.15, 0.08), INK)
+	return unit
+
+
+func _box(parent: Node3D, at: Vector3, dimensions: Vector3, color: Color) -> void:
+	var node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	node.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.85
+	node.material_override = material
+	parent.add_child(node)
+	node.position = at
