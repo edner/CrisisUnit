@@ -64,8 +64,11 @@ func _edit_plan() -> void:
 	plan.execute()
 	check(not plan.edit_timing(a, 0, &""), "Waiting order locked while clock runs")
 	plan.paused = true
-	check(not plan.edit_timing(c, 1, &"") and not plan.remove_dependency(b, c),
-			"Pause protects active orders and compiled graph")
+	check(not plan.edit_timing(c, 1, &"") and not plan.remove_order(c),
+			"Pause protects the active order")
+	check(plan.remove_dependency(b, c) and plan.orders[b].predecessor == a
+			and plan.orders[b].explicit_dependencies.is_empty() and plan.add_dependency(b, c),
+			"Pause permits validated revisions of the waiting graph")
 	plan.paused = false
 	plan.advance(3)
 	plan.paused = true

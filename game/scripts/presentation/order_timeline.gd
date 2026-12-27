@@ -199,6 +199,14 @@ func refresh(plan: Plan, selection: Array[int]) -> void:
 			_link_from = -1
 		_empty[order.actor].visible = false
 		_render_card(order)
+	# Stable IDs are no longer the lane order after a paused revision.
+	for actor: int in range(_lanes.size()):
+		var previous := -1
+		for id: int in plan.queue_for(actor):
+			var card := _cards[id]
+			if card.get_index() < previous:
+				_lanes[actor].move_child(card, previous)
+			previous = card.get_index()
 	_show_inspector()
 
 

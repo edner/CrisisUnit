@@ -12,6 +12,7 @@ func _run() -> void:
 	await _edit_links()
 	await _edit_on_pause()
 	_timeout()
+	_revision_view()
 	await _long_queue()
 	print("Planning HUD: %d failures" % failures)
 	quit(1 if failures else 0)
@@ -160,3 +161,23 @@ func _long_queue() -> void:
 	_key(KEY_R, true)
 	await _layout()
 	check(timeline._scroll.scroll_horizontal == 0 and timeline._cards.is_empty(), "Reset restores empty view")
+
+
+func _revision_view() -> void:
+	var plan := lab.session.plan
+	var timeline := lab.hud.timeline
+	_key(KEY_H)
+	_key(KEY_O)
+	_key(KEY_H)
+	_key(KEY_ENTER)
+	_key(KEY_SPACE)
+	check(plan.move_order(2, 1), "Reorder waiting cards via plan API")
+	lab._refresh()
+	check(timeline._cards[2].get_index() < timeline._cards[1].get_index()
+			and not timeline._cards[2].text.contains("After")
+			and timeline._reason.text.contains("#1"),
+			"FIFO decides placement and blocking but is not an operator link")
+	check(plan.add_dependency(1, 2), "Explicit prerequisite duplicates FIFO")
+	lab._refresh()
+	check(timeline._cards[1].text.contains("After #3"), "Explicit link becomes visible")
+	lab._reset()
