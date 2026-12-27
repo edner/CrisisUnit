@@ -1,5 +1,5 @@
 # Testing
-Run the import, four headless suites and smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, five headless suites and smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -10,6 +10,26 @@ GODOT_BIN="/absolute/path/to/Godot" sh game/tests/run_headless.sh
 The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messages even on exit code zero, and requires a successful completion report from each suite. Use this command for automated validation because a direct Godot script invocation can exit successfully after a runtime error.
 
 The suites cover the original scheduler contract, the command graph, world routing and input through the viewport. The graph suite checks FIFO exclusivity, independent progress, joins and barriers, cycle rejection, deadlines, failure propagation, selective cancellation and matching event sequences across frame sizes. The world suite covers reservation rules, group edits, route failure and replanning from an interrupted position.
+
+The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
+
+## CU-004 graphical checks
+
+Run the viewport suites with rendering enabled. Each run should report zero failures and produce no engine errors.
+
+```sh
+for size in 1152x720 1920x1080 2560x1080
+do
+    for suite in test_command_lab test_planning_hud
+    do
+        godot --path game --resolution "$size" --script "res://tests/$suite.gd"
+    done
+done
+```
+
+1. Select A2 and A4, press M and B. Use Shift + C and Shift + T on the A4 draft. Press J, select A1 and press O. Verify both IDs in After.
+2. Start with Enter. Pause with Space after 1.5 seconds. Inspect A4 for its gate deadline and A2 for its waiting peer. Remove A4’s gate with Shift + C. Resume and pause again to inspect progress and A1’s prerequisite.
+3. Resume to completion. Queue twelve Observe orders. Use Q and E to reach both ends of the queue. Check that labels, inspector buttons and the bottom lane remain accessible above the scrollbar. Reset and confirm empty lanes.
 
 ## CU-003 graphical checks
 

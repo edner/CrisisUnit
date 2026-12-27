@@ -1,4 +1,9 @@
 # Changelog
+## Unreleased — CU-004
+- Added a scrollable lane per agent, an order inspector, progress indicators and wait, failure and cancellation reasons.
+- Added keyboard and pointer controls for cross-agent links, delays, gates and selective cancellation. Paused waiting orders support timing edits.
+- Added HUD regression tests and checked the camera and layout at three window sizes.
+
 ## Unreleased — CU-003
 - Added typed commands, independent actor queues, saved subgroups, multiple dependencies and synchronized starts.
 - Added conditional waits, timeouts, selective cancellation, failure propagation and a simulation event log.

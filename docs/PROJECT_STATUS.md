@@ -1,8 +1,28 @@
 # Shared status — 2026-12-27
 
-## CU-003 — Command graph and synchronization
+## CU-004 — HUD planning
 
-Implemented in `703c6a1` on `develop/holiday-foundation` after the CU-002 merge `ad89a22`. The lab now supports independent queues, saved subgroups, multiple dependencies, shared starts, delays, named conditions, selective cancellation, failure reasons and an in-memory event log. See the [command contract](COMMAND_SYSTEM.md), [controls](HUD_SPECIFICATION.md) and [ADR 0003](decisions/0003-command-graph.md).
+Implemented in `1eef80d` with an ultrawide test correction in `7995819` on `feature/cu-004-hud-planning`. The branch starts at `1ce3cd0` from [CU-003 PR #3](https://github.com/edner/CrisisUnit/pull/3) to keep the HUD review separate.
+
+Four scrollable lanes show duration, state, prerequisites, shared starts and progress. The inspector explains wait, failure and cancellation reasons. The [controls](HUD_SPECIFICATION.md) support timing changes to drafts and paused waiting orders, draft links across agents and cancellation by order ID. [ADR 0004](decisions/0004-planning-timeline.md) explains the editing boundaries.
+
+Changes cover `game/scripts/command_lab.gd`, `command_plan.gd`, the HUD and camera in `presentation/`, new `lab_ui.gd`, `order_timeline.gd` and `order_text.gd`, plus the headless runner, graph and viewport tests and new `test_planning_hud.gd`.
+
+**Validation** on macOS, Apple M4, Godot 4.8.stable.official.6b1d9928d, Compatibility renderer
+
+- Import, five [headless suites](TESTING.md) and ten-frame smoke passed from a clean archive of `7995819`. Tests include link cycles, protected queue edges, deadline changes, pause and resume, cancellation and long queues.
+- Automated graphical checks passed at [1152×720](screenshots/cu-004-plan.png), [1920×1080](screenshots/cu-004-gate.png) and [2560×1080](screenshots/cu-004-progress.png). The board and controls fit at home zoom. The zoom test separates projection rounding from cursor drift.
+- A separate local audit ran 400 seeds at four step sizes on both `1ce3cd0` and `7995819`. Both had zero contract failures and the same nine observations. Two edge cases merit review before extending simulation callbacks or dynamic obstacles. A condition set inside a start listener can release at different times depending on frame size. A moving agent that fails an injected execution check can retain its previous sampled position.
+
+**Limits** include submission-order lanes, protected FIFO edges, no route changes during execution and session-only history. Human playtests and Windows validation remain pending.
+
+**Next task** is CU-005 for observation, NPC state and communication.
+
+## Previous milestones
+
+### CU-003 — Command graph and synchronization
+
+Implemented in `703c6a1` after the CU-002 merge `ad89a22` and published on `feature/cu-003-command-graph` for review against `develop/holiday-foundation`. The lab supports independent queues, saved subgroups, multiple dependencies, shared starts, delays, named conditions, selective cancellation, failure reasons and an in-memory event log. See the [command contract](COMMAND_SYSTEM.md), [controls](HUD_SPECIFICATION.md) and [ADR 0003](decisions/0003-command-graph.md).
 
 Changes span `game/scripts/commands/`, `command_plan.gd`, `command_lab.gd`, `presentation/lab_hud.gd`, `world/lab_session.gd`, `world/lab_map.gd`, the headless runner and the graph, world and viewport suites.
 
@@ -12,10 +32,6 @@ Changes span `game/scripts/commands/`, `command_plan.gd`, `command_lab.gd`, `pre
 - Automated graphical playthrough passed at 1152×720. A2 and A4 started together after release. Cancelling A2 while paused removed its route and cancelled the dependent Observe. A4 resumed and finished independently. See [planned synchronization](screenshots/cu-003-sync.png) and [selective cancellation](screenshots/cu-003-cancel.png).
 
 **Limits** include static geometry, possible crossings in transit, session-only event history and planning between rounds. A cancelled order also cancels its dependent queue suffix. The lab exposes four group slots and one manual release signal. The domain accepts named groups and conditions. Human playtests and Windows validation remain pending.
-
-**Next task** is CU-004 for timeline editing, keyboard access and status feedback.
-
-## Previous milestones
 
 ### CU-002 — World and selection
 
