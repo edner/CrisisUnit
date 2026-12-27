@@ -160,11 +160,11 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 		_roster[i].text = ("[x]  " if chosen else "[  ]  ") + "A%d   %s" % [i + 1, status]
 		_roster[i].set_pressed_no_signal(chosen)
 	for button: Button in _actions:
-		button.disabled = plan.running or selection.is_empty()
+		button.disabled = not plan.can_plan() or selection.is_empty()
 	_go.disabled = not plan.can_execute()
 	_pause.disabled = not plan.running
 	_pause.text = "Resume" if plan.paused else "Pause"
-	_sync.disabled = plan.running or selection.size() < 2
+	_sync.disabled = not plan.can_plan() or selection.size() < 2
 	_release.disabled = not plan.running
 
 
@@ -183,11 +183,11 @@ func _hint(plan: Plan, selection: Array[int], options: Order.Options) -> String:
 	return "Drag to select    •    Shift to add    •    Click ground to move    •    WASD to pan    •    Scroll to zoom"
 
 
-func _panel(preset: Control.LayoutPreset, offset: Vector2, dimensions: Vector2) -> PanelContainer:
+func _panel(preset: Control.LayoutPreset, inset: Vector2, dimensions: Vector2) -> PanelContainer:
 	var panel := PanelContainer.new()
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(preset)
-	panel.position += offset
+	panel.position += inset
 	panel.offset_right += dimensions.x
 	panel.offset_bottom += dimensions.y
 	panel.add_theme_stylebox_override("panel", Ui.style(Ui.NAVY))

@@ -83,7 +83,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cancel_selected(event.shift_pressed)
 		elif event.keycode == KEY_G and session.plan.running:
 			_release()
-		elif not session.plan.running:
+		elif session.plan.can_plan():
 			_planning_key(event.keycode)
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
@@ -182,8 +182,11 @@ func _planning_key(key: Key) -> void:
 				return
 			var ids: Array[int] = []
 			for actor: int in selection:
+				if session.skipped(actor):
+					_refresh("A%d was already there. Queue a new order before linking." % (actor + 1))
+					return
 				var queue := session.plan.queue_for(actor)
-				if not queue.is_empty():
+				if not queue.is_empty() and session.plan.orders[queue[-1]].editable():
 					ids.append(queue[-1])
 			if ids.is_empty() or ids.size() != selection.size():
 				_refresh("Queue an order for each selected agent first.")
@@ -225,7 +228,7 @@ func _toggle_link(id: int, prerequisite: int) -> void:
 	if parent.actor == order.actor or parent.state != Order.State.DRAFT:
 		_refresh("Choose a draft in another lane. Each agent keeps its queue order.")
 		return
-	if order.dependencies.has(prerequisite):
+	if order.explicit_dependencies.has(prerequisite):
 		plan.remove_dependency(id, prerequisite)
 	elif not plan.add_dependency(id, prerequisite):
 		_refresh("Link rejected. It would create a cycle or block a synchronized start.")
@@ -266,6 +269,12 @@ func _queue(action: String) -> void:
 func _submitted(error: String) -> void:
 	if error.is_empty():
 		_next = Order.Options.new()
+		var skipped := PackedStringArray()
+		for actor: int in session.last_submission:
+			if session.last_submission[actor] < 0:
+				skipped.append("A%d" % (actor + 1))
+		if not skipped.is_empty():
+			error = "Already at destination • No new order for " + ", ".join(skipped)
 	_refresh(error)
 
 

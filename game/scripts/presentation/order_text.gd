@@ -15,8 +15,8 @@ static func caption(order: Order) -> String:
 			title += "   +%ss" % order.delay
 		if not order.condition.is_empty():
 			title += "   Gate"
-		if not order.dependencies.is_empty():
-			title += "   " + _after(order.dependencies, 2)
+		if not order.explicit_dependencies.is_empty():
+			title += "   " + _after(order.explicit_dependencies, 2)
 	return title
 
 
@@ -36,6 +36,10 @@ static func status(plan: Plan, order: Order) -> String:
 		return "Waiting for #%d to finish" % (blocking + 1)
 	if order.delay > plan.elapsed:
 		return "Waiting    •    %.1f s until release time" % (order.delay - plan.elapsed)
+	if order.sync_id >= 0 and order.condition_since < 0:
+		for peer: Order in plan.orders:
+			if peer.sync_id == order.sync_id and (peer.delay > plan.elapsed or _blocked(plan, peer) >= 0):
+				return "Waiting for sync with #%d" % (peer.id + 1)
 	if not plan.condition_met(order):
 		var left := order.timeout
 		if order.condition_since >= 0:
@@ -58,9 +62,11 @@ static func _blocked(plan: Plan, order: Order) -> int:
 
 
 static func details(order: Order) -> String:
-	var text := requirements(order.delay, order.condition, order.dependencies)
+	var text := requirements(order.delay, order.condition, order.explicit_dependencies)
 	if order.sync_id >= 0:
 		text = "Sync #%d    %s" % [order.sync_id + 1, text]
+	if text.is_empty() and order.predecessor >= 0:
+		return "In agent queue"
 	return "No prerequisites" if text.is_empty() else text
 
 

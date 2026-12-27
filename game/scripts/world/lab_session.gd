@@ -4,6 +4,7 @@ const Plan = preload("res://scripts/command_plan.gd")
 const LabMap = preload("res://scripts/world/lab_map.gd")
 const MoveRoute = preload("res://scripts/world/move_route.gd")
 const Order = preload("res://scripts/commands/command_order.gd")
+const Edit = preload("res://scripts/commands/plan_edit.gd")
 const Groups = preload("res://scripts/commands/agent_groups.gd")
 const OFFSETS: Array[Vector2] = [
 	Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP,
@@ -15,19 +16,30 @@ var groups := Groups.new(LabMap.SPAWNS.size())
 var map := LabMap.new()
 var positions: Array[Vector2] = []
 var routes: Dictionary[int, MoveRoute] = {}
+# -1 means this actor was already at the requested endpoint.
+var last_submission: Dictionary[int, int] = {}
+var _targets: Dictionary[int, Vector2] = {}
+var _skipped: Dictionary[int, bool] = {}
 
 
 func _init() -> void:
 	plan.start_check = _start_problem
 	plan.execution_check = _movement_problem
-	plan.completed.connect(_on_completed)
-	plan.cancelled.connect(_on_stopped)
-	plan.failed.connect(_on_stopped)
+	plan.sample_world = _sample_world
+	plan.prepare_edit = _prepare_edit
+	plan.cleared.connect(_on_clear)
+	plan.commit_world = _commit_world
 	reset()
 
 
 func reset() -> void:
 	plan.clear()
+
+
+func _on_clear() -> void:
+	last_submission.clear()
+	_skipped.clear()
+	_targets.clear()
 	groups.clear()
 	routes.clear()
 	positions = LabMap.SPAWNS.duplicate()
@@ -41,9 +53,10 @@ func queue_action(actors: Array[int], action: String, options: Order.Options = n
 		return _plan_moves(actors, Vector2.ZERO, true, options)
 	if action not in ["Observe", "Hold"]:
 		return "Unknown action."
+	var changes: Array[Edit.Change] = []
 	for actor: int in actors:
-		plan.enqueue(actor, action, 1.2, options)
-	return ""
+		changes.append(Edit.insert(actor, action, 1.2, options))
+	return _submit(actors, changes)
 
 
 func queue_move(actors: Array[int], target: Vector2, options: Order.Options = null) -> String:
@@ -56,7 +69,7 @@ func queue_move(actors: Array[int], target: Vector2, options: Order.Options = nu
 
 
 func _validate(actors: Array[int], options: Order.Options) -> String:
-	if plan.running:
+	if not plan.can_plan():
 		return "Plan locked during execution."
 	if actors.is_empty():
 		return "Select an agent first."
@@ -113,15 +126,86 @@ func _plan_moves(actors: Array[int], target: Vector2, use_pads: bool, options: O
 		if not pending.has(actor):
 			return "Route blocked for A%d • Choose a free area." % (actor + 1)
 		assigned.append(pending[actor].points[-1])
-	var moved := false
+	var changes: Array[Edit.Change] = []
 	for actor: int in pending:
 		var route := pending[actor]
-		if route.duration == 0.0:
+		if route.duration > 0.0:
+			_targets[plan.orders.size() + changes.size()] = route.points[-1]
+			changes.append(Edit.insert(actor, &"Move", route.duration, options))
+	return _submit(actors, changes)
+
+
+func _submit(actors: Array[int], changes: Array[Edit.Change]) -> String:
+	var first := plan.orders.size()
+	var ok := changes.is_empty() or plan.apply_edits(changes)
+	_targets.clear()
+	if not ok:
+		return "Invalid plan or blocked route."
+	last_submission.clear()
+	for actor: int in actors:
+		last_submission[actor] = -1
+		_skipped[actor] = true
+	for index: int in range(changes.size()):
+		var actor := changes[index].actor
+		last_submission[actor] = first + index
+		_skipped.erase(actor)
+	return "Already at this destination." if changes.is_empty() else ""
+
+
+func skipped(actor: int) -> bool:
+	return _skipped.has(actor)
+
+
+func retarget_move(id: int, target: Vector2) -> bool:
+	if not plan.can_edit_timing(id) or not routes.has(id) or not map.walkable(target):
+		return false
+	_targets[id] = target.snappedf(LabMap.CELL)
+	var ok := plan.apply_edits([Edit.replace_action(id, &"Move", routes[id].duration)])
+	_targets.clear()
+	return ok
+
+
+func _prepare_edit(draft: Edit) -> bool:
+	# Stage every preview in the proposed FIFO order. Keep a moving agent's
+	# polyline and start time intact. Its endpoint anchors subsequent moves.
+	var staged: Dictionary[int, MoveRoute] = {}
+	for actor: int in draft.queues:
+		if actor >= positions.size():
+			return false
+		var origin := positions[actor]
+		for id: int in draft.queues[actor]:
+			var order := draft.orders[id]
+			if order.action != &"Move":
+				continue
+			if not _targets.has(id) and not routes.has(id):
+				return false
+			if order.state == Plan.State.ACTIVE:
+				staged[id] = routes[id]
+				origin = routes[id].points[-1]
+				continue
+			var goal := _targets[id] if _targets.has(id) else routes[id].points[-1]
+			var path := map.route(origin, goal)
+			if path.size() < 2:
+				return false
+			var route := MoveRoute.new(path)
+			if route.duration <= 0:
+				return false
+			staged[id] = route
+			order.duration = route.duration
+			origin = goal
+	for id: int in staged:
+		var actor := draft.orders[id].actor
+		if draft.orders[id].state == Plan.State.ACTIVE:
 			continue
-		var id := plan.enqueue(actor, &"Move", route.duration, options)
-		routes[id] = route
-		moved = true
-	return "" if moved else "Already at this destination."
+		var goal := staged[id].points[-1]
+		for other: int in range(positions.size()):
+			if other != actor and goal.distance_to(positions[other]) < LabMap.RADIUS * 2:
+				return false
+		for other: int in staged:
+			if draft.orders[other].actor != actor and goal.distance_to(staged[other].points[-1]) < LabMap.RADIUS * 2:
+				return false
+	routes = staged
+	return true
 
 
 func visible_path(id: int) -> PackedVector2Array:
@@ -133,10 +217,14 @@ func visible_path(id: int) -> PackedVector2Array:
 
 func advance(delta: float) -> void:
 	plan.advance(delta)
+	_sample_world(plan.elapsed)
+
+
+func _sample_world(at: float) -> void:
 	for id: int in routes:
 		var order := plan.orders[id]
 		if order.state == Plan.State.ACTIVE:
-			positions[order.actor] = visible_path(id)[0]
+			positions[order.actor] = routes[id].remaining(at - order.since)[0]
 
 
 func _start_problem(order: Order) -> String:
@@ -168,11 +256,17 @@ func _movement_problem(order: Order) -> String:
 	return ""
 
 
-func _on_stopped(id: int) -> void:
-	routes.erase(id)
-
-
-func _on_completed(id: int) -> void:
-	if routes.has(id):
-		positions[plan.orders[id].actor] = routes[id].points[-1]
+func _commit_world(batch: Array[Plan.Event]) -> void:
+	for event: Plan.Event in batch:
+		var id := event.order_id
+		if not routes.has(id):
+			continue
+		var order := plan.orders[id]
+		if order.state == Plan.State.DONE:
+			positions[order.actor] = routes[id].points[-1]
+		elif order.state in [Plan.State.FAILED, Plan.State.CANCELLED]:
+			if order.since >= 0:
+				positions[order.actor] = routes[id].remaining(order.finished_at - order.since)[0]
+		else:
+			continue
 		routes.erase(id)
