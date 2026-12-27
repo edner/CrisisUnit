@@ -1,5 +1,5 @@
 # Testing
-Run the import, four headless suites and smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, seven headless suites and smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -10,6 +10,37 @@ GODOT_BIN="/absolute/path/to/Godot" sh game/tests/run_headless.sh
 The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messages even on exit code zero, and requires a successful completion report from each suite. Use this command for automated validation because a direct Godot script invocation can exit successfully after a runtime error.
 
 The suites cover the original scheduler contract, the command graph, world routing and input through the viewport. The graph suite checks FIFO exclusivity, independent progress, joins and barriers, cycle rejection, deadlines, failure propagation, selective cancellation and matching event sequences across frame sizes. The world suite covers reservation rules, group edits, route failure and replanning from an interrupted position.
+
+## CU-003R reliability checks
+
+The same runner covers the original four suites plus [replanning](../game/tests/test_replanning.gd), the [audit](../game/tests/audit/test_cu003_audit.gd) and the [Reset probe](../game/tests/audit/probe_reentrant_clear.gd). On `integration/cu-003r-cu-004` run it again for eight suites including the existing planning HUD. Use separate worktrees or clean archives. The audit keeps the original fuzz, replay, lifecycle and load tests. Each finding now has a mandatory assertion. Performance figures are observations on the test machine.
+
+| Finding | Reproduction and required result |
+|---|---|
+| F-01 | A start listener releases a gate at 1 s with steps of 0.25, 0.3 and 10 s. A completion listener releases a revised barrier at 1 s. Compare traces at 1/60, 0.1, 0.25, 0.3 and 10 s. |
+| F-02 | An injected obstruction at 0.5 s interrupts the route at 0.5 s with steps of 0.1, 0.25 and 1 s. Compare the position with the original path at interruption, within 0.001 units. |
+| F-03 | Release at 3 s precedes readiness at 4 s. Both members start at 4 s despite a 2 s gate timeout. |
+| F-04 | An oscillating signal does not arm before a peer's 9 s delay. A second gate then holds the group while the first toggles. The first fails at 11 s. |
+| F-05 | A failure listener sees terminal dependents and cleared previews. Reset from this listener empties the plan without a script error. Nested start requests cannot interrupt the current notification batch. |
+| F-06 | During pause, stage timing, insertion, replacement, move, removal, synchronization and route changes. Reject cycles, invalid targets and active edits without changing the revision, event prefix, positions or queues. Resume on the same clock. |
+| F-07 | Cancellation propagates through the FIFO suffix and records the cause ID. Removing an editable order reconnects the surviving lane instead. |
+| F-08 | An explicit link can duplicate a FIFO edge. Removing that link preserves FIFO. Reordering changes only the automatic edge. |
+| F-09 | A1 is already at its pad. A group Move records -1 for A1, warns the player and blocks B and J from targeting an older Observe. A fresh submission enables both targets. |
+
+### Interpreting the original audit
+
+The [report](reviews/CU-003_TECHNICAL_REVIEW.md) and original scripts are preserved at `36a0b15`. For comparison, extract the two original scripts outside the project and run them against the current working tree after import.
+
+```sh
+audit_dir=$(mktemp -d)
+for name in test_cu003_audit probe_reentrant_clear
+do
+    git show "36a0b15:game/tests/audit/$name.gd" > "$audit_dir/$name.gd"
+    "${GODOT_BIN:-godot}" --headless --path game --script "$audit_dir/$name.gd"
+done
+```
+
+The unmodified script still prints four diagnostic markers on CU-003R. F-04 checks time 8 s before group readiness. F-07 describes the approved cancellation rule. F-08 inspects the combined compatibility property. F-09 inspects an older queue entry without invoking B/J. The regular runner directly tests the updated rules and the actual input handlers. See [ADR 0003](decisions/0003-command-graph.md).
 
 ## CU-003 graphical checks
 

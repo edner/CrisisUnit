@@ -1,6 +1,25 @@
 # Shared status — 2026-12-27
 
-## CU-003 — Command graph and synchronization
+## CU-003R — Command graph reliability and replanning
+
+Technical review pending. `fix/cu-003r-command-reliability` builds on CU-003 `1ce3cd0` and the original [independent review](reviews/CU-003_TECHNICAL_REVIEW.md) at `36a0b15`. Implementation `f5ead31` and regressions `a96750e` cover the nine findings under the [approved decisions](decisions/0003-command-graph.md). See the [command API](COMMAND_SYSTEM.md) and [evidence by finding](TESTING.md).
+
+**Changed files** include `game/scripts/command_plan.gd`, `commands/command_graph.gd`, `command_order.gd`, new `plan_edit.gd`, `world/lab_session.gd`, `command_lab.gd` and `presentation/lab_hud.gd`. The runner now executes `test_replanning.gd` and both scripts under `game/tests/audit/`. The viewport suite covers skipped actors and paused submissions.
+
+**Validation** on macOS, Apple M4, Godot 4.8.stable.official.6b1d9928d, Compatibility renderer
+
+- Before changes, the independent audit reproduced all nine observations. The original Reset probe logged an out-of-bounds error despite exit code zero.
+- Clean archive of `a96750e` passed import, seven suites and ten-frame smoke. All 400 seeded plans had identical event traces at 0.25, 0.5, 1 and 2 s steps, with zero invariant violations. The start listener released at 1.0 s in all three runs. Mid-route failure occurred at 0.5 s with 0.000 units of measured position error. Reset completed without a script error. The graphical lab run passed at 1152×720.
+- Unmodified Opus scripts on the revised code reported zero contract failures and four historical markers. [Testing](TESTING.md) explains why F-04, F-07, F-08 and F-09 require the revised checks. All nine current contracts passed.
+- Separate branch `integration/cu-003r-cu-004` at `15a411e` preserves CU-004 `3f539b6`. Its scheduler, command types, world adapter, audit and replanning tests match CU-003R. Integration reconciled overlapping controller and HUD changes, the runner and a prior assertion that froze the entire graph on pause. The clean archive passed import, eight suites and smoke. Automated graphical runs passed at 1152×720, 1920×1080 and 2560×1080.
+
+**Limits** include 60 Hz polling for injected execution checks between command boundaries, in-memory history until Reset and possible crossings in transit. The lab exposes paused submissions through existing inputs. Structural batch edits and lane reordering are scheduler APIs. Windows, exports and human playtesting remain unverified.
+
+**Next task** is independent technical sign-off on CU-003R. Keep further CU-004 feature development and consolidation on hold pending approval.
+
+## Previous milestones
+
+### CU-003 — Command graph and synchronization
 
 Implemented in `703c6a1` on `develop/holiday-foundation` after the CU-002 merge `ad89a22`. The lab now supports independent queues, saved subgroups, multiple dependencies, shared starts, delays, named conditions, selective cancellation, failure reasons and an in-memory event log. See the [command contract](COMMAND_SYSTEM.md), [controls](HUD_SPECIFICATION.md) and [ADR 0003](decisions/0003-command-graph.md).
 
@@ -12,10 +31,6 @@ Changes span `game/scripts/commands/`, `command_plan.gd`, `command_lab.gd`, `pre
 - Automated graphical playthrough passed at 1152×720. A2 and A4 started together after release. Cancelling A2 while paused removed its route and cancelled the dependent Observe. A4 resumed and finished independently. See [planned synchronization](screenshots/cu-003-sync.png) and [selective cancellation](screenshots/cu-003-cancel.png).
 
 **Limits** include static geometry, possible crossings in transit, session-only event history and planning between rounds. A cancelled order also cancels its dependent queue suffix. The lab exposes four group slots and one manual release signal. The domain accepts named groups and conditions. Human playtests and Windows validation remain pending.
-
-**Next task** is CU-004 for timeline editing, keyboard access and status feedback.
-
-## Previous milestones
 
 ### CU-002 — World and selection
 

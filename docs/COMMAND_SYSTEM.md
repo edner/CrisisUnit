@@ -1,38 +1,69 @@
 # Sistema de comandos
 
-## Contrato da CU-003
+## Contrato da CU-003R
 
 O laboratório mantém uma fila por agente e um relógio de simulação compartilhado. As ordens recebem IDs sequenciais a partir de zero. A fila de texto exibe esses números a partir de um. A ordem mantém o mesmo ID até Reset, inclusive depois de concluída ou cancelada.
 
 | API | Comportamento |
 |---|---|
-| `plan.enqueue(actor, action, duration, options)` | Copia as opções, inclui a última ordem pendente do agente como pré-requisito e devolve o ID. Entrada inválida devolve -1. |
+| `plan.enqueue(actor, action, duration, options)` | Copia as opções e acrescenta à fila um rascunho ou, em pausa, uma ordem em espera. Devolve o ID. Entrada inválida devolve -1. |
 | `plan.add_order(actor, action, delay, duration, after)` | Preserva a chamada do laboratório anterior com uma dependência opcional. |
 | `plan.queue_for(actor)` | Retorna uma cópia dos IDs pendentes em ordem de execução. |
-| `plan.add_dependency(id, prerequisite)` | Adiciona uma aresta a um rascunho, inclusive para um ID posterior. |
+| `plan.add_dependency(id, prerequisite)`, `plan.remove_dependency(id, prerequisite)` | Adicionam ou retiram apenas um vínculo explícito. O plano aceita IDs posteriores se o grafo final for válido. |
+| `plan.apply_edits(changes)` | Aplica um lote de operações de `Plan.Edit` a rascunhos ou a ordens em espera durante a pausa. Retorna falso se o lote inteiro não puder ser confirmado. |
+| `plan.edit_timing(id, delay, condition)`, `plan.move_order(id, index)`, `plan.remove_order(id)` | Alteram o atraso e a condição, mudam a posição na fila ou retiram uma ordem editável. |
+| `plan.unsync(id)` | Desfaz a barreira ainda pendente da ordem indicada. |
+| `session.retarget_move(id, target)` | Valida o novo destino e refaz as rotas pendentes afetadas. |
 | `plan.synchronize(ids)` | Define uma partida conjunta entre ordens de agentes distintos. Cada ordem pertence a no máximo um ponto de sincronização. |
 | `plan.set_condition(key, value)` | Registra um sinal booleano por nome. Pode ser definido antes do GO ou durante a rodada. O término da rodada limpa os sinais. |
 | `plan.execute()`, `plan.advance(delta)`, `plan.paused` | Iniciam os rascunhos, avançam o relógio e controlam a pausa. |
 | `plan.cancel(id)`, `plan.fail(id, reason)` | Encerram a ordem e resolvem dependências afetadas. |
 | `plan.events` | Histórico em memória com sequência, rodada, tempo, tipo do evento, ID e motivo. Eventos gerais usam ID -1. |
 
-O código cliente trata as ordens e os eventos como registros de leitura. Para alterar o plano, usa a API. GO valida novamente o grafo e inicia apenas os rascunhos. Durante a execução, inclusive em pausa, é possível cancelar ordens e atualizar condições. Novos comandos entram no planejamento da próxima rodada depois que a atual termina.
+O código cliente trata as ordens e os eventos como registros de leitura. Para alterar o plano, usa a API. GO valida novamente o grafo e inicia apenas os rascunhos. Durante a execução, inclusive em pausa, é possível cancelar ordens e atualizar condições. Durante a pausa, novas ordens também podem entrar na rodada atual.
+
+## Replanejamento atômico
+
+`order.predecessor` guarda o ID anterior na fila do agente. `order.explicit_dependencies` guarda os vínculos solicitados pelo operador, inclusive um vínculo que coincide com o anterior. A propriedade de compatibilidade `dependencies` reúne os dois tipos para leitura. Só os explícitos aparecem como links na interface. Use `plan.queue_for(actor)` para a sequência real, pois a numeração dos IDs permanece estável após uma reordenação.
+
+Use `Plan.Edit.insert`, `move`, `remove`, `replace_action`, `timing`, `link`, `sync` e `unsync` em `apply_edits`. O índice é a posição final na fila do agente, contando a partir de zero e incluindo a ordem ativa. Para inserir no fim use -1. `link(id, parent, false)` retira um vínculo. Uma operação que alteraria a ordem ativa, criaria um ciclo, deixaria um vínculo inválido ou exigiria uma rota impossível rejeita todo o lote.
+
+Exemplo com duas ordens em espera na mesma fila. A ordem 3 tem um vínculo explícito com a 2. O lote retira o vínculo e coloca a 3 logo após a ordem ativa. Se qualquer etapa falhar, nada muda.
+
+```gdscript
+var changes: Array[Plan.Edit.Change] = [
+    Plan.Edit.link(3, 2, false),
+    Plan.Edit.move(3, 1),
+    Plan.Edit.timing(3, 4.0, &"release"),
+]
+var accepted := plan.apply_edits(changes)
+```
+
+Uma revisão aceita incrementa `plan.revision`, preserva a rodada, o relógio, os eventos anteriores e o progresso ativo. A aplicação acrescenta eventos no instante atual. Guarde IDs e consulte novamente `plan.orders[id]` após uma revisão. Os registros pendentes podem ser substituídos.
+
+Remover uma ordem editável reconecta a fila e preserva o registro cancelado. Desfaça uma barreira e retire os vínculos explícitos que apontam para a ordem no mesmo lote ou antes da remoção. Já `cancel` e `fail` propagam a interrupção pela fila e pelos vínculos. `cause_id` identifica a origem da cascata. Para interromper uma ordem ativa, use uma dessas operações explicitamente.
 
 ## Ordem de execução
 
 1. `DRAFT` entra em `WAITING` no GO. A ordem aguarda todas as dependências em `DONE` e o instante mínimo `options.delay`, em segundos a partir do GO. A fila impede que uma segunda ordem do mesmo agente ultrapasse a primeira.
-2. Uma `options.condition` nomeada exige sinal verdadeiro. A espera pelo sinal começa quando as dependências e o atraso da ordem já foram satisfeitos. Se continuar falso por `options.timeout` segundos de simulação, a ordem falha. O padrão é 10 s. A pausa congela o prazo e o movimento.
+2. Uma `options.condition` nomeada exige sinal verdadeiro. A barreira inteira começa a esperar quando todos os integrantes satisfazem os pré-requisitos e atrasos. Cada condição usa esse mesmo instante mais seu `options.timeout`. Se o sinal estiver falso ao atingir ou ultrapassar o prazo, a ordem falha. Alternar o sinal mantém o prazo. Editar outra fila preserva a espera já armada. Uma barreira desfeita ou que perdeu a elegibilidade após uma revisão volta a aguardar a prontidão do grupo. O padrão é 10 s. A pausa congela o prazo e o movimento.
 3. As ordens de um ponto de sincronização passam juntas para `ACTIVE` quando todas estão prontas e o mundo aceita todas as rotas. Cada uma termina conforme sua duração. Para esperar a conclusão de várias ordens, use `options.dependencies` com os IDs de todas elas.
 4. Uma falha gera `FAILED` com motivo. Um cancelamento gera `CANCELLED`. Os dependentes diretos e transitivos são cancelados, inclusive ordens seguintes do mesmo agente. Antes da partida conjunta, isso abrange os demais participantes da barreira. Depois da partida, os pares independentes continuam.
 5. O relógio para quando as filas esvaziam. Reset limpa ordens, eventos, condições, rotas, subgrupos e posições.
+
+## Tempo e notificações
+
+O plano visita os instantes exatos de atraso, vencimento e conclusão. Com verificação de execução, também consulta o mundo em intervalos de 1/60 s de simulação. A sessão amostra as posições antes de cada verificação, registra o ponto da interrupção e libera as rotas da cascata antes de emitir os sinais. Um bloqueio entre consultas é percebido na próxima verificação.
+
+Os ouvintes recebem o lote concluído. Pedidos de condição, pausa, cancelamento e falha feitos durante a emissão entram na fila para depois do lote. Uma mudança de condição pode liberar outra ordem nesse mesmo instante. Reset tem prioridade. Execução aninhada e edição estrutural dentro dos ouvintes são recusadas. Um ouvinte de término da última ordem não pode transferir um sinal para a rodada seguinte.
 
 ## Subgrupos e movimentação
 
 `session.groups.define(name, actors)` salva uma seleção ordenada com IDs válidos e distintos. Use `members(name)` para obter uma cópia e `remove(name)` para excluir o grupo. Alterações de composição afetam apenas as próximas seleções. Tanto `session.queue_action(actors, action, options)` quanto `session.queue_move(actors, target, options)` aceitam essa seleção.
 
-O primeiro agente recebe a célula indicada. Para os seguintes, o laboratório escolhe o trajeto mais rápido entre oito posições vizinhas, respeitando as posições atuais e as paradas planejadas dos demais agentes. Queue move usa plataformas individuais. Um agente já no destino dispensa outro Move. Um pedido bloqueado mantém intacto o plano anterior do grupo.
+O primeiro agente recebe a célula indicada. Para os seguintes, o laboratório escolhe o trajeto mais rápido entre oito posições vizinhas, respeitando as posições atuais e as paradas planejadas dos demais agentes. Queue move usa plataformas individuais. Um agente já no destino dispensa outro Move. Para cada participante, `session.last_submission` informa o ID criado ou -1 quando nenhum Move era necessário. O laboratório avisa quais agentes foram dispensados. B e J recusam a seleção até que esses agentes recebam outra ordem, evitando vincular uma ação anterior. Um pedido bloqueado mantém intacto o plano anterior do grupo.
 
-O próximo Move parte do último destino pendente ou da posição atual. Falha ou cancelamento durante o trajeto interrompe o agente na posição alcançada. Uma nova rota inclui o trecho até o centro da célula quando o agente parou entre células. A sessão verifica a rota na partida e a disponibilidade do destino durante o movimento. Agentes ainda podem se cruzar no trajeto.
+Crie Moves pela sessão para fornecer a geometria. O próximo Move parte do último destino pendente ou da posição atual. Ao reordenar ou retirar um Move, a sessão refaz as rotas pendentes a partir da nova sequência e confere as reservas. Se houver um Move ativo, seu destino ancora o trecho seguinte. Falha ou cancelamento durante o trajeto interrompe o agente na posição alcançada. Uma nova rota inclui o trecho até o centro da célula quando o agente parou entre células. A sessão verifica a rota na partida e a disponibilidade do destino durante o movimento. Agentes ainda podem se cruzar no trajeto.
 
 ## Exemplo no laboratório
 

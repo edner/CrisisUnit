@@ -1,4 +1,10 @@
 # Changelog
+## Unreleased — CU-003R
+- Made listener-driven conditions settle at the same simulation instant and sampled movement before execution checks. Notifications now expose completed cascades and consistent routes.
+- Started condition deadlines at group readiness and kept them through signal oscillations.
+- Added atomic edits of drafts and paused waiting orders. Revised routes and FIFO edges preserve active movement, explicit links and prior history.
+- Protected B/J from skipped group moves. Added the independent audit, reentrant Reset and paused replanning to the regular test run.
+
 ## Unreleased — CU-003
 - Added typed commands, independent actor queues, saved subgroups, multiple dependencies and synchronized starts.
 - Added conditional waits, timeouts, selective cancellation, failure propagation and a simulation event log.
