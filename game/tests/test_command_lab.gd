@@ -164,7 +164,7 @@ func _graph_controls() -> void:
 	_key(KEY_3)
 	_click(lab.hud._actions[2].get_global_rect().get_center())
 	check(plan.orders[2].dependencies == [0, 1] and plan.orders[2].delay == 0, "Join applies to next order")
-	check(lab.hud._timeline.text.contains("Sync") and lab.hud._timeline.text.contains("After #1 #2"),
+	check(lab.hud.timeline._cards[0].text.contains("Sync") and lab.hud.timeline._details.text.contains("After #1 #2"),
 			"Queue displays barrier and prerequisites")
 	_click(lab.hud._go.get_global_rect().get_center())
 	lab._process(1.5)
@@ -174,7 +174,7 @@ func _graph_controls() -> void:
 	check(plan.orders[0].since == 1.5 and plan.orders[1].since == 1.5, "Release via keyboard")
 	_key(KEY_1)
 	_key(KEY_X)
-	check(lab.hud._timeline.text.contains("cancelled") and lab.session.routes.keys() == [1],
+	check(lab.hud.timeline._cards[0].text.contains("Cancelled") and lab.session.routes.keys() == [1],
 			"Selective cancellation updates the queue and previews")
 	lab._process(5)
 	check(lab.session.positions[1] == LabMap.pad(1) and not plan.running, "Peer finishes independently")

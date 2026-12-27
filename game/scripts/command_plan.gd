@@ -92,6 +92,40 @@ func _valid_id(id: int) -> bool:
 	return id >= 0 and id < orders.size()
 
 
+func can_edit_timing(id: int) -> bool:
+	if not _valid_id(id):
+		return false
+	var state := orders[id].state
+	return (not running and state == State.DRAFT) or (paused and state == State.WAITING)
+
+
+func edit_timing(id: int, delay: float, condition: StringName) -> bool:
+	if not can_edit_timing(id) or not is_finite(delay) or delay < 0.0:
+		return false
+	var order := orders[id]
+	# Preserve a running timeout unless the gate changes or is no longer eligible.
+	if condition != order.condition or delay > elapsed:
+		order.condition_since = -1.0
+	order.delay = delay
+	order.condition = condition
+	_record(&"timing", id, "delay=%s condition=%s" % [delay, condition])
+	return true
+
+
+func remove_dependency(id: int, prerequisite: int) -> bool:
+	if running or not _valid_id(id) or not _valid_id(prerequisite):
+		return false
+	var order := orders[id]
+	if order.state != State.DRAFT or not order.dependencies.has(prerequisite):
+		return false
+	# Never detach the predecessor that establishes this agent's route origin.
+	if order.actor == orders[prerequisite].actor:
+		return false
+	order.dependencies.erase(prerequisite)
+	_record(&"unlink", id, str(prerequisite))
+	return true
+
+
 func add_dependency(id: int, prerequisite: int) -> bool:
 	if running or not _valid_id(id) or not _valid_id(prerequisite) or id == prerequisite:
 		return false
@@ -133,6 +167,10 @@ func set_condition(key: StringName, value: bool) -> bool:
 	_conditions[key] = value
 	_record(&"condition", -1, "%s=%s" % [key, value])
 	return true
+
+
+func condition_met(order: Order) -> bool:
+	return order.condition.is_empty() or _conditions.get(order.condition, false)
 
 
 func can_execute() -> bool:
@@ -200,7 +238,7 @@ func _try_start(node: Graph.Start) -> void:
 		if elapsed < order.delay or not _dependencies_done(order):
 			ready = false
 			continue
-		if order.condition.is_empty() or _conditions.get(order.condition, false):
+		if condition_met(order):
 			order.condition_since = -1.0
 			continue
 		ready = false

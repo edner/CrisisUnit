@@ -42,6 +42,11 @@ func _ready() -> void:
 	hud.selected.connect(_select)
 	hud.select_all.connect(_all)
 	hud.action_requested.connect(_queue)
+	hud.sync_requested.connect(_planning_key.bind(KEY_B))
+	hud.release_requested.connect(_release)
+	hud.timeline.timing_requested.connect(_edit_timing)
+	hud.timeline.link_requested.connect(_toggle_link)
+	hud.timeline.cancel_requested.connect(_cancel_order)
 	hud.go.connect(_go)
 	hud.pause.connect(_pause)
 	hud.reset.connect(_reset)
@@ -52,6 +57,9 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if hud.timeline.handle_key(event):
+			get_viewport().set_input_as_handled()
+			return
 		if event.keycode >= KEY_1 and event.keycode <= KEY_4:
 			_select(event.keycode - KEY_1, event.shift_pressed or event.is_command_or_control_pressed())
 		elif event.keycode == KEY_ESCAPE:
@@ -63,13 +71,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera.home()
 		elif event.keycode == KEY_SPACE:
 			_pause()
+		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER] and session.plan.can_execute():
+			_go()
+		elif event.is_command_or_control_pressed() or event.alt_pressed:
+			return
+		elif event.keycode == KEY_R and event.shift_pressed:
+			_reset()
 		elif event.keycode >= KEY_F1 and event.keycode <= KEY_F4:
 			_group_key("F%d" % (event.keycode - KEY_F1 + 1), event.shift_pressed)
 		elif event.keycode == KEY_X:
 			_cancel_selected(event.shift_pressed)
 		elif event.keycode == KEY_G and session.plan.running:
-			session.plan.set_condition(RELEASE, true)
-			_refresh("Release signal sent.")
+			_release()
 		elif not session.plan.running:
 			_planning_key(event.keycode)
 	if event is InputEventMouseButton and event.pressed:
@@ -155,6 +168,9 @@ func _group_key(slot: StringName, save: bool) -> void:
 
 func _planning_key(key: Key) -> void:
 	match key:
+		KEY_M, KEY_O, KEY_H:
+			_queue({KEY_M: "Move", KEY_O: "Observe", KEY_H: "Hold"}[key])
+			return
 		KEY_T:
 			_next.delay = DELAYS[(DELAYS.find(_next.delay) + 1) % DELAYS.size()]
 		KEY_C:
@@ -182,11 +198,55 @@ func _planning_key(key: Key) -> void:
 	_refresh()
 
 
+func _release() -> void:
+	session.plan.set_condition(RELEASE, true)
+	_refresh("Release signal sent.")
+
+
+func _edit_timing(id: int, toggle_gate: bool) -> void:
+	var plan := session.plan
+	if not plan.can_edit_timing(id):
+		return
+	var order := plan.orders[id]
+	var delay := order.delay
+	var condition := order.condition
+	if toggle_gate:
+		condition = RELEASE if condition.is_empty() else &""
+	else:
+		delay = DELAYS[(DELAYS.find(delay) + 1) % DELAYS.size()]
+	plan.edit_timing(id, delay, condition)
+	_refresh()
+
+
+func _toggle_link(id: int, prerequisite: int) -> void:
+	var plan := session.plan
+	var order := plan.orders[id]
+	var parent := plan.orders[prerequisite]
+	if parent.actor == order.actor or parent.state != Order.State.DRAFT:
+		_refresh("Choose a draft in another lane. Each agent keeps its queue order.")
+		return
+	if order.dependencies.has(prerequisite):
+		plan.remove_dependency(id, prerequisite)
+	elif not plan.add_dependency(id, prerequisite):
+		_refresh("Link rejected. It would create a cycle or block a synchronized start.")
+		return
+	_refresh()
+
+
+func _cancel_order(id: int) -> void:
+	session.plan.cancel(id)
+	_after_cancel()
+
+
 func _cancel_selected(last: bool) -> void:
 	for actor: int in selection:
 		var queue := session.plan.queue_for(actor)
 		if not queue.is_empty():
 			session.plan.cancel(queue[-1] if last else queue[0])
+	_after_cancel()
+
+
+func _after_cancel() -> void:
 	if not session.plan.valid_options(_next):
 		_next.dependencies.clear()
 	_refresh()

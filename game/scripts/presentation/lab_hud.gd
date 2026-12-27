@@ -3,6 +3,8 @@ extends CanvasLayer
 signal selected(actor: int, toggle: bool)
 signal select_all
 signal action_requested(action: String)
+signal sync_requested
+signal release_requested
 signal go
 signal pause
 signal reset
@@ -12,18 +14,17 @@ signal zoom(factor: float)
 const Plan = preload("res://scripts/command_plan.gd")
 const Order = preload("res://scripts/commands/command_order.gd")
 const LabMap = preload("res://scripts/world/lab_map.gd")
-const NAVY := Color("#101f2e")
-const PANEL := Color("#162838")
-const CYAN := Color("#5deaf2")
-const TEXT := Color("#e6eef6")
-const MUTED := Color("#a5bbc9")
-const AMBER := Color("#ffcb78")
+const Ui = preload("res://scripts/presentation/lab_ui.gd")
+const OrderText = preload("res://scripts/presentation/order_text.gd")
+const Timeline = preload("res://scripts/presentation/order_timeline.gd")
 
+var timeline := Timeline.new()
 var _status: Label
 var _notice: Label
-var _timeline: RichTextLabel
 var _go: Button
 var _pause: Button
+var _sync: Button
+var _release: Button
 var _roster: Array[Button] = []
 var _actions: Array[Button] = []
 
@@ -31,34 +32,41 @@ var _actions: Array[Button] = []
 func _ready() -> void:
 	_header()
 	_team()
-	_camera_controls()
+	_commands()
 	_dock()
 
 
 func _header() -> void:
-	var bar := _panel(Control.PRESET_TOP_WIDE, Vector2.ZERO, Vector2(0, 60))
+	var bar := _panel(Control.PRESET_TOP_WIDE, Vector2.ZERO, Vector2(0, Ui.HEADER))
 	var row := HBoxContainer.new()
 	bar.add_child(row)
-	row.add_theme_constant_override("separation", 18)
-	_label(row, "CRISIS UNIT", 20, CYAN)
-	_label(row, "/    COMMAND LAB", 15, MUTED)
-	_spacer(row)
-	_status = _label(row, "", 16, TEXT)
-	_button(row, "Reset", reset.emit)
+	row.add_theme_constant_override("separation", 12)
+	Ui.label(row, "CRISIS UNIT", 20, Ui.CYAN)
+	Ui.label(row, "/    COMMAND LAB", 15, Ui.MUTED)
+	Ui.spacer(row)
+	_status = Ui.label(row, "", 16)
+	_go = Ui.button(row, "GO", go.emit, "Enter   Start all drafts")
+	_go.custom_minimum_size.x = 78
+	_go.add_theme_stylebox_override("normal", Ui.style(Ui.CYAN))
+	_go.add_theme_color_override("font_color", Ui.NAVY)
+	_pause = Ui.button(row, "Pause", pause.emit, "Space   Pause or resume the simulation")
+	_pause.custom_minimum_size.x = 92
+	Ui.button(row, "Reset", reset.emit, "Shift + R   Clear the session and return to the initial view")
 
 
 func _team() -> void:
-	var panel := _panel(Control.PRESET_TOP_LEFT, Vector2(18, 82), Vector2(140, 0))
+	var panel := _panel(Control.PRESET_TOP_LEFT, Vector2(16, 78), Vector2(154, 0))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 7)
 	panel.add_child(column)
-	_label(column, "TEAM", 13, MUTED)
+	var help := Ui.label(column, "TEAM    /    1 – 4", 13, Ui.MUTED)
+	help.mouse_filter = Control.MOUSE_FILTER_STOP
+	help.tooltip_text = "Shift + F1–F4   Save group (empty selection clears it)\nF1–F4   Recall group"
 	for i: int in range(LabMap.SPAWNS.size()):
-		var button := _button(column, "", _on_roster.bind(i))
+		var button := Ui.button(column, "", _on_roster.bind(i), "Select A%d   •   Shift + click to toggle" % (i + 1))
 		button.toggle_mode = true
-		button.tooltip_text = "Select A%d   •   Shift + click to toggle" % (i + 1)
 		_roster.append(button)
-	_button(column, "Select all", select_all.emit)
+	Ui.button(column, "Select all", select_all.emit, "Cmd / Ctrl + A   Select all agents")
 
 
 func _on_roster(i: int) -> void:
@@ -66,67 +74,71 @@ func _on_roster(i: int) -> void:
 			or Input.is_key_pressed(KEY_META))
 
 
-func _camera_controls() -> void:
-	var panel := _panel(Control.PRESET_TOP_RIGHT, Vector2(-18, 82), Vector2.ZERO)
+func _commands() -> void:
+	var panel := _panel(Control.PRESET_TOP_RIGHT, Vector2(-16, 78), Vector2.ZERO)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	var row := HBoxContainer.new()
-	panel.add_child(row)
-	_button(row, "−", zoom.emit.bind(1.0 / 1.15))
-	_button(row, "+", zoom.emit.bind(1.15))
-	_button(row, "Center", home.emit)
-
-
-func _dock() -> void:
-	var panel := _panel(Control.PRESET_BOTTOM_WIDE, Vector2(0, -146), Vector2(0, 146))
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var column := VBoxContainer.new()
 	panel.add_child(column)
 	column.add_theme_constant_override("separation", 7)
-	var upper := HBoxContainer.new()
-	column.add_child(upper)
-	upper.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	upper.add_theme_constant_override("separation", 20)
-	var queue := VBoxContainer.new()
-	upper.add_child(queue)
-	queue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_label(queue, "ORDER QUEUE", 13, CYAN)
-	_timeline = RichTextLabel.new()
-	_timeline.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_timeline.add_theme_font_size_override("normal_font_size", 14)
-	_timeline.add_theme_color_override("default_color", TEXT)
-	_timeline.scroll_following = true
-	queue.add_child(_timeline)
-	var actions := VBoxContainer.new()
-	upper.add_child(actions)
-	var help := _label(actions, "COMMANDS    •    Hover for shortcuts", 13, MUTED)
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	Ui.button(row, "−", zoom.emit.bind(1.0 / 1.15), "Zoom out")
+	Ui.button(row, "+", zoom.emit.bind(1.15), "Zoom in")
+	Ui.button(row, "Center", home.emit, "Home   Restore camera")
+	column.add_child(HSeparator.new())
+	var help := Ui.label(column, "QUEUE ACTION", 13, Ui.MUTED)
 	help.mouse_filter = Control.MOUSE_FILTER_STOP
 	help.tooltip_text = "\n".join([
-		"Shift + F1–F4   Save group (empty selection clears it)",
-		"F1–F4   Recall group",
 		"T   Next order delay from GO (0 / 1 / 3 / 5 s)",
 		"C   Next order waits for G (10 s timeout)",
-		"G   Release conditional orders this round",
 		"J   Next order waits for selected agents' last orders",
-		"B   Start selected agents' last orders together",
 		"X / Shift + X   Cancel first / last pending orders and dependents"
 	])
-	var row := HBoxContainer.new()
-	actions.add_child(row)
-	row.add_theme_constant_override("separation", 8)
 	for action: String in ["Move", "Observe", "Hold"]:
-		_actions.append(_button(row, "Queue " + action.to_lower(), action_requested.emit.bind(action)))
-	_actions[0].tooltip_text = "Move to each agent's training pad. Click open ground for a custom destination."
-	_go = _button(row, "GO", go.emit)
-	_go.custom_minimum_size.x = 78
-	_go.add_theme_stylebox_override("normal", _style(CYAN))
-	_go.add_theme_color_override("font_color", NAVY)
-	_pause = _button(row, "Pause", pause.emit)
-	_pause.custom_minimum_size.x = 92
-	_notice = _label(actions, "", 14, AMBER)
-	_label(column, "Click agent or drag to select    •    Shift to add    •    Click ground to queue move    •    WASD / middle drag to pan    •    Scroll to zoom", 14, MUTED)
+		_actions.append(_shortcut(column, action, action[0], action_requested.emit.bind(action)))
+	_actions[0].tooltip_text = "Move to training pads. Click open ground for a custom destination."
+	column.add_child(HSeparator.new())
+	_sync = _shortcut(column, "Sync", "B", sync_requested.emit)
+	_sync.tooltip_text = "Start selected agents' last drafts together"
+	_release = _shortcut(column, "Release", "G", release_requested.emit)
+	_release.tooltip_text = "Release all manual gates this round"
+
+
+func _shortcut(column: VBoxContainer, title: String, key: String, callback: Callable) -> Button:
+	var button := Ui.button(column, title, callback)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var hint := Ui.label(button, key, 13, Ui.MUTED)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	hint.offset_left = -32
+	hint.offset_right = -12
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return button
+
+
+func _dock() -> void:
+	var panel := _panel(Control.PRESET_BOTTOM_WIDE, Vector2(0, -Ui.DOCK), Vector2(0, Ui.DOCK))
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var column := VBoxContainer.new()
+	panel.add_child(column)
+	var title := HBoxContainer.new()
+	column.add_child(title)
+	title.add_theme_constant_override("separation", 20)
+	Ui.label(title, "TIMELINE", 14, Ui.CYAN)
+	_notice = Ui.label(title, "", 14, Ui.MUTED)
+	_notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_notice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_notice.mouse_filter = Control.MOUSE_FILTER_STOP
+	Ui.label(title, "Q / E   Inspect orders", 13, Ui.MUTED)
+	column.add_child(timeline)
 
 
 func update_clock(plan: Plan) -> void:
+	_update_status(plan)
+	timeline.update_clock()
+
+
+func _update_status(plan: Plan) -> void:
 	var state := "PLANNING"
 	if plan.running:
 		state = "PAUSED" if plan.paused else "RUNNING"
@@ -136,65 +148,39 @@ func update_clock(plan: Plan) -> void:
 
 
 func refresh(plan: Plan, selection: Array[int], message: String, options: Order.Options) -> void:
-	update_clock(plan)
-	_notice.add_theme_color_override("font_color", AMBER if not message.is_empty() else MUTED)
-	_notice.text = message
-	if message.is_empty():
-		if plan.running:
-			_notice.text = "Plan paused." if plan.paused else "Executing synchronized orders."
-		elif options.delay > 0 or not options.condition.is_empty() or not options.dependencies.is_empty():
-			_notice.text = "Next order" + _requirements(options.delay, options.condition, options.dependencies)
-		elif selection.is_empty():
-			_notice.text = "Select an agent to queue actions."
-		else:
-			_notice.text = "%d selected    •    Queue move sends agents to their training pads." % selection.size()
+	timeline.refresh(plan, selection)
+	_update_status(plan)
+	_notice.add_theme_color_override("font_color", Ui.AMBER if not message.is_empty() else Ui.MUTED)
+	_notice.text = message if not message.is_empty() else _hint(plan, selection, options)
+	_notice.tooltip_text = _notice.text
 	for i: int in range(_roster.size()):
 		var chosen := selection.has(i)
-		_roster[i].text = ("[x]   " if chosen else "[  ]   ") + "A%d" % (i + 1)
+		var id := plan.first_pending(i)
+		var status: String = "Idle" if id < 0 else Plan.State.keys()[plan.orders[id].state].capitalize()
+		_roster[i].text = ("[x]  " if chosen else "[  ]  ") + "A%d   %s" % [i + 1, status]
 		_roster[i].set_pressed_no_signal(chosen)
 	for button: Button in _actions:
 		button.disabled = plan.running or selection.is_empty()
 	_go.disabled = not plan.can_execute()
 	_pause.disabled = not plan.running
 	_pause.text = "Resume" if plan.paused else "Pause"
-	var lines := PackedStringArray()
-	for order: Order in plan.orders:
-		var line := "%02d   A%d   /   %s   •   %s   •   %.1f s" % [order.id + 1,
-				order.actor + 1, order.action, Plan.State.keys()[order.state].to_lower(), order.duration]
-		if order.sync_id >= 0:
-			line += "   Sync #%d" % (order.sync_id + 1)
-		if order.state in [Plan.State.DRAFT, Plan.State.WAITING]:
-			line += _requirements(order.delay, order.condition, order.dependencies)
-		if not order.failure_reason.is_empty():
-			line += "   " + order.failure_reason
-		lines.append(line)
-	var summary := "Queue actions, then press GO to start." if lines.is_empty() else "\n".join(lines)
-	if _timeline.text != summary:
-		_timeline.text = summary
+	_sync.disabled = plan.running or selection.size() < 2
+	_release.disabled = not plan.running
 
 
-func _requirements(delay: float, condition: StringName, dependencies: Array[int]) -> String:
-	var result := ""
-	if delay > 0:
-		result += "   GO + %.1f s" % delay
-	if not condition.is_empty():
-		result += "   Wait for G" if condition == &"release" else "   Gate %s" % condition
-	if not dependencies.is_empty():
-		result += "   After"
-		for id: int in dependencies:
-			result += " #%d" % (id + 1)
-	return result
-
-
-func _style(color: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(5)
-	style.content_margin_left = 14
-	style.content_margin_right = 14
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	return style
+func _hint(plan: Plan, selection: Array[int], options: Order.Options) -> String:
+	if plan.paused:
+		return "Paused    •    Edit waiting orders or cancel a pending order    •    Space to resume"
+	if plan.running:
+		return "Space to pause    •    G to release gates    •    Select an order for details"
+	var requirements := OrderText.requirements(options.delay, options.condition, options.dependencies)
+	if not requirements.is_empty():
+		return "Next order    •    " + requirements
+	if selection.is_empty():
+		return "Select an agent to queue actions."
+	if plan.can_execute():
+		return "%d selected    •    Click an order to edit    •    B to sync    •    J to join    •    Enter to start" % selection.size()
+	return "Drag to select    •    Shift to add    •    Click ground to move    •    WASD to pan    •    Scroll to zoom"
 
 
 func _panel(preset: Control.LayoutPreset, offset: Vector2, dimensions: Vector2) -> PanelContainer:
@@ -204,39 +190,7 @@ func _panel(preset: Control.LayoutPreset, offset: Vector2, dimensions: Vector2) 
 	panel.position += offset
 	panel.offset_right += dimensions.x
 	panel.offset_bottom += dimensions.y
-	panel.add_theme_stylebox_override("panel", _style(NAVY))
+	panel.add_theme_stylebox_override("panel", Ui.style(Ui.NAVY))
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.mouse_force_pass_scroll_events = false
 	return panel
-
-
-func _label(parent: Control, caption: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = caption
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	parent.add_child(label)
-	return label
-
-
-func _spacer(parent: Control) -> void:
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(spacer)
-
-
-func _button(parent: Control, caption: String, callback: Callable) -> Button:
-	var button := Button.new()
-	button.text = caption
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 15)
-	button.add_theme_stylebox_override("normal", _style(Color("#243c50")))
-	button.add_theme_stylebox_override("hover", _style(Color("#37556a")))
-	button.add_theme_stylebox_override("pressed", _style(CYAN))
-	button.add_theme_stylebox_override("disabled", _style(PANEL))
-	button.add_theme_color_override("font_color", TEXT)
-	button.add_theme_color_override("font_pressed_color", NAVY)
-	button.add_theme_color_override("font_disabled_color", Color("#7891a3"))
-	button.pressed.connect(callback)
-	parent.add_child(button)
-	return button

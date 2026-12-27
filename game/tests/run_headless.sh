@@ -34,4 +34,5 @@ run_suite test_command_plan 'Command plan'
 run_suite test_command_graph 'Command graph'
 run_suite test_lab_session 'Lab session'
 run_suite test_command_lab 'Command lab'
+run_suite test_planning_hud 'Planning HUD'
 run_godot --quit-after 10
