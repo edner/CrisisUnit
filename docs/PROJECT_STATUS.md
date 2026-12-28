@@ -1,5 +1,20 @@
 # Shared status — 2026-12-27
 
+## CU-004R — Paused planning through the HUD
+
+**Implementation ready for visual review.** PR #6 merged into `feature/cu-003-command-graph` at `238e082`. On `fix/cu-004r-paused-planning`, commit `a15b7fc` reconciles this graph with the existing CU-004 integration and the independent review at `d56111a`. Commit `9cb70be` implements the [R-01](reviews/CU-003R_REVALIDATION.md) controls and regressions. The scheduler, graph and world adapter are unchanged from the audited implementation.
+
+- `game/scripts/command_lab.gd` and the presentation scripts `order_timeline.gd`, `order_text.gd`, `lab_overlay.gd` and `lab_hud.gd` expose waiting-order links, Earlier/Later, Remove, Unsync and Retarget. [Controls](HUD_SPECIFICATION.md) and [ADR 0004](decisions/0004-planning-timeline.md) document the behavior.
+- `game/tests/test_planning_hud.gd`, `audit/probe_cu004_pause_links.gd`, `run_headless.sh` and `run_hud_review.sh` cover the new interactions and the local capture workflow.
+- Linux, Godot 4.8.stable.official.6b1d9928d. Import, all ten headless suites and a ten-frame smoke passed. The updated link regression reported six failed assertions on the previous integration and zero on CU-004R. The audit replayed 400 plans at four step sizes with zero invariant violations and matching event traces. Window-size simulation checked 1152×720, 1920×1080 and 2560×1080 with input and layout assertions.
+- The graphical runner passed shell syntax validation and capture correctly rejected a headless invocation. This environment could not open the local display. No CU-004R rendered frames, Mac/Windows run, export or human playtest were verified here.
+
+**Next action** — Run the [desktop review](TESTING.md#cu-004r-visual-review) on the Mac. Check legibility, the Remove/Cancel distinction, the destination cross and keyboard-only operation. Document any defects before visual sign-off. The next gameplay milestone is CU-005, with separate hidden NPC state and player observations, deterministic seeded replay and a communication outcome.
+
+## Earlier review and milestone records
+
+The following entries describe their respective commits. The CU-004R section above gives the current merge and test status.
+
 ## CU-003R — Independent revalidation (2026-12-27)
 
 Reviewed pinned commits `5556b29` (CU-003R) and `15a411e` (integration with CU-004). See [independent report](reviews/CU-003R_REVALIDATION.md). No production changes or merges. **GO** for domain reliability; **CONDITIONAL GO** for completion of CU-004. Both headless runners passed (7/8 suites), original untouched audit passed all contracts with four historical markers, 400 seeds × four steps had zero violations, and an independent scheduler probe passed on both. A viewport probe reproduced R-01: paused waiting orders can be linked in the domain but not in the HUD. The report documents proposed acceptance criteria for exposing paused revision controls; actual graphical window/human playtest and Windows/macOS validation remain pending. The entries below preserve historical implementation records, not the current scheduler verdict.

@@ -43,6 +43,10 @@ Uma revisão aceita incrementa `plan.revision`, preserva a rodada, o relógio, o
 
 Remover uma ordem editável reconecta a fila e preserva o registro cancelado. Desfaça uma barreira e retire os vínculos explícitos que apontam para a ordem no mesmo lote ou antes da remoção. Já `cancel` e `fail` propagam a interrupção pela fila e pelos vínculos. `cause_id` identifica a origem da cascata. Para interromper uma ordem ativa, use uma dessas operações explicitamente.
 
+## Controles da CU-004R
+
+O inspetor usa o ID da ordem, mesmo quando o jogador seleciona outra equipe. As ações Earlier e Later consultam a fila atual. Remove exige que o operador desfaça primeiro o grupo pendente e os vínculos de ordens que dependam da escolhida. Cancel mantém a propagação de interrupções. Retarget usa `session.retarget_move` tanto pelo teclado quanto pelo mapa. A [especificação da HUD](HUD_SPECIFICATION.md) descreve os controles e a [ADR 0004](decisions/0004-planning-timeline.md) registra a decisão.
+
 ## Ordem de execução
 
 1. `DRAFT` entra em `WAITING` no GO. A ordem aguarda todas as dependências em `DONE` e o instante mínimo `options.delay`, em segundos a partir do GO. A fila impede que uma segunda ordem do mesmo agente ultrapasse a primeira.

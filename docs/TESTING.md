@@ -1,5 +1,5 @@
 # Testing
-Run the import, eight headless suites and smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, ten headless suites and smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -12,6 +12,27 @@ The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messag
 The suites cover the original scheduler contract, the command graph, world routing and input through the viewport. The graph suite checks FIFO exclusivity, independent progress, joins and barriers, cycle rejection, deadlines, failure propagation, selective cancellation and matching event sequences across frame sizes. The world suite covers reservation rules, group edits, route failure and replanning from an interrupted position.
 
 The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
+
+## CU-004R visual review
+
+The runner includes [independent scheduler coverage](../game/tests/audit/test_cu003r_independent.gd) and the [paused-link regression](../game/tests/audit/probe_cu004_pause_links.gd). It also resizes a headless Godot window to 1152×720, 1920×1080 and 2560×1080. It checks input, button sizes, containment, overlap, scrolling and reset. Rendering and subjective legibility need a graphical run.
+
+Run the following from the repository root in a local desktop session. The script finds a standard Godot.app installation on macOS or uses GODOT_BIN or godot on PATH. Keep the pointer outside the window during scripted input.
+
+```sh
+sh game/tests/run_hud_review.sh
+```
+
+This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces a viewport log and four PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. If the OS constrains a window or applies HiDPI scaling, record the actual dimensions. Capture requires a graphical display. Existing CU-004 screenshots predate the new inspector.
+
+| Frame | Review criterion |
+|---|---|
+| 01-links | The selected card and its explicit After link are legible across lanes. |
+| 02-reordered | The inspected order remains visible after moving earlier. The active head and team selection remain identifiable. |
+| 03-shared-start | Unsync is reachable. Feedback explains why removing a shared start is rejected. Check that Remove and Cancel are clearly distinct. |
+| 04-retarget | The amber cross, original route and confirmation instructions are visible together. Check for overlap with labels and the dock. |
+
+For a human playtest, run the lab in Godot. Queue Hold, Observe and Move for A1. Queue a gated Hold for A2 with C then H. Start with Enter and pause immediately. Select A1’s Observe, use L and choose A2’s waiting Hold. Detach the link, move Observe after Move, retarget Move, then remove Observe. Confirm that A1's active Hold remains intact, A2 is unaffected and the timer is frozen. Resume with Space, release A2 with G and verify arrival. Repeat once using keyboard shortcuts only. Check cancellations separately. Record commit, OS, Godot version, actual sizes, unexpected inputs, visual defects and reproduction steps in the review. Keep the reviewer in a separate worktree to avoid changing another agent’s checkout.
 
 ## CU-003R reliability checks
 

@@ -1,4 +1,8 @@
 # Changelog
+## Unreleased — CU-004R
+- Enabled paused cross-lane link edits, queue changes, removal without cascading and retargeting of pending moves. Added Unsync for pending shared starts.
+- Added keyboard and pointer regression coverage, three simulated layout sizes and an optional desktop screenshot runner.
+
 ## Unreleased — CU-004
 - Added a scrollable lane per agent, an order inspector, progress indicators and wait, failure and cancellation reasons.
 - Added keyboard and pointer controls for cross-agent links, delays, gates and selective cancellation. Paused waiting orders support timing edits.
