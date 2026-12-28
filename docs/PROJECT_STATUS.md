@@ -1,12 +1,16 @@
 # Shared status — 2026-12-28
 
-## CU-005 — Observation and NPC design proposal
+## CU-005 — Hybrid perception and NPC communication
 
-**Design review only.** [PR #9](https://github.com/edner/CrisisUnit/pull/9) merged into `feature/cu-003-command-graph` at `b370245`. The integrated tree matches the tested head `cb79bd6`. The local documentation branch `docs/cu-005-observation-design` starts at that merge. Commit `2604822` adds [proposed ADR 0006](decisions/0006-observation-and-npcs.md), expands [AI_SYSTEM.md](AI_SYSTEM.md) and links the design from [ARCHITECTURE.md](ARCHITECTURE.md) and [BACKLOG.md](BACKLOG.md). CU-007 tracks a possible collapsible history.
+**Ready for technical review.** Branch `feature/cu-005-observation-npcs` builds on [PR #9](https://github.com/edner/CrisisUnit/pull/9) integrated at `b370245` and preserves the design commits `2604822` and `a768fcf`. The owner chose automatic detection and reacquisition, with Observe identifying contacts and a frozen last sighting when everyone loses vision. See [ADR 0006](decisions/0006-observation-and-npcs.md), the [scenario](AI_SYSTEM.md) and [HUD controls](HUD_SPECIFICATION.md#contacts).
 
-**Evidence and limits.** Godot 4.8 standard imported the merged project. A local geometry probe used the current board, route lengths and segment intersections with block footprints. An initial eastern observation also revealed a western contact. Moving that example contact to `(-3, -3)` yielded all four expected sets in the [example](AI_SYSTEM.md#exemplo-no-laboratório). No game files changed. Public reports, NPC behavior, communication and their regression tests remain unimplemented.
+**Implementation in `56e7ca1`.** Under `game/scripts/world/`, `npc_state.gd`, `team_knowledge.gd`, `lab_map.gd` and `lab_session.gd` handle seeded responses, public contact reports, wall occlusion, sight updates and conversations. `commands/command_order.gd` and `commands/plan_edit.gd` retain public targets through edits. `command_lab.gd` and the presentation scripts for markers, panel, lab HUD, overlay, world, order text and timeline render the same public identity in Live and Planning. The scheduler remains unchanged.
 
-**Next decision.** Review explicit discovery with Observe, the proposed 4.5-unit range, last-seen reports, non-blocking NPC markers and peaceful conversations. After design approval, begin with headless visibility and hidden-information tests. Keep objectives and reporting in CU-006.
+**Automation.** Standard Godot 4.8.stable.official.6b1d9928d, macOS, MacBook Air M4. `sh game/tests/run_headless.sh` passed import, all 15 suites and the ten-frame startup smoke, including a run from an archive of the committed game without editor cache. The 13 earlier suites caught a preview cleanup regression during development. Both failing assertions passed again after removing unstarted, aborted Move previews. The 400-seed scheduler audit reported zero violations and matching events at four step sizes. The [new domain and viewport suites](TESTING.md#cu-005-hybrid-perception) include eight NPC seeds at five step sizes, reset, hidden state, reacquisition and simultaneous interaction checks. No engine errors in the final runs.
+
+**Graphical review.** `sh game/tests/run_hud_review.sh` passed four viewport suites at 1152×720, 1920×1080 and 2560×1080 using Compatibility. All six native pointer placements were stable. Generated 60 PNGs and inspected the 15 new contact frames. The panel fits between Team and the timeline. The ghost, disabled Talk and restored public ID are visible. [Five examples](TESTING.md#cu-004r-visual-review) are included.
+
+**Limits and next step.** A human playtest is pending. The lab uses circular sight within 4.5 units and fixed, non-blocking NPCs. Tests move one NPC while hidden to verify the memory boundary. Review the hybrid behavior before integration. CU-006 covers mission objectives, departure and reporting. CU-007 retains the timeline follow-up.
 
 ## CU-004L — Live Command Mode (integrated)
 

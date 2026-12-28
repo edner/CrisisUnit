@@ -5,7 +5,7 @@ Meta: uma vertical slice v0.1 de 5–10 minutos; não um jogo comercial completo
 | 1–3 | CU-001: fundação, import, laboratório, benchmark de modelos | smoke + testes, abrir em ambos os IDEs |
 | 4–7 | CU-002: câmera, seleção, cenário greybox, movimento e obstáculos | quatro unidades selecionáveis, trajetos válidos |
 | 8–14 | CU-003/004, CU-004R2 e [CU-004L](docs/decisions/0005-live-command.md) • filas, HUD, replanejamento e comando imediato | Tab congela a simulação ao planejar, GO ou Resume confirma a execução e agentes livres aceitam ordens sem interromper planos |
-| 15–21 | CU-005/006: observação, informação parcial, NPCs, objetivos e relatório | cenário sintético reproduzível, saída pacífica |
+| 15–21 | [CU-005](docs/AI_SYSTEM.md) e CU-006 • percepção híbrida, NPCs, objetivos e relatório | detecção e reencontro automáticos, memória do último avistamento, cenário reproduzível e saída pacífica |
 | 22–26 | CU-007: feedback visual, arte provisória original, acessibilidade e UX | três playtests e ajustes documentados |
 | 27–30 | CU-008: build macOS/Windows, regressão, demonstração e backlog | pacote testado em hardware real, revisão do proprietário |
 ## Depois do gate P0

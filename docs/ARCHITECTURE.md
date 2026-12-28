@@ -11,9 +11,13 @@ Godot 4.8 standard + typed GDScript; Compatibility renderer for early performanc
 
 [Tests](TESTING.md) cover the scheduler, the scene-independent world and viewport input separately.
 
-## Proposed CU-005 boundary
+## CU-005 perception boundary
 
-[ADR 0006](decisions/0006-observation-and-npcs.md) proposes keeping private NPC states in the simulation and projecting public contact reports through a shared team record. Only reports reach the HUD and map. See the [worked example](AI_SYSTEM.md#exemplo-no-laboratório) and proposed behavior before implementing this change.
+[ADR 0006](decisions/0006-observation-and-npcs.md) separates private simulation state from the team's last confirmed information. The [lab example](AI_SYSTEM.md#exemplo-no-laboratório) includes a shared sighting and two areas separated by obstacles.
+
+- `world/npc_state.gd` owns private profiles, seeded stress and conversation transitions. `world/team_knowledge.gd` samples all agents through `LabMap.visible_from` at scheduler boundaries. `LabSession.contacts()` returns detached reports in public discovery order, including frozen last sightings. Frame interpolation only samples agent positions.
+- Pending Communicate orders reserve a public contact ID. The session validates those reservations together with candidate routes, rechecks sight at departure and during execution, and publishes observations, responses and terminal changes before public signals. The scheduler still operates on generic actions.
+- `presentation/contact_marker.gd`, `contact_panel.gd` and the map overlay consume public reports. The controller owns contact focus separately from the team and the inspected order. There are no hidden NPC models, click targets or route blockers.
 
 ## Target modules
 - Domain: typed Order, ActorState, MissionState, Plan, simulation clock, events; no scene/UI dependencies.

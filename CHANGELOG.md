@@ -1,4 +1,9 @@
 # Changelog
+## Unreleased — CU-005
+- Added shared automatic detection, Observe identification and persistent last-seen silhouettes. A new sighting restores the same public contact.
+- Added seeded civilian and suspect responses, exclusive Talk orders in both modes and a contact inspector.
+- Added headless and graphical coverage for visibility, privacy, dialogue, replay and input.
+
 ## Unreleased — CU-004R
 - Enabled paused cross-lane link edits, queue changes, removal without cascading and retargeting of pending moves. Added Unsync for pending shared starts.
 - Added keyboard and pointer regression coverage, three simulated layout sizes and an optional desktop screenshot runner.
