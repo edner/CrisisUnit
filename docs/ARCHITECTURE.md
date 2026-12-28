@@ -11,6 +11,10 @@ Godot 4.8 standard + typed GDScript; Compatibility renderer for early performanc
 
 [Tests](TESTING.md) cover the scheduler, the scene-independent world and viewport input separately.
 
+## CU-005C cover
+
+[ADR 0008](decisions/0008-context-cover.md) keeps wall selection and layout in `world/cover_layout.gd`. The current map supplies the wall footprints. The camera projects the pointer. The session validates the candidate against routes and reservations. Each Cover uses a MoveRoute with a slot, including the case where the agent starts at that slot. Cover, Move and Face share one simulation clock. Only confirmed arrivals establish persistent cover. Observe can sample a temporary eye position while physical occupancy stays fixed. The overlay uses public layout data and reports.
+
 ## CU-005 perception boundary
 
 [ADR 0006](decisions/0006-observation-and-npcs.md) separates private simulation state from the team's last confirmed information. The [lab example](AI_SYSTEM.md#exemplo-no-laboratório) includes a shared sighting and two areas separated by obstacles.

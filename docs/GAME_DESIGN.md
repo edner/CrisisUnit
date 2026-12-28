@@ -13,3 +13,18 @@ Briefing fictício → equipe e equipamento → observar → planejar → GO →
 Laboratório fictício de treinamento, quatro operadores, duas áreas, pontos de interesse e informação parcial; depois introduzir dois NPCs civis e dois suspeitos estilizados, um objetivo de proteção, comunicação e saída segura. Ações de equipamentos são abstrações com custo, disponibilidade, sinalização e efeitos simulados, sem reproduzir procedimentos reais. Sucesso também via resolução não violenta; reportar civis assistidos, resolução, danos e ordens canceladas.
 ## Visão futura
 Variações de abordagem discreta/dinâmica/emergencial, câmera de inspeção/microdrone fictícios, ferramentas de interação, controle manual, clima urbano e campanha com reputação. Nenhuma delas é prometida na v0.1.
+
+## Cobertura no laboratório
+
+A [CU-005C](decisions/0008-context-cover.md) explora uma escolha entre manter a proteção da parede e observar por um breve período. Uma nova informação pode mudar a próxima ordem. O jogador vê a distribuição do grupo antes de confirmar. Stand, Low e Support descrevem estados do jogo. O protótipo não simula combate.
+
+## Proposta para portas
+
+**Inspect opening** é uma ideia para avaliar quando o cenário tiver portas funcionais. A inspiração em “pie” vira uma escolha de tempo e de informação na interface. Uma porta é um objeto selecionável. O jogador pode pedir uma inspeção curta ou manter a ordem até o fim. A timeline mostra progresso e um indicador de exposição, sem desenhar o campo de visão. A duração pode aumentar o que foi observado, sem garantir que o espaço esteja vazio ou seguro.
+
+- Porta fechada bloqueia visão. A ordem explica o impedimento sem revelar o interior. A abertura depende de uma ação separada.
+- A inspeção atualiza o conhecimento aos poucos, limitada à geometria visível e à orientação do agente. Pausar congela a amostra. Cancelar recolhe o agente e conserva apenas os contatos já vistos. Se a porta fechar durante a ação, a observação termina e os relatos sem fonte viram fantasmas.
+- Inspecionar nunca atravessa o limite por conta própria. O jogador decide se quer prosseguir com Move, observar outra vez ou conversar. Integrantes de apoio preservam as próprias filas. Nenhuma informação privada deve influenciar a prévia.
+- Para aceitar o protótipo de portas, verificar oclusão, interrupção, mudança de estado da porta, repetição determinística, manutenção dos IDs conhecidos e ausência de travessia automática.
+
+Esta proposta permanece fora da implementação da CU-005C.

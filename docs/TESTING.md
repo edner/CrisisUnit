@@ -1,5 +1,5 @@
 # Testing
-Run the import, seventeen headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, nineteen headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -12,6 +12,18 @@ The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messag
 The suites cover the original scheduler contract, the command graph, world routing and input through the viewport. The graph suite checks FIFO exclusivity, independent progress, joins and barriers, cycle rejection, deadlines, failure propagation, selective cancellation and matching event sequences across frame sizes. The world suite covers reservation rules, group edits, route failure and replanning from an interrupted position.
 
 The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
+
+## CU-005C cover
+
+[Domain tests](../game/tests/test_cover.gd) check the western corner, approaching a wall and settling in place, directional protection, interrupted and completed observation, staged edits, failed barriers, reservation release and unique destinations. The replay compares headings, positions, contacts and events at 0.01, 0.03, 0.25, 0.5, 1 and 2 s. [Viewport tests](../game/tests/test_cover_hud.gd) drive the real wall pick, zoom, selection, shortcut, layout button, timing, synchronization and reset. Desktop renders also check that the four tags remain clickable and separated from the shields.
+
+Two additional checks exposed a stale reference to the default walls and a layout overflow when Join showed four IDs. The first run failed two domain checks and one viewport assertion at all three sizes. The active map now supplies the walls, a removed wall fails a synchronized start and compact controls leave room for the second line of Join IDs.
+
+**Manual review**
+
+1. In Live, select A1 and press Z. Point at the short visible end of the western block near `(-5.5, 1)`. Confirm the numbered point. Press O after arrival and pause with Tab. Check exposure, the stationary feet, the temporary contact and the ghost after resuming. Try cancelling Observe. Move away and check that the shield disappears.
+2. Reset and select all four agents. Press Z at the same end. Try Line with Shift + Z. A short wall must reject it without adding any orders. Return to Pair. Compare the four positions before and after GO. Check the roster, the standing and lowered silhouettes and two support indicators. Try Line along a longer wall.
+3. Confirm that a normal click never triggers automatic cover, and that the HUD remains usable on a trackpad. Record human findings separately from the captured frames.
 
 ## CU-005R agent facing
 
@@ -70,7 +82,7 @@ Run the following from the repository root in a local desktop session. The scrip
 sh game/tests/run_hud_review.sh
 ```
 
-This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces `viewport.log`, `feedback.log`, `live.log`, `contacts.log`, `facing.log` and 24 PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. The feedback suite repeats the one-pixel test with the native pointer inside and outside the window. Check for both `inside=true stable=true` and `inside=false stable=true` per size. Record a missing or unstable placement as pending even if the synthetic checks passed. Capture requires a graphical display. The helper requests a draw after layout so an occluded test window can still render the viewport.
+This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces `viewport.log`, `feedback.log`, `live.log`, `contacts.log`, `facing.log`, `cover.log` and 28 PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. The feedback suite repeats the one-pixel test with the native pointer inside and outside the window. Check for both `inside=true stable=true` and `inside=false stable=true` per size. Record a missing or unstable placement as pending even if the synthetic checks passed. Capture requires a graphical display. The helper requests a draw after layout so an occluded test window can still render the viewport.
 
 | Frame | Review criterion |
 |---|---|
@@ -96,6 +108,10 @@ This [capture runner](../game/tests/run_hud_review.sh) requests three window siz
 | [22-face-pick](screenshots/cu-005r-face-pick.png) | A2 faces away. C1 is a ghost. Both panels explain Face and Esc. |
 | [23-a2-c1](screenshots/cu-005r-a2-c1.png) | A2 turned in place. C1 is visible again across a clear line. |
 | [24-peripheral](screenshots/cu-005r-peripheral.png) | `A2*` detects C3. The panel shows Peripheral, Talk is disabled and the notice suggests F. |
+| [25-cover](screenshots/cu-005c-cover.png) | A1 has arrived near the end of the wall. The shield and corner hint are visible. |
+| [26-peek](screenshots/cu-005c-peek.png) | A1 observes from the same position. The shield is amber and C2 is visible. |
+| [27-cover-preview](screenshots/cu-005c-cover-preview.png) | Pair shows four positions. The delay remains armed until the click. |
+| [28-cover-pair](screenshots/cu-005c-cover-pair.png) | Compare the four destinations and verify the distinct cover and support labels. |
 
 **Human verification remains separate.** On a Mac, repeat UX-001 using a trackpad. Rest a finger on it after the arrow, move lightly over the HUD and beyond the floor, then confirm with Enter. Repeat with a deliberate ground click and an invalid click followed by Enter. Record the cross, stored destination and arrival. Repeat UX-002 and UX-004, including a reordered removal. Check legibility, hover and the difference between inspection and team selection.
 

@@ -1,5 +1,15 @@
 # Shared status — 2026-12-28
 
+## CU-005C — Contextual cover prototype
+
+**Separate evaluation branch.** The owner approved CU-005R, already committed at `6cf60cb` and `d284bbb` in [PR #11](https://github.com/edner/CrisisUnit/pull/11). The cover prototype starts from that head on `feature/cu-005c-context-cover`. No merge. Commit `3b9ca08` adds explicit wall selection, separate solo and team choices, numbered previews and a temporary observation at a corner. See [ADR 0008](decisions/0008-context-cover.md) and [controls](HUD_SPECIFICATION.md#cover).
+
+**Files.** Under `game/scripts/world/`, `cover_layout.gd`, `lab_map.gd`, `move_route.gd` and `lab_session.gd` handle placement, geometry, route reservations and sampling. `command_lab.gd` and the camera, HUD, overlay and world scripts handle the pick and presentation. `game/tests/test_cover.gd` and `test_cover_hud.gd` join the standard runners. The command scheduler is unchanged.
+
+**Verification.** Standard Godot 4.8.stable.official.6b1d9928d on a MacBook Air M4. `sh game/tests/run_headless.sh` passed import, 19 suites, the scheduler audit with 400 seeds × four steps, six-step cover replay and ten-frame launch. [Regressions](TESTING.md#cu-005c-cover) caught stale geometry and an overflow with four Join IDs. Both passed after correction. `sh game/tests/run_hud_review.sh` passed six suites at 1152×720, 1920×1080 and 2560×1080. All six native pointer checks were stable. Captured 84 PNGs, inspected the 12 new frames and included four examples. No engine errors in the final runs.
+
+**Limits and next action.** Human playtest of the poses, controls and spacing remains pending. Cover is directional. The lab tests protection by geometry, without gunfire, damage or automatic combat. Group orders allocate separate destinations and use existing routes. NPCs remain non-blocking. Review the [door inspection proposal](GAME_DESIGN.md#proposta-para-portas) before adding functional doors. CU-006 remains the next scheduled mission milestone.
+
 ## CU-005R — Agent facing and indoor sight
 
 **Ready for review.** Branch `feature/cu-005r-agent-facing` starts at `5ac5d24` from [PR #10](https://github.com/edner/CrisisUnit/pull/10). Commit `6cf60cb` implements the [facing decision](decisions/0007-agent-facing.md). In the reported case, A2 can [recover C1](screenshots/cu-005r-a2-c1.png) by turning in place across 5.70 unobstructed units. The lab no longer has a distance cutoff. Walls and heading still matter.

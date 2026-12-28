@@ -19,6 +19,14 @@ The header shows the interaction mode on its own button, separate from the clock
 - **Tab never confirms a plan.** Ready accepts immediate actions. Draft requires GO or Enter. [Paused in Live](screenshots/cu-004l-live-paused.png) requires Resume or Space. Until confirmation the timeline is read-only in Live and a click explains the required action. Tab returns to editing. GO and Resume enter Live. Finishing a round leaves the mode unchanged.
 - **Conflicts** name the [protected agent and order](screenshots/cu-004l-sync-conflict.png). A planned order, synchronization, dependent, queued successor or ongoing Face, Hold, Talk or Observe blocks replacement for the entire selection. Select free agents to act alongside the running plan. Cancel is an explicit, separate action.
 
+## Cover
+
+Select agents, press **Z** or **Cover** and point at a wall or the ground next to it. The highlighted edge and numbered positions preview each destination. A red cross indicates an invalid placement. Click to commit. Esc or Z exits the pick. Ordinary ground clicks still move.
+
+**Shift + Z** or the button beside Cover toggles Stand / Low for a single agent or Pair / Line for a group. Pair places up to two members at the wall and the rest in support. Line needs space along the same edge. The roster shows each settled role. A shield marks the wall position, a bar marks Low and a hollow circle marks Support. Protection depends on the direction of the simulated event.
+
+At an eligible corner, **O** uses Observe to peek. The shield turns amber while exposed. On return the last sighting remains if nobody has current sight. Use **F** to turn in place or move to leave. See [examples and desktop checks](TESTING.md#cu-005c-cover).
+
 ## Facing
 
 A small chevron by the feet points along the agent’s projected heading. Cyan matches the selected ring. Other agents have white chevrons. The visor is on the front and the pack is on the back. There is no sight overlay. Agents turn while moving and keep their last heading when they stop.

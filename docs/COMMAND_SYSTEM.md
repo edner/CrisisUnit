@@ -1,5 +1,11 @@
 # Sistema de comandos
 
+## CU-005C — Cover
+
+`session.preview_cover(actors, point, live, alternate)` devolve posições e papéis ou um impedimento. `session.take_cover(actors, point, live, alternate, options)` recalcula a mesma distribuição e submete um lote de ordens Cover. O padrão é Stand para um agente e Pair para o grupo. A alternativa é Low ou Line. Live exige todos livres. No planejamento, tempo, dependências, B, GO e pausa seguem o contrato existente. Para mudar a parede de uma ordem pendente, remova-a e escolha a nova posição.
+
+A postura permanece após a conclusão. Um Move posterior encerra a cobertura na partida. Observe em uma quina compatível usa o ponto temporário de visão e retorna no fim ou no cancelamento. A [ADR 0008](decisions/0008-context-cover.md) explica proteção direcional, reservas e a diferença entre posição e observação.
+
 ## CU-005R — Orientação
 
 `session.face(actors, point, live, options)` registra uma ordem Face por agente. O giro leva 0,4 s. Em Live, exige todos os agentes livres. No planejamento aceita atraso, condição, sincronização e dependências. Como Move, só começa após GO ou Resume. A ordem não interrompe um deslocamento. Move posterior volta a orientar o corpo pela rota.
