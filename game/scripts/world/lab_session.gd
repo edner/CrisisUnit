@@ -49,14 +49,18 @@ func queue_action(actors: Array[int], action: String, options: Order.Options = n
 	var error := _validate(actors, options)
 	if not error.is_empty():
 		return error
-	if action == "Move":
-		return _plan_moves(actors, Vector2.ZERO, true, options)
-	if action not in ["Observe", "Hold"]:
+	return _action(actors, action, options, false)
+
+
+func _action(actors: Array[int], action: StringName, options: Order.Options, live: bool) -> String:
+	if action == &"Move":
+		return _plan_moves(actors, Vector2.ZERO, true, options, live)
+	if action not in [&"Observe", &"Hold"]:
 		return "Unknown action."
 	var changes: Array[Edit.Change] = []
 	for actor: int in actors:
 		changes.append(Edit.insert(actor, action, 1.2, options))
-	return _submit(actors, changes)
+	return _submit(actors, changes, live)
 
 
 func queue_move(actors: Array[int], target: Vector2, options: Order.Options = null) -> String:
@@ -66,6 +70,45 @@ func queue_move(actors: Array[int], target: Vector2, options: Order.Options = nu
 	if not map.walkable(target):
 		return "Route blocked • Choose open ground."
 	return _plan_moves(actors, target.snappedf(LabMap.CELL), false, options)
+
+
+func live_conflict(actors: Array[int], action: StringName = &"Move") -> String:
+	if actors.is_empty():
+		return "Select an agent first."
+	if not groups.valid_members(actors):
+		return "Invalid selection."
+	if plan.paused:
+		return "Paused • Resume explicitly before issuing live commands."
+	if plan.can_execute():
+		return "Plan pending • Press GO to start or Tab to edit."
+	if not plan.can_dispatch():
+		return "Waiting for the current command batch."
+	for actor: int in actors:
+		if plan.accepts_live(actor, action):
+			continue
+		var id := plan.first_pending(actor)
+		var state := plan.control_state(actor)
+		if state == Plan.ControlState.REDIRECTABLE:
+			return "A%d is moving. Redirect with Move or wait for arrival." % (actor + 1)
+		var reason := "synchronized" if state == Plan.ControlState.SYNCHRONIZED else "committed"
+		return "A%d • Order #%d is %s. Tab to review the plan." % [actor + 1, id + 1, reason]
+	return ""
+
+
+func live_move(actors: Array[int], target: Vector2) -> String:
+	var conflict := live_conflict(actors)
+	if not conflict.is_empty():
+		return conflict
+	if not target.is_finite() or not map.walkable(target):
+		return "Route blocked • Choose open ground."
+	return _plan_moves(actors, target.snappedf(LabMap.CELL), false, null, true)
+
+
+func live_action(actors: Array[int], action: StringName) -> String:
+	var conflict := live_conflict(actors, action)
+	if not conflict.is_empty():
+		return conflict
+	return _action(actors, action, null, true)
 
 
 func _validate(actors: Array[int], options: Order.Options) -> String:
@@ -95,7 +138,8 @@ func _available(candidate: Vector2, reserved: Array[Vector2]) -> bool:
 	return true
 
 
-func _plan_moves(actors: Array[int], target: Vector2, use_pads: bool, options: Order.Options) -> String:
+func _plan_moves(actors: Array[int], target: Vector2, use_pads: bool, options: Order.Options,
+		live := false) -> String:
 	# Validate the whole group before touching the plan.
 	var assigned: Array[Vector2] = []
 	var pending: Dictionary[int, MoveRoute] = {}
@@ -106,9 +150,10 @@ func _plan_moves(actors: Array[int], target: Vector2, use_pads: bool, options: O
 			if other != actor:
 				reserved.append(positions[other])
 		for id: int in routes:
-			if plan.orders[id].actor != actor:
+			var owner := plan.orders[id].actor
+			if owner != actor and not (live and actors.has(owner)):
 				reserved.append(routes[id].points[-1])
-		var origin := _origin(actor)
+		var origin := positions[actor] if live else _origin(actor)
 		var goal := LabMap.pad(actor) if use_pads else target
 		var exact := use_pads or actor == actors[0]
 		for offset: Vector2 in OFFSETS:
@@ -129,18 +174,23 @@ func _plan_moves(actors: Array[int], target: Vector2, use_pads: bool, options: O
 	var changes: Array[Edit.Change] = []
 	for actor: int in pending:
 		var route := pending[actor]
+		if live and route.duration <= 0 and plan.first_pending(actor) >= 0:
+			_targets.clear()
+			return "A%d is at that cell. Choose a new destination." % (actor + 1)
 		if route.duration > 0.0:
 			_targets[plan.orders.size() + changes.size()] = route.points[-1]
 			changes.append(Edit.insert(actor, &"Move", route.duration, options))
-	return _submit(actors, changes)
+	return _submit(actors, changes, live)
 
 
-func _submit(actors: Array[int], changes: Array[Edit.Change]) -> String:
+func _submit(actors: Array[int], changes: Array[Edit.Change], live := false) -> String:
 	var first := plan.orders.size()
-	var ok := changes.is_empty() or plan.apply_edits(changes)
+	var ok := changes.is_empty() or (plan.dispatch_live(changes) if live else plan.apply_edits(changes))
 	_targets.clear()
 	if not ok:
 		return "Invalid plan or blocked route."
+	if plan.orders.size() < first + changes.size():
+		return "Session reset during submission."
 	last_submission.clear()
 	for actor: int in actors:
 		last_submission[actor] = -1
@@ -179,7 +229,7 @@ func _prepare_edit(draft: Edit) -> bool:
 				continue
 			if not _targets.has(id) and not routes.has(id):
 				return false
-			if order.state == Plan.State.ACTIVE:
+			if order.state == Plan.State.ACTIVE or (draft.live and not _targets.has(id)):
 				staged[id] = routes[id]
 				origin = routes[id].points[-1]
 				continue
@@ -195,7 +245,7 @@ func _prepare_edit(draft: Edit) -> bool:
 			origin = goal
 	for id: int in staged:
 		var actor := draft.orders[id].actor
-		if draft.orders[id].state == Plan.State.ACTIVE:
+		if draft.orders[id].state == Plan.State.ACTIVE or (draft.live and not _targets.has(id)):
 			continue
 		var goal := staged[id].points[-1]
 		for other: int in range(positions.size()):
@@ -230,6 +280,10 @@ func _sample_world(at: float) -> void:
 func _start_problem(order: Order) -> String:
 	if order.action != &"Move":
 		return ""
+	if order.immediate:
+		# The live start and its full world validation share one transaction.
+		# _prepare_edit builds and checks the proposed route before publication.
+		return "" if _targets.has(order.id) else "Missing live destination"
 	if not routes.has(order.id):
 		return "Missing route"
 	var path := routes[order.id].points

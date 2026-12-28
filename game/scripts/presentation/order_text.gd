@@ -15,6 +15,8 @@ static func state_name(order: Order) -> String:
 
 static func caption(order: Order) -> String:
 	var title := "#%d  %s" % [order.id + 1, order.action]
+	if order.immediate:
+		title += "  ·  Live"
 	if not _removed(order):
 		title += "  ·  %.1f s" % order.duration
 	title += "  ·  " + state_name(order)

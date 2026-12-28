@@ -9,6 +9,10 @@ const CHECK_HZ := 60.0
 # Absorb floating-point drift when a frame ends exactly on a scheduled instant.
 const TIME_EPSILON := 1.0e-12
 
+# Read-only per-actor handoff boundary. Only an independent live Move may
+# yield to another Move. A future manual controller must also check ownership.
+enum ControlState { AVAILABLE, REDIRECTABLE, COMMITTED, SYNCHRONIZED }
+
 signal started(id: int)
 signal completed(id: int)
 signal failed(id: int)
@@ -144,23 +148,85 @@ func apply_edits(changes: Array[Edit.Change]) -> bool:
 	var draft := Edit.new(orders, _queues, running, elapsed if running else 0.0)
 	if not draft.apply(changes):
 		return false
+	return _commit_edit(draft, changes)
+
+
+func control_state(actor: int) -> ControlState:
+	var id := first_pending(actor)
+	if id < 0:
+		return ControlState.AVAILABLE
+	var head := orders[id]
+	if head.sync_id >= 0:
+		return ControlState.SYNCHRONIZED
+	if not head.immediate or head.state != State.ACTIVE or head.action != &"Move" \
+			or _queues[actor].size() != 1 or not head.dependencies.is_empty():
+		return ControlState.COMMITTED
+	for order: Order in orders:
+		if order.pending() and order.explicit_dependencies.has(id):
+			return ControlState.COMMITTED
+	return ControlState.REDIRECTABLE
+
+
+func can_dispatch() -> bool:
+	return not _busy and not paused and (running or _queues.is_empty())
+
+
+func accepts_live(actor: int, action: StringName) -> bool:
+	if actor < 0 or not can_dispatch():
+		return false
+	var state := control_state(actor)
+	return state == ControlState.AVAILABLE or (state == ControlState.REDIRECTABLE and action == &"Move")
+
+
+func dispatch_live(changes: Array[Edit.Change]) -> bool:
+	# This path cannot submit drafts, edit timing or bypass an explicit GO.
+	if not can_dispatch() or changes.is_empty():
+		return false
+	var actors: Array[int] = []
+	var draft := Edit.new(orders, _queues, true, elapsed if running else 0.0, true)
+	for op: Edit.Change in changes:
+		if not op or op.kind != &"insert" or op.index != -1 or op.options or actors.has(op.actor):
+			return false
+		if not accepts_live(op.actor, op.action) or not draft.stage_live(op):
+			return false
+		actors.append(op.actor)
+	return _commit_edit(draft, changes)
+
+
+func _commit_edit(draft: Edit, changes: Array[Edit.Change]) -> bool:
 	var schedule := Graph.compile(draft.orders)
 	if not schedule:
 		return false
 	_busy = true
+	var first := orders.size()
+	# Immediate commands have no prerequisites. Preflight every member before
+	# the world can publish routes, including when replacing an active Move.
+	if draft.live and start_check.is_valid():
+		for id: int in range(first, draft.orders.size()):
+			var reason: String = start_check.call(draft.orders[id])
+			if not reason.is_empty():
+				_busy = false
+				return false
 	if prepare_edit.is_valid() and not prepare_edit.call(draft):
 		_busy = false
 		return false
-	var next_id := orders.size()
+	for id: int in draft.redirected:
+		orders[id].cause_id = id
+		_finish(orders[id], State.CANCELLED, "Redirected by operator")
+		draft.orders[id] = orders[id]
+	var next_id := first
 	orders = draft.orders
 	_queues = draft.queues
 	revision += 1
+	if draft.live and not running:
+		_begin_round(&"live")
 	if running:
 		_starts = schedule.starts
 		for node: Graph.Start in _starts:
 			if node.members[0].state == State.WAITING:
 				_restore_wait(node)
-		_dirty = true
+		if not draft.live:
+			_dirty = true
 	for op: Edit.Change in changes:
 		match op.kind:
 			&"insert":
@@ -178,7 +244,14 @@ func apply_edits(changes: Array[Edit.Change]) -> bool:
 				_record(op.kind, op.id)
 			_:
 				_record(op.kind, op.id, str(op.index))
+	if draft.live:
+		# Independent new starts share this instant. Publish redirects and starts
+		# as one batch, without adding off-tick execution checks on other agents.
+		for id: int in range(first, orders.size()):
+			_activate(orders[id])
 	_flush()
+	if draft.live and _dirty and running and not paused:
+		_settle()
 	_busy = false
 	return true
 
@@ -220,10 +293,7 @@ func execute() -> bool:
 		return false
 	_busy = true
 	_starts = schedule.starts
-	round_id += 1
-	elapsed = 0.0
-	running = true
-	_record(&"go")
+	_begin_round(&"go")
 	for order: Order in orders:
 		if order.state == State.DRAFT:
 			order.state = State.WAITING
@@ -231,6 +301,13 @@ func execute() -> bool:
 	_settle()
 	_busy = false
 	return true
+
+
+func _begin_round(kind: StringName) -> void:
+	round_id += 1
+	elapsed = 0.0
+	running = true
+	_record(kind)
 
 
 func advance(delta: float) -> void:
@@ -347,9 +424,13 @@ func _try_start(node: Graph.Start) -> void:
 				_abort(order.id, State.FAILED, reason)
 				return
 	for order: Order in node.members:
-		order.state = State.ACTIVE
-		order.since = elapsed
-		_notify(&"active", order.id)
+		_activate(order)
+
+
+func _activate(order: Order) -> void:
+	order.state = State.ACTIVE
+	order.since = elapsed
+	_notify(&"active", order.id)
 
 
 func cancel(id: int, reason: String = "Cancelled by operator") -> bool:

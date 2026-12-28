@@ -11,6 +11,8 @@ const Order = preload("res://scripts/commands/command_order.gd")
 const DELAYS: Array[float] = [0.0, 1.0, 3.0, 5.0]
 const RELEASE := &"release"
 
+enum Mode { TACTICAL_PLANNING, LIVE_COMMAND }
+var mode := Mode.TACTICAL_PLANNING
 var session := Session.new()
 var camera := LabCamera.new()
 var world := World.new()
@@ -55,6 +57,7 @@ func _ready() -> void:
 	hud.timeline.unsync_requested.connect(_unsync)
 	hud.timeline.target_changed.connect(_target_changed)
 	hud.go.connect(_go)
+	hud.toggle_mode.connect(_toggle_mode)
 	hud.pause.connect(_pause)
 	hud.reset.connect(_reset)
 	hud.home.connect(camera.home)
@@ -86,11 +89,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			_reset()
 		elif event.keycode >= KEY_F1 and event.keycode <= KEY_F4:
 			_group_key("F%d" % (event.keycode - KEY_F1 + 1), event.shift_pressed)
-		elif event.keycode == KEY_X:
+		elif event.keycode == KEY_X and (mode == Mode.TACTICAL_PLANNING or session.plan.can_dispatch()):
 			_cancel_selected(event.shift_pressed)
-		elif event.keycode == KEY_G and session.plan.running:
+		elif event.keycode == KEY_G and session.plan.running and (mode == Mode.TACTICAL_PLANNING or not session.plan.paused):
 			_release()
-		elif session.plan.can_plan():
+		elif event.keycode in [KEY_M, KEY_O, KEY_H]:
+			_queue({KEY_M: "Move", KEY_O: "Observe", KEY_H: "Hold"}[event.keycode])
+		elif mode == Mode.TACTICAL_PLANNING and session.plan.can_plan():
 			_planning_key(event.keycode)
 	# Only a ground click hands the keyboard cross to the pointer. Motion can
 	# also come from focus changes, camera movement or a stationary trackpad.
@@ -108,8 +113,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				_move(event.position)
 
 
-# Only capture drags started on the map, including releases over a HUD panel.
 func _input(event: InputEvent) -> void:
+	# Reserve Tab before GUI focus traversal, including key repeat and release.
+	if event is InputEventKey and event.keycode == KEY_TAB and not event.alt_pressed \
+			and not event.is_command_or_control_pressed():
+		get_viewport().set_input_as_handled()
+		if event.pressed and not event.echo:
+			_toggle_mode()
+		return
+	# Only capture drags started on the map, including releases over a HUD panel.
 	if _drag_button == MOUSE_BUTTON_NONE:
 		return
 	if event is InputEventMouseMotion:
@@ -176,10 +188,9 @@ func _group_key(slot: StringName, save: bool) -> void:
 
 
 func _planning_key(key: Key) -> void:
+	if mode != Mode.TACTICAL_PLANNING or not session.plan.can_plan():
+		return
 	match key:
-		KEY_M, KEY_O, KEY_H:
-			_queue({KEY_M: "Move", KEY_O: "Observe", KEY_H: "Hold"}[key])
-			return
 		KEY_T:
 			_next.delay = DELAYS[(DELAYS.find(_next.delay) + 1) % DELAYS.size()]
 		KEY_C:
@@ -282,7 +293,7 @@ func _remove_order(id: int) -> void:
 	if not plan.remove_order(id):
 		_edit_error("Removal rejected. Check the remaining route.")
 		return
-	_after_cancel("Removed #%d. Later orders keep their place in the queue." % (id + 1))
+	_refresh("Removed #%d. Later orders keep their place in the queue." % (id + 1))
 
 
 func _target_changed(id: int) -> void:
@@ -351,7 +362,7 @@ func _apply_target(cell: Vector2) -> void:
 
 func _cancel_order(id: int) -> void:
 	session.plan.cancel(id)
-	_after_cancel()
+	_refresh()
 
 
 func _cancel_selected(last: bool) -> void:
@@ -359,13 +370,7 @@ func _cancel_selected(last: bool) -> void:
 		var queue := session.plan.queue_for(actor)
 		if not queue.is_empty():
 			session.plan.cancel(queue[-1] if last else queue[0])
-	_after_cancel()
-
-
-func _after_cancel(message: String = "") -> void:
-	if not session.plan.valid_options(_next):
-		_next.dependencies.clear()
-	_refresh(message)
+	_refresh()
 
 
 func _move(screen: Vector2) -> void:
@@ -376,17 +381,23 @@ func _move(screen: Vector2) -> void:
 			_apply_target(camera.ground_at(screen).snappedf(LabMap.CELL))
 	elif camera.hits_block(screen):
 		_refresh("Route blocked • Choose open ground.")
+	elif mode == Mode.LIVE_COMMAND:
+		_submitted(session.live_move(selection, camera.ground_at(screen)))
 	else:
 		_submitted(session.queue_move(selection, camera.ground_at(screen), _next))
 
 
 func _queue(action: String) -> void:
-	_submitted(session.queue_action(selection, action, _next))
+	if mode == Mode.LIVE_COMMAND:
+		_submitted(session.live_action(selection, action))
+	else:
+		_submitted(session.queue_action(selection, action, _next))
 
 
 func _submitted(error: String) -> void:
 	if error.is_empty():
-		_next = Order.Options.new()
+		if mode == Mode.TACTICAL_PLANNING:
+			_next = Order.Options.new()
 		var skipped := PackedStringArray()
 		for actor: int in session.last_submission:
 			if session.last_submission[actor] < 0:
@@ -401,17 +412,37 @@ func _go() -> void:
 		_refresh("Cannot start this plan.")
 		return
 	_next = Order.Options.new()
+	_set_mode(Mode.LIVE_COMMAND)
+	_refresh()
+
+
+func _set_mode(next: Mode) -> void:
+	mode = next
+	# A button release from the previous mode is never a new command.
+	_drag_button = MOUSE_BUTTON_NONE
+	overlay.marquee = Rect2()
+	if mode == Mode.TACTICAL_PLANNING and session.plan.running:
+		session.plan.paused = true
+
+
+func _toggle_mode() -> void:
+	_set_mode(Mode.LIVE_COMMAND if mode == Mode.TACTICAL_PLANNING else Mode.TACTICAL_PLANNING)
 	_refresh()
 
 
 func _pause() -> void:
 	if session.plan.running:
-		session.plan.paused = not session.plan.paused
+		if session.plan.paused:
+			_set_mode(Mode.LIVE_COMMAND)
+			session.plan.paused = false
+		else:
+			_set_mode(Mode.TACTICAL_PLANNING)
 		_refresh()
 
 
 func _reset() -> void:
 	session.reset()
+	_set_mode(Mode.TACTICAL_PLANNING)
 	_next = Order.Options.new()
 	camera.home()
 	_select(0, false)
@@ -441,4 +472,13 @@ func _refresh(message: String = "") -> void:
 	_orders_changed = false
 	_sync_units()
 	overlay.selection = selection
-	hud.refresh(session.plan, selection, message, _next)
+	var live := mode == Mode.LIVE_COMMAND
+	# A remembered prerequisite can fail or be cancelled while Next Order is
+	# hidden. Revalidate the whole join before offering it to the player again.
+	if not live and not _next.dependencies.is_empty() and not session.plan.valid_options(_next):
+		_next.dependencies.clear()
+		if message.is_empty():
+			message = "Join cleared • A prerequisite failed or was cancelled."
+	if live and message.is_empty():
+		message = session.live_conflict(selection)
+	hud.refresh(session.plan, selection, message, _next, live)

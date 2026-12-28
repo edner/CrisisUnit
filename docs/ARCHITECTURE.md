@@ -1,7 +1,7 @@
 # Architecture
 Godot 4.8 standard + typed GDScript; Compatibility renderer for early performance and portability; no .NET or provider-specific dependencies. 3D orthographic; Blender for original meshes; Git LFS binary sources. Upgrade engine only via ADR and regression.
 ## Current
-`game/scenes/command_lab.tscn` loads `scripts/command_lab.gd`, which handles input, selection and wiring. The remaining modules live under `game/scripts/`.
+`game/scenes/command_lab.tscn` loads `scripts/command_lab.gd`, which handles input, selection, interaction mode and wiring. Both modes share one scheduler and one world adapter. [ADR 0005](decisions/0005-live-command.md) describes atomic live submissions, explicit GO and Resume, and the ownership checks for a future RTS/FPS handoff. The remaining modules live under `game/scripts/`.
 
 - `command_plan.gd` owns actor queues, the shared simulation clock, conditions and state transitions. It publishes start, completion, failure and cancellation signals after the transition batch and world updates commit. Listener requests settle before the next clock advance. The plan has no scene or pathfinding dependencies.
 - `commands/` contains typed orders and options, named agent groups, event records and graph validation. `plan_edit.gd` builds candidate queues and copies editable orders. The scheduler validates the final graph and the session validates staged routes before publication. [ADR 0003](decisions/0003-command-graph.md) describes shared starts and propagation. The [command contract](COMMAND_SYSTEM.md) documents scheduling semantics.

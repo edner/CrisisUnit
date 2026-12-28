@@ -1,5 +1,5 @@
 # Testing
-Run the import, eleven headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, thirteen headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -12,6 +12,19 @@ The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messag
 The suites cover the original scheduler contract, the command graph, world routing and input through the viewport. The graph suite checks FIFO exclusivity, independent progress, joins and barriers, cycle rejection, deadlines, failure propagation, selective cancellation and matching event sequences across frame sizes. The world suite covers reservation rules, group edits, route failure and replanning from an interrupted position.
 
 The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
+
+## CU-004L live commands
+
+The eleven previous suites remain in the runner. Two existing viewport cases explicitly return to Planning with Tab before creating a second planned round after completion. The two additional suites check the [mode contract](decisions/0005-live-command.md).
+
+- [Live commands](../game/tests/test_live_commands.gd) verifies detours, sampled redirect origins, group reservations, rejection without partial updates, protected planned moves, explicit dependencies, queue successors, reentrant listeners, reset and barrier deadlines. A mixed plan, redirect, pause, edit and resume must yield the same event trace at 0.03, 0.25, 0.5, 1 and 2 s per step. Separately, the existing audit compares 400 seeds at 0.25, 0.5, 1 and 2 s.
+- [Live HUD](../game/tests/test_live_hud.gd) injects viewport events into the real scene with controlled time. It checks Tab repeat, clicks and shortcuts, disarming unfinished picks and drags, group redirects, independent actions during a shared wait, conflict feedback, frozen progress, modifiers, explicit confirmations and layout at all three sizes.
+
+Two regression checks initially failed during development. An observer holding the original Move could still see it as active after a redirect. A failed start check on the final agent could also allow a partial replacement. The final suite requires the original object to be terminal and compares the entire pre-submission snapshot after rejection. Both checks passed on `ac4d6c1`.
+
+**PR #9 regression.** Select A1 and A2, press C, H, B, Enter, advance 0.1 s and pause with Tab. Select A1, press J, T, C, then resume with Space. Let the 10 s deadline expire, return to Planning and queue Observe for A3. Repeat remembering A2, which is cancelled by the cascade. Use G before the deadline as the success control. On `35e8a19` the failed and cancelled IDs remained armed and blocked the next submission. The new viewport assertions failed 12 times across three sizes. On `722f94b` they pass. Planning reports the cleared join, keeps the delay and gate, and accepts the next command. A completed source retains its link. The mode change leaves the graph, clock, positions, routes and events untouched.
+
+For a human session on a Mac, start with A1 selected, press Tab, move with a trackpad click and redirect while moving. Add A2 with Shift, give a group destination and press Tab. Verify the freeze, queue Hold, press B, then Tab again. Try another ground click before Resume. Confirm the clock stayed frozen. Resume and verify both agents finish their moves before the shared Hold. Repeat with one busy and one free agent, then select only the free agent. Record any unintended clicks, unclear instructions or missed confirmations separately from automated results.
 
 ## CU-004R2 regressions
 
@@ -36,7 +49,7 @@ Run the following from the repository root in a local desktop session. The scrip
 sh game/tests/run_hud_review.sh
 ```
 
-This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces `viewport.log`, `feedback.log` and eleven PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. The feedback suite repeats the one-pixel test with the native pointer inside and outside the window. Check for both `inside=true stable=true` and `inside=false stable=true` per size. Record a missing or unstable placement as pending even if the synthetic checks passed. Capture requires a graphical display.
+This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces `viewport.log`, `feedback.log`, `live.log` and fifteen PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. The feedback suite repeats the one-pixel test with the native pointer inside and outside the window. Check for both `inside=true stable=true` and `inside=false stable=true` per size. Record a missing or unstable placement as pending even if the synthetic checks passed. Capture requires a graphical display. The helper requests a draw after layout so an occluded test window can still render the viewport.
 
 | Frame | Review criterion |
 |---|---|
@@ -49,6 +62,10 @@ This [capture runner](../game/tests/run_hud_review.sh) requests three window siz
 | [07-picker](screenshots/cu-004r2-picker.png) | Source, Link, Cycle, Shared start, Same lane and Locked are identifiable. |
 | [08-cycle](screenshots/cu-004r2-cycle.png) and [09-sync](screenshots/cu-004r2-sync.png) | Each rejection shows its own reason at the inspector. |
 | 10-running and 11-finished | The header uses distinct symbols and colors. Compare Planning in 01 and Paused in 04. |
+| [12-live-group](screenshots/cu-004l-live-group.png) | Live Command, Running, two active routes and redirected history are visible. |
+| [13-tactical-pause](screenshots/cu-004l-tactical-pause.png) | Tactical Planning and Paused appear together. Synchronized Hold orders follow the active moves. |
+| [14-live-paused](screenshots/cu-004l-live-paused.png) | Live Command still shows Paused at the same time. Resume is available and edits are locked. |
+| [15-sync-conflict](screenshots/cu-004l-sync-conflict.png) | The message identifies A1 and order #1. A3 receives no partial order. |
 
 **Human verification remains separate.** On a Mac, repeat UX-001 using a trackpad. Rest a finger on it after the arrow, move lightly over the HUD and beyond the floor, then confirm with Enter. Repeat with a deliberate ground click and an invalid click followed by Enter. Record the cross, stored destination and arrival. Repeat UX-002 and UX-004, including a reordered removal. Check legibility, hover and the difference between inspection and team selection.
 

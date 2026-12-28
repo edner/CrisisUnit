@@ -39,7 +39,9 @@ func _capture(label: String) -> void:
 	if _capture_dir.is_empty():
 		return
 	await _layout()
-	await RenderingServer.frame_post_draw
+	# Window managers can suspend automatic drawing of an occluded window.
+	# Request this frame explicitly before reading the real viewport.
+	RenderingServer.force_draw(false)
 	var frame := root.get_texture().get_image()
 	check(frame != null and not frame.is_empty(), "Rendered frame available")
 	if frame == null or frame.is_empty():

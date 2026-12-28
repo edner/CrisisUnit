@@ -7,6 +7,7 @@ signal modifier_requested(key: Key)
 signal sync_requested
 signal release_requested
 signal go
+signal toggle_mode
 signal pause
 signal reset
 signal home
@@ -20,6 +21,11 @@ const OrderText = preload("res://scripts/presentation/order_text.gd")
 const Timeline = preload("res://scripts/presentation/order_timeline.gd")
 
 var timeline := Timeline.new()
+var _live := false
+var _mode: Button
+var _action_label: Label
+var _mods: VBoxContainer
+var _live_help: Label
 var _status: Label
 var _notice: Label
 var _go: Button
@@ -47,7 +53,9 @@ func _header() -> void:
 	bar.add_child(row)
 	row.add_theme_constant_override("separation", 12)
 	Ui.label(row, "CRISIS UNIT", 20, Ui.CYAN)
-	Ui.label(row, "/    COMMAND LAB", 15, Ui.MUTED)
+	Ui.spacer(row)
+	_mode = Ui.button(row, "", toggle_mode.emit, "Tab   Switch modes without starting or resuming orders")
+	_mode.custom_minimum_size.x = 250
 	Ui.spacer(row)
 	_status = Ui.label(row, "", 16)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -94,9 +102,9 @@ func _commands() -> void:
 	Ui.button(row, "+", zoom.emit.bind(1.15), "Zoom in")
 	Ui.button(row, "Center", home.emit, "Home   Restore camera")
 	column.add_child(HSeparator.new())
-	var help := Ui.label(column, "QUEUE ACTION", 13, Ui.MUTED)
-	help.mouse_filter = Control.MOUSE_FILTER_STOP
-	help.tooltip_text = "\n".join([
+	_action_label = Ui.label(column, "QUEUE ACTION", 13, Ui.MUTED)
+	_action_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	_action_label.tooltip_text = "\n".join([
 		"T   Next order delay from GO (0 / 1 / 3 / 5 s)",
 		"C   Next order waits for G (10 s timeout)",
 		"J   Next order waits for selected agents' last orders",
@@ -111,12 +119,15 @@ func _commands() -> void:
 	_release = _shortcut(column, "Release", "G", release_requested.emit)
 	_release.tooltip_text = "Release all manual gates this round"
 	column.add_child(HSeparator.new())
-	var mods := VBoxContainer.new()
-	column.add_child(mods)
-	Ui.label(mods, "NEXT ORDER", 13, Ui.MUTED)
-	_next_delay = Ui.button(mods, "", modifier_requested.emit.bind(KEY_T), "T   Delay from GO", true)
-	_next_gate = Ui.button(mods, "", modifier_requested.emit.bind(KEY_C), "C   Wait for G (10 s timeout)", true)
-	_next_join = Ui.button(mods, "", modifier_requested.emit.bind(KEY_J), "J   Remember or clear prerequisites", true)
+	_mods = VBoxContainer.new()
+	column.add_child(_mods)
+	Ui.label(_mods, "NEXT ORDER", 13, Ui.MUTED)
+	_next_delay = Ui.button(_mods, "", modifier_requested.emit.bind(KEY_T), "T   Delay from GO", true)
+	_next_gate = Ui.button(_mods, "", modifier_requested.emit.bind(KEY_C), "C   Wait for G (10 s timeout)", true)
+	_next_join = Ui.button(_mods, "", modifier_requested.emit.bind(KEY_J), "J   Remember or clear prerequisites", true)
+	_live_help = Ui.label(column, "", 13, Ui.MUTED)
+	_live_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_live_help.custom_minimum_size.x = 140
 	for button: Button in [_next_delay, _next_gate, _next_join]:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.add_theme_font_size_override("font_size", 13)
@@ -181,7 +192,7 @@ func update_clock(plan: Plan) -> void:
 
 
 func _update_status(plan: Plan) -> void:
-	var state := "PLANNING"
+	var state := "PLANNING" if not _live else ("DRAFT" if plan.can_execute() else "READY")
 	var icon := "◇"
 	var color := Ui.MUTED
 	if plan.running:
@@ -199,8 +210,15 @@ func _update_status(plan: Plan) -> void:
 	_status.text = "%s   %s     %05.1f s" % [icon, state, plan.elapsed]
 
 
-func refresh(plan: Plan, selection: Array[int], message: String, options: Order.Options) -> void:
-	timeline.refresh(plan, selection)
+func refresh(plan: Plan, selection: Array[int], message: String, options: Order.Options, live := false) -> void:
+	_live = live
+	_mode.text = "LIVE COMMAND    [Tab]" if live else "TACTICAL PLANNING    [Tab]"
+	_mode.add_theme_color_override("font_color", Ui.GREEN if live else Ui.CYAN)
+	_action_label.text = "LIVE ACTION" if live else "QUEUE ACTION"
+	_action_label.mouse_filter = Control.MOUSE_FILTER_IGNORE if live else Control.MOUSE_FILTER_STOP
+	_mods.visible = not live
+	_live_help.visible = live
+	timeline.refresh(plan, selection, not live)
 	_update_status(plan)
 	_modifiers(plan, options)
 	show_notice(plan, selection, message, options)
@@ -211,12 +229,31 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 		_roster[i].text = ("[x]  " if chosen else "[  ]  ") + "A%d   %s" % [i + 1, status]
 		_roster[i].set_pressed_no_signal(chosen)
 	for button: Button in _actions:
-		button.disabled = not plan.can_plan() or selection.is_empty()
+		button.disabled = selection.is_empty() or (not live and not plan.can_plan())
+		if live:
+			for actor: int in selection:
+				if not plan.accepts_live(actor, button.text):
+					button.disabled = true
+					break
+	if live:
+		_live_help.text = _live_hint(plan, selection)
 	_go.disabled = not plan.can_execute()
 	_pause.disabled = not plan.running
 	_pause.text = "Resume" if plan.paused else "Pause"
-	_sync.disabled = not plan.can_plan() or selection.size() < 2
-	_release.disabled = not plan.running
+	_sync.disabled = live or not plan.can_plan() or selection.size() < 2
+	_release.disabled = not plan.running or (live and plan.paused)
+
+
+func _live_hint(plan: Plan, selection: Array[int]) -> String:
+	if plan.paused:
+		return "Clock paused.\nResume to continue.\n\nTab   Edit orders"
+	if plan.can_execute():
+		return "Drafts pending.\nGO   Start plan\n\nTab   Edit orders"
+	if selection.is_empty():
+		return "Select an agent to issue commands."
+	if _actions[0].disabled:
+		return "Orders protected.\nSelect a free agent.\n\nTab   Review plan"
+	return "Click ground to move or redirect.\n\nTab   Plan orders"
 
 
 func show_notice(plan: Plan, selection: Array[int], message: String, options: Order.Options) -> void:
@@ -228,6 +265,8 @@ func show_notice(plan: Plan, selection: Array[int], message: String, options: Or
 
 
 func _hint(plan: Plan, selection: Array[int], options: Order.Options) -> String:
+	if _live:
+		return "Click ground to move or redirect    •    Tab to pause and plan    •    G to release gates"
 	if plan.paused:
 		return "Paused    •    Shift + Q / E to reorder    •    L to link    •    Space to resume"
 	if plan.running:
