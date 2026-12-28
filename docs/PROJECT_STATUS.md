@@ -1,5 +1,12 @@
 # Shared status — 2026-12-27
 
+## CU-003R — Independent revalidation (2026-12-27)
+
+Reviewed pinned commits `5556b29` (CU-003R) and `15a411e` (integration with CU-004). See [independent report](reviews/CU-003R_REVALIDATION.md). No production changes or merges. **GO** for domain reliability; **CONDITIONAL GO** for completion of CU-004. Both headless runners passed (7/8 suites), original untouched audit passed all contracts with four historical markers, 400 seeds × four steps had zero violations, and an independent scheduler probe passed on both. A viewport probe reproduced R-01: paused waiting orders can be linked in the domain but not in the HUD. The report documents proposed acceptance criteria for exposing paused revision controls; actual graphical window/human playtest and Windows/macOS validation remain pending. The entries below preserve historical implementation records, not the current scheduler verdict.
+
+Next: verify PR #6 base/head and integrate the reliability fix by owner decision; address R-01 on CU-004 integration and validate the HUD before CU-005.
+
+
 ## CU-004 — HUD planning
 
 Implemented in `1eef80d` with an ultrawide test correction in `7995819` on `feature/cu-004-hud-planning`. The branch starts at `1ce3cd0` from [CU-003 PR #3](https://github.com/edner/CrisisUnit/pull/3) to keep the HUD review separate.
