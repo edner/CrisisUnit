@@ -38,4 +38,6 @@ run_suite test_planning_hud 'Planning HUD'
 run_suite test_replanning 'Replanning'
 run_suite audit/test_cu003_audit 'CU-003 audit'
 run_suite audit/probe_reentrant_clear 'Reentrant clear'
+run_suite audit/test_cu003r_independent 'Independent scheduler'
+run_suite audit/probe_cu004_pause_links 'Paused links'
 run_godot --quit-after 10

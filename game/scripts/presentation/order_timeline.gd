@@ -3,6 +3,10 @@ extends HBoxContainer
 signal timing_requested(id: int, toggle_gate: bool)
 signal link_requested(id: int, prerequisite: int)
 signal cancel_requested(id: int)
+signal reorder_requested(id: int, direction: int)
+signal remove_requested(id: int)
+signal unsync_requested(id: int)
+signal target_changed(id: int)
 
 const Ui = preload("res://scripts/presentation/lab_ui.gd")
 const Plan = preload("res://scripts/command_plan.gd")
@@ -14,6 +18,7 @@ const ROW_HEIGHT := 37
 const COLORS := [Ui.MUTED, Ui.AMBER, Ui.CYAN, Ui.GREEN, Ui.MUTED, Ui.CORAL]
 
 var inspected := -1
+var target_id := -1
 var _link_from := -1
 var _plan: Plan
 var _scroll := ScrollContainer.new()
@@ -30,6 +35,11 @@ var _delay: Button
 var _gate: Button
 var _link: Button
 var _cancel: Button
+var _earlier: Button
+var _later: Button
+var _remove: Button
+var _retarget: Button
+var _unsync: Button
 var _prev: Button
 var _next: Button
 
@@ -69,13 +79,14 @@ func _ready() -> void:
 
 func _inspector() -> void:
 	var column := VBoxContainer.new()
-	column.custom_minimum_size.x = 348
+	column.custom_minimum_size.x = 392
 	column.add_theme_constant_override("separation", 6)
 	add_child(column)
 	var title := HBoxContainer.new()
 	column.add_child(title)
 	_heading = Ui.label(title, "", 15, Ui.CYAN)
 	_heading.size_flags_horizontal = SIZE_EXPAND_FILL
+	_unsync = Ui.button(title, "Unsync", _unsync_order, "U   Dissolve this pending start group", true)
 	_prev = Ui.button(title, "‹", _step.bind(-1), "Q   Previous order", true)
 	_next = Ui.button(title, "›", _step.bind(1), "E   Next order", true)
 	_prev.custom_minimum_size.x = 32
@@ -91,38 +102,56 @@ func _inspector() -> void:
 	space.size_flags_vertical = SIZE_EXPAND_FILL
 	column.add_child(space)
 	var buttons := GridContainer.new()
-	buttons.columns = 2
+	buttons.columns = 4
 	column.add_child(buttons)
-	_delay = Ui.button(buttons, "", _edit.bind(false), "Shift + T   Change delay from GO")
-	_gate = Ui.button(buttons, "", _edit.bind(true), "Shift + C   Toggle wait for G")
-	_link = Ui.button(buttons, "", _pick_link, "L   Add or remove a prerequisite from another lane")
-	_cancel = Ui.button(buttons, "Cancel order", _cancel_order, "Delete   Cancel this order and dependents")
+	_delay = Ui.button(buttons, "", _edit.bind(false), "Shift + T   Change delay from GO", true)
+	_gate = Ui.button(buttons, "", _edit.bind(true), "Shift + C   Toggle wait for G", true)
+	_link = Ui.button(buttons, "", _pick_link, "L   Link another lane or detach an existing prerequisite", true)
+	_retarget = Ui.button(buttons, "Retarget", _pick_target, "P   Change the destination of this Move", true)
+	_earlier = Ui.button(buttons, "Earlier", _reorder.bind(-1), "Shift + Q   Move one slot earlier", true)
+	_later = Ui.button(buttons, "Later", _reorder.bind(1), "Shift + E   Move one slot later", true)
+	_remove = Ui.button(buttons, "Remove", _remove_order, "Shift + Delete   Remove only this order and reconnect the queue", true)
+	_cancel = Ui.button(buttons, "Cancel", _cancel_order, "Delete   Cancel this order and its dependents", true)
+	_remove.add_theme_color_override("font_color", Ui.AMBER)
 	_cancel.add_theme_color_override("font_color", Ui.CORAL)
-	for button: Button in [_delay, _gate, _link, _cancel]:
+	for button: Button in [_delay, _gate, _link, _retarget, _earlier, _later, _remove, _cancel]:
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		button.custom_minimum_size.x = 88
 
 
 func handle_key(event: InputEventKey) -> bool:
 	if event.is_command_or_control_pressed() or event.alt_pressed:
 		return false
 	match event.keycode:
-		KEY_Q:
-			_step(-1)
-		KEY_E:
-			_step(1)
+		KEY_Q, KEY_E:
+			var direction := -1 if event.keycode == KEY_Q else 1
+			if event.shift_pressed:
+				_reorder(direction)
+			else:
+				_step(direction)
 		KEY_T, KEY_C:
 			if not event.shift_pressed:
 				return false
 			_edit(event.keycode == KEY_C)
 		KEY_L:
 			_pick_link()
+		KEY_U:
+			_unsync_order()
+		KEY_P:
+			_pick_target()
 		KEY_ESCAPE:
+			if target_id >= 0:
+				stop_targeting()
+				return true
 			if _link_from < 0:
 				return false
 			_link_from = -1
 			_show_inspector()
 		KEY_BACKSPACE, KEY_DELETE:
-			_cancel_order()
+			if event.shift_pressed:
+				_remove_order()
+			else:
+				_cancel_order()
 		_:
 			return false
 	return true
@@ -138,9 +167,45 @@ func _cancel_order() -> void:
 		cancel_requested.emit(inspected)
 
 
+func _reorder(direction: int) -> void:
+	var button := _earlier if direction < 0 else _later
+	if not button.disabled:
+		reorder_requested.emit(inspected, direction)
+		_reveal_after_layout()
+
+
+func _remove_order() -> void:
+	if not _remove.disabled:
+		remove_requested.emit(inspected)
+
+
+func _unsync_order() -> void:
+	if _unsync.visible and not _unsync.disabled:
+		unsync_requested.emit(inspected)
+
+
+func _pick_target() -> void:
+	if _retarget.disabled:
+		return
+	if target_id >= 0:
+		stop_targeting()
+	else:
+		target_id = inspected
+		target_changed.emit(target_id)
+		_show_inspector()
+
+
+func stop_targeting() -> void:
+	if target_id >= 0:
+		target_id = -1
+		target_changed.emit(-1)
+		_show_inspector()
+
+
 func _step(direction: int) -> void:
 	if _cards.is_empty():
 		return
+	stop_targeting()
 	inspected = posmod(inspected + direction, _cards.size())
 	_show_inspector()
 	_reveal()
@@ -157,6 +222,7 @@ func _pick_link() -> void:
 
 
 func _choose(id: int) -> void:
+	stop_targeting()
 	if _link_from >= 0:
 		inspected = _link_from
 		_link_from = -1
@@ -186,8 +252,10 @@ func refresh(plan: Plan, selection: Array[int]) -> void:
 		_cards.clear()
 		_bars.clear()
 		_scroll.scroll_horizontal = 0
-	if plan.running or (_link_from >= 0 and not plan.orders[_link_from].pending()):
+	if not plan.can_edit_timing(_link_from):
 		_link_from = -1
+	if target_id >= 0 and (not plan.can_edit_timing(target_id) or _cards.size() != plan.orders.size()):
+		stop_targeting()
 	for i: int in range(_lanes.size()):
 		_names[i].add_theme_color_override("font_color", Ui.CYAN if selection.has(i) else Ui.MUTED)
 		_empty[i].visible = true
@@ -230,7 +298,12 @@ func _append(order: Order) -> void:
 
 func _card_resized(id: int) -> void:
 	# Wait for the row and scroll range to include new or edited text.
-	if inspected == id and not get_tree().process_frame.is_connected(_reveal):
+	if inspected == id:
+		_reveal_after_layout()
+
+
+func _reveal_after_layout() -> void:
+	if not get_tree().process_frame.is_connected(_reveal):
 		get_tree().process_frame.connect(_reveal, CONNECT_ONE_SHOT)
 
 
@@ -255,15 +328,30 @@ func _show_inspector() -> void:
 	_next.disabled = _prev.disabled
 	var linking := _link_from >= 0
 	var order: Order = _plan.orders[inspected] if inspected >= 0 else null
-	_delay.disabled = linking or not _plan.can_edit_timing(inspected)
-	_gate.disabled = _delay.disabled
-	_link.disabled = not linking and (not order or order.state != State.DRAFT)
-	_cancel.disabled = linking or not order or not order.pending()
-	_delay.text = "Delay   +%s s" % order.delay if order else "Delay"
-	_gate.text = "Gate   ON" if order and not order.condition.is_empty() else "Gate   OFF"
-	_link.text = "Link order"
+	var targeting := target_id >= 0
+	var editable := _plan.can_edit_timing(inspected)
+	var locked := linking or targeting or not editable
+	_delay.disabled = locked
+	_gate.disabled = locked
+	_link.disabled = targeting or (not linking and not editable)
+	_cancel.disabled = linking or targeting or not order or not order.pending()
+	_remove.disabled = locked
+	_unsync.visible = editable and order.sync_id >= 0
+	_unsync.disabled = locked
+	_retarget.disabled = linking or not editable or order.action != &"Move"
+	_retarget.text = "Exit pick" if targeting else "Retarget"
+	_earlier.disabled = true
+	_later.disabled = true
+	if not locked:
+		var lane := _plan.queue_for(order.actor)
+		var index := lane.find(inspected)
+		_earlier.disabled = index <= 0 or not _plan.orders[lane[index - 1]].editable()
+		_later.disabled = index < 0 or index + 1 >= lane.size()
+	_delay.text = "Delay +%ss" % order.delay if order else "Delay"
+	_gate.text = "Gate ON" if order and not order.condition.is_empty() else "Gate OFF"
+	_link.text = "Link"
 	if linking:
-		_link.text = "Cancel link" if inspected == _link_from else "Apply link"
+		_link.text = "Exit link" if inspected == _link_from else "Apply link"
 	if order:
 		_heading.text = "#%d    A%d  /  %s    %.1f s" % [inspected + 1, order.actor + 1, order.action, order.duration]
 		_details.text = OrderText.details(order)
@@ -272,7 +360,7 @@ func _show_inspector() -> void:
 		_details.text = "M   Move      O   Observe      H   Hold"
 	_heading.tooltip_text = _heading.text
 	_details.tooltip_text = _details.text
-	if linking:
+	if linking or targeting:
 		_reason.add_theme_color_override("font_color", Ui.AMBER)
 	else:
 		_reason.add_theme_color_override("font_color", COLORS[order.state] if order else Ui.TEXT)
@@ -284,8 +372,10 @@ func update_clock() -> void:
 		var order := _plan.orders[id]
 		_progress[id].color = Ui.NAVY if inspected == id else Ui.CYAN
 		_progress[id].anchor_right = clampf((_plan.elapsed - order.since) / order.duration, 0.0, 1.0)
-	if _link_from >= 0:
-		_reason.text = "#%d waits for…  Pick another lane or Esc" % (_link_from + 1)
+	if target_id >= 0:
+		_reason.text = "Click ground or use arrows + Enter    •    Esc to exit"
+	elif _link_from >= 0:
+		_reason.text = "#%d waits for…  Pick a prerequisite or Esc" % (_link_from + 1)
 	elif inspected >= 0:
 		_reason.text = OrderText.status(_plan, _plan.orders[inspected])
 	else:

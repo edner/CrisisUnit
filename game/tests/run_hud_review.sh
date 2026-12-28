@@ -1,0 +1,37 @@
+#!/bin/sh
+# Exercise real Godot windows and preserve frames for human review.
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+godot_bin=${GODOT_BIN:-godot}
+if [ -z "${GODOT_BIN:-}" ] && ! command -v godot >/dev/null 2>&1 && [ -x /Applications/Godot.app/Contents/MacOS/Godot ]; then
+    godot_bin=/Applications/Godot.app/Contents/MacOS/Godot
+fi
+mkdir -p "$root/build/cu-004r-review"
+output=$(mktemp -d "$root/build/cu-004r-review/run.XXXXXX")
+printf 'Review folder: %s\n' "$output"
+
+run_checked() {
+    log=$1
+    shift
+    status=0
+    "$godot_bin" --path "$root/game" "$@" >"$log" 2>&1 || status=$?
+    cat "$log"
+    if [ "$status" -ne 0 ] || grep -Eq '^(SCRIPT ERROR|ERROR):' "$log"; then
+        exit 1
+    fi
+}
+
+run_checked "$output/import.log" --headless --editor --import --quit
+for size in 1152x720 1920x1080 2560x1080
+do
+    dir="$output/$size"
+    mkdir "$dir"
+    run_checked "$dir/viewport.log" --resolution "$size" --quit-after 600 \
+        --script res://tests/test_planning_hud.gd -- "--capture-dir=$dir"
+    grep -Fxq 'Planning HUD: 0 failures' "$dir/viewport.log"
+    for frame in 01-links 02-reordered 03-shared-start 04-retarget
+    do
+        test -s "$dir/$frame.png" || exit 1
+    done
+done
+printf 'Review the 12 frames and actual sizes recorded in %s\n' "$output"

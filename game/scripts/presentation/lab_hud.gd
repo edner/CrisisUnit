@@ -99,7 +99,7 @@ func _commands() -> void:
 	_actions[0].tooltip_text = "Move to training pads. Click open ground for a custom destination."
 	column.add_child(HSeparator.new())
 	_sync = _shortcut(column, "Sync", "B", sync_requested.emit)
-	_sync.tooltip_text = "Start selected agents' last drafts together"
+	_sync.tooltip_text = "Start selected agents' last editable orders together"
 	_release = _shortcut(column, "Release", "G", release_requested.emit)
 	_release.tooltip_text = "Release all manual gates this round"
 
@@ -150,9 +150,7 @@ func _update_status(plan: Plan) -> void:
 func refresh(plan: Plan, selection: Array[int], message: String, options: Order.Options) -> void:
 	timeline.refresh(plan, selection)
 	_update_status(plan)
-	_notice.add_theme_color_override("font_color", Ui.AMBER if not message.is_empty() else Ui.MUTED)
-	_notice.text = message if not message.is_empty() else _hint(plan, selection, options)
-	_notice.tooltip_text = _notice.text
+	show_notice(plan, selection, message, options)
 	for i: int in range(_roster.size()):
 		var chosen := selection.has(i)
 		var id := plan.first_pending(i)
@@ -168,9 +166,17 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 	_release.disabled = not plan.running
 
 
+func show_notice(plan: Plan, selection: Array[int], message: String, options: Order.Options) -> void:
+	if message.is_empty() and timeline.target_id >= 0:
+		message = "New destination for #%d    •    Click ground or use arrows + Enter    •    Esc to exit" % (timeline.target_id + 1)
+	_notice.add_theme_color_override("font_color", Ui.AMBER if not message.is_empty() else Ui.MUTED)
+	_notice.text = message if not message.is_empty() else _hint(plan, selection, options)
+	_notice.tooltip_text = _notice.text
+
+
 func _hint(plan: Plan, selection: Array[int], options: Order.Options) -> String:
 	if plan.paused:
-		return "Paused    •    Edit waiting orders or cancel a pending order    •    Space to resume"
+		return "Paused    •    Shift + Q / E to reorder    •    L to link    •    Space to resume"
 	if plan.running:
 		return "Space to pause    •    G to release gates    •    Select an order for details"
 	var requirements := OrderText.requirements(options.delay, options.condition, options.dependencies)

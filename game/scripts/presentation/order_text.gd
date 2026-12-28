@@ -7,6 +7,8 @@ const State = Order.State
 
 static func caption(order: Order) -> String:
 	var state: String = State.keys()[order.state].capitalize()
+	if order.state == State.CANCELLED and order.failure_reason == "Removed by operator":
+		state = "Removed"
 	var title := "#%d  %s   ·   %.1f s   ·   %s" % [order.id + 1, order.action, order.duration, state]
 	if order.sync_id >= 0:
 		title += "   Sync #%d" % (order.sync_id + 1)

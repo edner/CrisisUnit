@@ -11,6 +11,8 @@ var camera: LabCamera
 var session: Session
 var selection: Array[int] = []
 var marquee := Rect2()
+var target_id := -1
+var target_cell := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -56,6 +58,14 @@ func _draw() -> void:
 		_draw_path(session.visible_path(id), actor)
 	for i: int in range(session.positions.size()):
 		_draw_agent(i, session.positions[i])
+	if target_id >= 0:
+		var center := _screen(target_cell)
+		var amber := Color("#ffcb78")
+		draw_circle(center, 14, INK, false, 5, true)
+		draw_circle(center, 14, amber, false, 2, true)
+		for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+			draw_line(center - axis * 7, center + axis * 7, INK, 5, true)
+			draw_line(center - axis * 7, center + axis * 7, amber, 2, true)
 	if marquee.has_area():
 		draw_rect(marquee, Color(CYAN, 0.12))
 		draw_rect(marquee, CYAN, false, 1.5)
