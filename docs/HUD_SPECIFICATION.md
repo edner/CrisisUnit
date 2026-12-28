@@ -23,7 +23,11 @@ The header shows the interaction mode on its own button, separate from the clock
 
 Select agents, press **Z** or **Cover** and point at a wall or the ground next to it. The highlighted edge and numbered positions preview each destination. A red cross indicates an invalid placement. Click to commit. Esc or Z exits the pick. Ordinary ground clicks still move.
 
-**Shift + Z** or the button beside Cover toggles Stand / Low for a single agent or Pair / Line for a group. Pair places up to two members at the wall and the rest in support. Line needs space along the same edge. The roster shows each settled role. A shield marks the wall position, a bar marks Low and a hollow circle marks Support. Protection depends on the direction of the simulated event.
+**Shift + Z** or the Stand / Low button flips each selected idle agent’s posture immediately. A pending order or a paused simulation blocks the change. During a Cover pick, the shortcut changes the preview only. The first selected agent sets the starting height. An underline marks the low member’s number. Esc restores the current poses.
+
+**Y** or the Pair / Line button changes the group formation independently. Pair puts the front two on the same corner in opposite postures and spaces the remaining agents behind them. Away from a corner the front positions are separate. Line requires space along one edge. The roster shows each settled role. A shield marks the wall position, a bar marks Low and a hollow circle marks Support. Protection depends on the direction of the simulated event.
+
+To join a crouched A1, select a standing A2, press **Z** and point at A1 or the same corner. Confirm when **Join A1** appears. The same height and a third arrival are blocked. Select both and press **Shift + Z** to swap heights. Each label remains individually selectable. The two silhouettes are offset visually within one logical cell.
 
 At an eligible corner, **O** uses Observe to peek. The shield turns amber while exposed. On return the last sighting remains if nobody has current sight. Use **F** to turn in place or move to leave. See [examples and desktop checks](TESTING.md#cu-005c-cover).
 

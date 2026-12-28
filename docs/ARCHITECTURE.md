@@ -13,7 +13,7 @@ Godot 4.8 standard + typed GDScript; Compatibility renderer for early performanc
 
 ## CU-005C cover
 
-[ADR 0008](decisions/0008-context-cover.md) keeps wall selection and layout in `world/cover_layout.gd`. The current map supplies the wall footprints. The camera projects the pointer. The session validates the candidate against routes and reservations. Each Cover uses a MoveRoute with a slot, including the case where the agent starts at that slot. Cover, Move and Face share one simulation clock. Only confirmed arrivals establish persistent cover. Observe can sample a temporary eye position while physical occupancy stays fixed. The overlay uses public layout data and reports.
+[ADR 0008](decisions/0008-context-cover.md) keeps wall selection and layout in `world/cover_layout.gd`. The current map supplies the wall footprints. The camera projects the pointer. The session validates the candidate against routes and reservations. Each Cover uses a MoveRoute with a slot, including the case where the agent starts at that slot. Cover, Move and Face share one simulation clock. Only confirmed arrivals establish persistent cover. Observe can sample a temporary eye position while physical occupancy stays fixed. The session tracks corner occupancy by cell and height separately from protection. The overlay offsets shared silhouettes and hit targets along the wall while routes and sight retain the exact cell.
 
 ## CU-005 perception boundary
 

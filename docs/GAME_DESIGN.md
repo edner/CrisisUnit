@@ -16,7 +16,7 @@ Variações de abordagem discreta/dinâmica/emergencial, câmera de inspeção/m
 
 ## Cobertura no laboratório
 
-A [CU-005C](decisions/0008-context-cover.md) explora uma escolha entre manter a proteção da parede e observar por um breve período. Uma nova informação pode mudar a próxima ordem. O jogador vê a distribuição do grupo antes de confirmar. Stand, Low e Support descrevem estados do jogo. O protótipo não simula combate.
+A [CU-005C](decisions/0008-context-cover.md) explora uma escolha entre manter a proteção da parede e observar por um breve período. Uma nova informação pode mudar a próxima ordem. O jogador vê a distribuição do grupo antes de confirmar. Cada quina comporta um agente em pé (Stand) e um agachado (Low), mesmo que cheguem em momentos diferentes. Os agentes de apoio (Support) ocupam posições separadas. O protótipo não simula combate.
 
 ## Proposta para portas
 

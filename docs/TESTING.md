@@ -15,15 +15,20 @@ The planning HUD suite drives real viewport events. It checks keyboard and point
 
 ## CU-005C cover
 
-[Domain tests](../game/tests/test_cover.gd) check the western corner, approaching a wall and settling in place, directional protection, interrupted and completed observation, staged edits, failed barriers, reservation release and unique destinations. The replay compares headings, positions, contacts and events at 0.01, 0.03, 0.25, 0.5, 1 and 2 s. [Viewport tests](../game/tests/test_cover_hud.gd) drive the real wall pick, zoom, selection, shortcut, layout button, timing, synchronization and reset. Desktop renders also check that the four tags remain clickable and separated from the shields.
+[Domain tests](../game/tests/test_cover.gd) check the western corner, approaching a wall and settling in place, directional protection, interrupted and completed observation, staged edits, failed barriers, reservation release and the two heights at a shared corner. The replay compares headings, positions, postures, contacts and events through an independent arrival and height swap at 0.01, 0.03, 0.25, 0.5, 1 and 2 s. [Viewport tests](../game/tests/test_cover_hud.gd) drive the real wall pick, zoom, selection, shortcut, layout button, timing, synchronization and reset. Desktop renders also check that the four tags remain clickable and separated from the shields and the numbered preview.
 
 Two additional checks exposed a stale reference to the default walls and a layout overflow when Join showed four IDs. The first run failed two domain checks and one viewport assertion at all three sizes. The active map now supplies the walls, a removed wall fails a synchronized start and compact controls leave room for the second line of Join IDs.
+
+**Shared-corner regressions.** The original control changed a future solo pose or the group formation. Immediate switches now check the torso before a simulation tick, including a group swap in place. The domain tests reject duplicate heights, a third occupant, ordinary Move to the occupied cell, an incompatible reservation and a partial swap. They also cover a delayed second order, paused edits, one member leaving and a replacement arriving. Cancelling during the last 0.25 s initially failed two assertions. The agent now keeps the reserved height at the destination without gaining protection. Two other failing checks exposed the second end of Line. Both endpoints now support a later arrival.
+
+The first shared preview obscured A1’s label at 1152×720. Label placement now reserves the numbered circles. A graphical check caught a script error when the pointer changed the preview between layout and drawing. The capture helper sends the scripted hover after layout, checks all four displayed slots in that frame and leaves the native cursor alone. The runner rejects engine errors even if a suite prints zero failures.
 
 **Manual review**
 
 1. In Live, select A1 and press Z. Point at the short visible end of the western block near `(-5.5, 1)`. Confirm the numbered point. Press O after arrival and pause with Tab. Check exposure, the stationary feet, the temporary contact and the ghost after resuming. Try cancelling Observe. Move away and check that the shield disappears.
-2. Reset and select all four agents. Press Z at the same end. Try Line with Shift + Z. A short wall must reject it without adding any orders. Return to Pair. Compare the four positions before and after GO. Check the roster, the standing and lowered silhouettes and two support indicators. Try Line along a longer wall.
-3. Confirm that a normal click never triggers automatic cover, and that the HUD remains usable on a trackpad. Record human findings separately from the captured frames.
+2. Reset and select all four agents. Press Z at the same end. Try Line with Y. A short wall must reject it without adding any orders. Return to Pair. Swap the two front heights with Shift + Z and confirm the formation still reads Pair. Compare all four markers before and after GO. Check the roster, the standing and lowered silhouettes and two support indicators. Try Line along a longer wall.
+3. In Live, send A1 to the western corner with Z. Press Shift + Z to crouch in place. Select A2 standing, press Z and point at A1. Check Join A1. Try Low and confirm rejection, then Stand and confirm arrival. Select both and swap heights without another wall click. Click each label separately and check that a third agent cannot join.
+4. Confirm that a normal click never triggers automatic cover, and that the HUD remains usable on a trackpad. Record human findings separately from the captured frames.
 
 ## CU-005R agent facing
 
@@ -82,7 +87,7 @@ Run the following from the repository root in a local desktop session. The scrip
 sh game/tests/run_hud_review.sh
 ```
 
-This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces `viewport.log`, `feedback.log`, `live.log`, `contacts.log`, `facing.log`, `cover.log` and 28 PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. The feedback suite repeats the one-pixel test with the native pointer inside and outside the window. Check for both `inside=true stable=true` and `inside=false stable=true` per size. Record a missing or unstable placement as pending even if the synthetic checks passed. Capture requires a graphical display. The helper requests a draw after layout so an occluded test window can still render the viewport.
+This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces `viewport.log`, `feedback.log`, `live.log`, `contacts.log`, `facing.log`, `cover.log` and 30 PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. The feedback suite repeats the one-pixel test with the native pointer inside and outside the window. Check for both `inside=true stable=true` and `inside=false stable=true` per size. Record a missing or unstable placement as pending even if the synthetic checks passed. Capture requires a graphical display. The helper requests a draw after layout so an occluded test window can still render the viewport.
 
 | Frame | Review criterion |
 |---|---|
@@ -110,8 +115,10 @@ This [capture runner](../game/tests/run_hud_review.sh) requests three window siz
 | [24-peripheral](screenshots/cu-005r-peripheral.png) | `A2*` detects C3. The panel shows Peripheral, Talk is disabled and the notice suggests F. |
 | [25-cover](screenshots/cu-005c-cover.png) | A1 has arrived near the end of the wall. The shield and corner hint are visible. |
 | [26-peek](screenshots/cu-005c-peek.png) | A1 observes from the same position. The shield is amber and C2 is visible. |
-| [27-cover-preview](screenshots/cu-005c-cover-preview.png) | Pair shows four positions. The delay remains armed until the click. |
-| [28-cover-pair](screenshots/cu-005c-cover-pair.png) | Compare the four destinations and verify the distinct cover and support labels. |
+| [27-cover-preview](screenshots/cu-005c-cover-preview.png) | Pair shows two heights at the corner and two support points. The delay remains armed until the click. |
+| [28-cover-pair](screenshots/cu-005c-cover-pair.png) | Compare the paired silhouettes and separate support labels with the preview. |
+| [29-corner-join](screenshots/cu-005c-corner-join.png) | A1 crouches. A2 sees Join A1 and the standing place. |
+| [30-corner-swap](screenshots/cu-005c-corner-swap.png) | A1 stands and A2 crouches after a single swap. The timeline retains each arrival. |
 
 **Human verification remains separate.** On a Mac, repeat UX-001 using a trackpad. Rest a finger on it after the arrow, move lightly over the HUD and beyond the floor, then confirm with Enter. Repeat with a deliberate ground click and an invalid click followed by Enter. Record the cross, stored destination and arrival. Repeat UX-002 and UX-004, including a reordered removal. Check legibility, hover and the difference between inspection and team selection.
 

@@ -1,5 +1,7 @@
 # Changelog
 ## Prototype — CU-005C
+- A standing and a crouched agent can share one corner, together or on separate orders. Two individually selectable labels share one logical destination.
+- Shift + Z changes idle postures immediately or swaps the preview during Cover. Y changes the group formation.
 - Added Cover in both modes with a numbered position preview, standing and low poses, and two group layouts.
 - Added temporary corner observation, return to cover and a directional wall check for simulated events.
 - Added domain and viewport regressions for interrupted observation, group placement, wall changes and the command panel.
