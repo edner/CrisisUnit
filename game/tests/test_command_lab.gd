@@ -192,6 +192,8 @@ func _skipped_move() -> void:
 	_click(lab.hud._actions[0].get_global_rect().get_center())
 	_click(lab.hud._go.get_global_rect().get_center())
 	lab._process(10)
+	_key(KEY_TAB) # Start planning the next round after live execution.
+	check(lab.mode == Lab.Mode.TACTICAL_PLANNING, "Return to planning after completion")
 	_key(KEY_2, true)
 	_click(lab.hud._actions[1].get_global_rect().get_center())
 	_click(lab.hud._actions[0].get_global_rect().get_center())

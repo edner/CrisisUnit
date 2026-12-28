@@ -19,6 +19,7 @@ const ROW_HEIGHT := 37
 const COLORS := [Ui.MUTED, Ui.AMBER, Ui.CYAN, Ui.GREEN, Ui.MUTED, Ui.CORAL]
 
 var inspected := -1
+var _planning := true
 var target_id := -1
 var _link_from := -1
 var _picker: Picker
@@ -250,8 +251,9 @@ func _reveal() -> void:
 		_scroll.ensure_control_visible(_cards[inspected])
 
 
-func refresh(plan: Plan, selection: Array[int]) -> void:
+func refresh(plan: Plan, selection: Array[int], planning := true) -> void:
 	_plan = plan
+	_planning = planning
 	# stop_targeting can refresh the inspector synchronously after Reset.
 	_progress.clear()
 	_picker = null
@@ -264,9 +266,9 @@ func refresh(plan: Plan, selection: Array[int]) -> void:
 		_cards.clear()
 		_bars.clear()
 		_scroll.scroll_horizontal = 0
-	if not plan.can_edit_timing(_link_from):
+	if not _planning or not plan.can_edit_timing(_link_from):
 		_link_from = -1
-	if target_id >= 0 and (not plan.can_edit_timing(target_id) or _cards.size() != plan.orders.size()):
+	if target_id >= 0 and (not _planning or not plan.can_edit_timing(target_id) or _cards.size() != plan.orders.size()):
 		stop_targeting()
 	for i: int in range(_lanes.size()):
 		_names[i].add_theme_color_override("font_color", Ui.CYAN if selection.has(i) else Ui.MUTED)
@@ -375,12 +377,12 @@ func _show_inspector() -> void:
 	_next.disabled = _prev.disabled
 	var order: Order = _plan.orders[inspected] if inspected >= 0 else null
 	var targeting := target_id >= 0
-	var editable := _plan.can_edit_timing(inspected)
+	var editable := _planning and _plan.can_edit_timing(inspected)
 	var locked := linking or targeting or not editable
 	_delay.disabled = locked
 	_gate.disabled = locked
 	_link.disabled = targeting or (not linking and not editable)
-	_cancel.disabled = linking or targeting or not order or not order.pending()
+	_cancel.disabled = linking or targeting or not order or not order.pending() or (not _planning and not _plan.can_dispatch())
 	_remove.disabled = locked
 	_unsync.visible = editable and order.sync_id >= 0
 	_unsync.disabled = locked

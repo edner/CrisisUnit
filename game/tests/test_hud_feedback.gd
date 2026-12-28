@@ -396,6 +396,8 @@ func _phase_feedback() -> void:
 				"Unique icon, label and color for " + phase)
 		icons.append(icon)
 		colors.append(color)
+	_key(KEY_TAB)
+	check(lab.mode == Lab.Mode.TACTICAL_PLANNING, "Plan the next gated order after completion")
 	_key(KEY_C)
 	_key(KEY_H)
 	_key(KEY_ENTER)

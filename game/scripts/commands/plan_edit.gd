@@ -74,15 +74,23 @@ static func unsync(id: int) -> Change:
 
 var orders: Array[Order]
 var queues: Dictionary[int, Array]
+var redirected: Array[int] = []
+var live := false
 var _running: bool
 var _time: float
 
 
-func _init(source: Array[Order], lanes: Dictionary[int, Array], running: bool, at: float) -> void:
+func _init(source: Array[Order], lanes: Dictionary[int, Array], running: bool, at: float,
+		immediate := false) -> void:
 	_running = running
 	_time = at
 	queues = lanes.duplicate(true)
 	orders = source.duplicate()
+	live = immediate
+	if live:
+		# Live submissions replace whole free lanes. Never edit an existing record
+		# or recompute another lane's FIFO while its clock is running.
+		return
 	# Active and historical orders retain object identity and are never edited.
 	for lane: Array in queues.values():
 		for id: int in lane:
@@ -91,6 +99,7 @@ func _init(source: Array[Order], lanes: Dictionary[int, Array], running: bool, a
 				continue
 			var copy := Order.new(id, old.actor, old.action, old.duration)
 			copy.state = old.state
+			copy.immediate = old.immediate
 			copy.delay = old.delay
 			copy.condition = old.condition
 			copy.timeout = old.timeout
@@ -99,6 +108,24 @@ func _init(source: Array[Order], lanes: Dictionary[int, Array], running: bool, a
 			copy.sync_id = old.sync_id
 			copy.predecessor = old.predecessor
 			orders[id] = copy
+
+
+func stage_live(op: Change) -> bool:
+	# The scheduler has checked ownership and excluded every dependent.
+	if not live:
+		return false
+	if queues.has(op.actor):
+		var old := orders[queues[op.actor][0]]
+		# Exclude this vertex from compilation. The original record remains
+		# active until all new starts and their routes have been accepted.
+		orders[old.id] = Order.new(old.id, old.actor, old.action, old.duration)
+		orders[old.id].state = State.CANCELLED
+		redirected.append(old.id)
+		queues.erase(op.actor)
+	if not _apply_one(op):
+		return false
+	orders.back().immediate = true
+	return true
 
 
 static func valid_options(options: Order.Options, source: Array[Order]) -> bool:
@@ -131,6 +158,8 @@ static func new_order(op: Change, source: Array[Order]) -> Order:
 
 
 func apply(changes: Array[Change]) -> bool:
+	if live:
+		return false
 	for op: Change in changes:
 		if not op or not _apply_one(op):
 			return false

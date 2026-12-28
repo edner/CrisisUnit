@@ -13,6 +13,7 @@ class Options:
 var id: int
 var actor: int
 var action: StringName
+var immediate := false
 var duration: float
 var delay := 0.0
 # Keep operator links even when they duplicate this FIFO edge.
