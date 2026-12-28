@@ -9,6 +9,8 @@ const Groups = preload("res://scripts/commands/agent_groups.gd")
 const Npc = preload("res://scripts/world/npc_state.gd")
 const Knowledge = preload("res://scripts/world/team_knowledge.gd")
 const TALK := &"Communicate"
+const FACE := &"Face"
+const TURN_SECONDS := 0.4
 const OFFSETS: Array[Vector2] = [
 	Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP,
 	Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1),
@@ -18,6 +20,8 @@ var plan := Plan.new()
 var groups := Groups.new(LabMap.SPAWNS.size())
 var map := LabMap.new()
 var positions: Array[Vector2] = []
+var headings: Array[Vector2] = []
+var _initial_headings: Dictionary[int, Vector2] = {}
 var routes: Dictionary[int, MoveRoute] = {}
 # -1 means this actor was already at the requested endpoint.
 var last_submission: Dictionary[int, int] = {}
@@ -50,6 +54,9 @@ func _on_clear() -> void:
 	groups.clear()
 	routes.clear()
 	positions = LabMap.SPAWNS.duplicate()
+	_initial_headings.clear()
+	var west := Vector2(-1, -2).normalized()
+	headings = [west, west, Vector2.RIGHT, Vector2.RIGHT]
 	_people = Npc.scenario(_seed)
 	_knowledge = Knowledge.new()
 	_perceive()
@@ -60,14 +67,15 @@ func contacts() -> Array[Knowledge.Report]:
 
 
 func _perceive(observers: Array[int] = []) -> void:
-	_knowledge.sample(map, positions, _people, plan.round_id, plan.elapsed, observers)
+	_knowledge.sample(map, positions, headings, _people, plan.round_id, plan.elapsed, observers)
 
 
 func _can_reach(actor: int, contact_id: int) -> bool:
-	if not _knowledge.sees(contact_id, actor):
+	if not _knowledge.faces(contact_id, actor):
 		return false
 	var npc := _people[_knowledge.subject(contact_id)]
-	return npc.state != Npc.State.RESOLVED and map.visible_from(positions[actor], npc.position)
+	return npc.state != Npc.State.RESOLVED and map.sight(
+			positions[actor], headings[actor], npc.position) == LabMap.Sight.FRONT
 
 
 func talk_conflict(actors: Array[int], contact_id: int, live: bool) -> String:
@@ -76,6 +84,8 @@ func talk_conflict(actors: Array[int], contact_id: int, live: bool) -> String:
 	var error := live_conflict(actors, TALK) if live else _validate(actors, null)
 	if not error.is_empty():
 		return error
+	if _knowledge.sees(contact_id, actors[0]) and not _knowledge.faces(contact_id, actors[0]):
+		return "Peripheral view • Press F and face C%d first." % contact_id
 	if not _can_reach(actors[0], contact_id):
 		return "Select a visible, unresolved contact seen by this agent."
 	for order: Order in plan.orders:
@@ -91,6 +101,25 @@ func communicate(actors: Array[int], contact_id: int, live: bool, options: Order
 	var op := Edit.insert(actors[0], TALK, 1.2, options)
 	op.contact_id = contact_id
 	return _submit(actors, [op], live)
+
+
+func _valid_face(origin: Vector2, point: Vector2) -> bool:
+	return point.is_finite() and LabMap.FLOOR.has_point(point) and origin.distance_to(point) >= 0.1
+
+
+func face(actors: Array[int], point: Vector2, live: bool, options: Order.Options = null) -> String:
+	var conflict := live_conflict(actors, FACE) if live else _validate(actors, options)
+	if not conflict.is_empty():
+		return conflict
+	var changes: Array[Edit.Change] = []
+	for actor: int in actors:
+		var origin := positions[actor] if live else _origin(actor)
+		if not _valid_face(origin, point):
+			return "Choose a point on the map away from A%d." % (actor + 1)
+		var op := Edit.insert(actor, FACE, TURN_SECONDS, options)
+		op.face_point = point
+		changes.append(op)
+	return _submit(actors, changes, live)
 
 
 func queue_action(actors: Array[int], action: String, options: Order.Options = null) -> String:
@@ -275,6 +304,11 @@ func _prepare_edit(draft: Edit) -> bool:
 		var origin := positions[actor]
 		for id: int in draft.queues[actor]:
 			var order := draft.orders[id]
+			if order.action == FACE:
+				if not _valid_face(origin, order.face_point):
+					return false
+			elif order.face_point != Vector2.INF:
+				return false
 			if order.action != TALK and order.contact_id != -1:
 				return false
 			if order.action == TALK:
@@ -326,22 +360,35 @@ func visible_path(id: int) -> PackedVector2Array:
 func advance(delta: float) -> void:
 	plan.advance(delta)
 	# Render interpolation must never add a sighting between simulation ticks.
-	_sample_positions(plan.elapsed)
+	_sample_poses(plan.elapsed)
 
 
 func _sample_world(at: float) -> void:
-	_sample_positions(at)
+	_sample_poses(at)
 	_perceive()
 
 
-func _sample_positions(at: float) -> void:
-	for id: int in routes:
-		var order := plan.orders[id]
-		if order.state == Plan.State.ACTIVE:
-			positions[order.actor] = routes[id].remaining(at - order.since)[0]
+func _sample_poses(at: float) -> void:
+	for id: int in _initial_headings:
+		_sample_pose(plan.orders[id], at)
+
+
+func _sample_pose(order: Order, at: float) -> void:
+	var start := _initial_headings[order.id]
+	var actor := order.actor
+	var seconds := at - order.since
+	if order.action == FACE:
+		var goal := positions[actor].direction_to(order.face_point)
+		headings[actor] = MoveRoute.turn(start, goal, seconds / order.duration)
+	elif routes.has(order.id):
+		var route := routes[order.id]
+		positions[actor] = route.remaining(seconds)[0]
+		headings[actor] = route.heading_at(seconds, start)
 
 
 func _start_problem(order: Order) -> String:
+	if order.action == FACE:
+		return "" if _valid_face(positions[order.actor], order.face_point) else "Invalid facing point"
 	if order.action == TALK:
 		return _execution_problem(order)
 	if order.action != &"Move":
@@ -401,16 +448,16 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 					order.result = npc.reaction(false)
 				Plan.State.FAILED, Plan.State.CANCELLED:
 					npc.interrupt()
-		if not routes.has(id):
-			continue
-		if order.state == Plan.State.DONE:
-			positions[order.actor] = routes[id].points[-1]
-		elif order.state in [Plan.State.FAILED, Plan.State.CANCELLED]:
-			if order.since >= 0:
-				positions[order.actor] = routes[id].remaining(order.finished_at - order.since)[0]
-		else:
-			continue
-		routes.erase(id)
+		if order.action in [&"Move", FACE]:
+			if order.state == Plan.State.ACTIVE:
+				_initial_headings[id] = headings[order.actor]
+			elif _initial_headings.has(id):
+				# A redirect already replaced the old route at the current pose.
+				_sample_pose(order, order.finished_at)
+				if order.state == Plan.State.DONE and routes.has(id):
+					positions[order.actor] = routes[id].points[-1]
+				_initial_headings.erase(id)
+				routes.erase(id)
 	if not changed:
 		return
 	_perceive(observers)
@@ -422,7 +469,13 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 		if order.action != &"Observe" or order.state != Plan.State.DONE:
 			continue
 		var found := PackedStringArray()
+		var peripheral := false
 		for item: Knowledge.Report in reports:
-			if item.visible and item.sources.has(order.actor):
+			if item.visible and item.frontal_sources.has(order.actor):
 				found.append("C%d" % item.id)
-		order.result = "No contacts" if found.is_empty() else "Identified " + ", ".join(found)
+			elif item.visible and item.sources.has(order.actor):
+				peripheral = true
+		if found.is_empty():
+			order.result = "Peripheral only • F to face" if peripheral else "No contacts"
+		else:
+			order.result = "Identified " + ", ".join(found)

@@ -26,6 +26,12 @@ var _additive := false
 var _orders_changed := false
 var _next := Order.Options.new()
 var _target_error := ""
+var _face_armed := false:
+	set(value):
+		# A release from a cancelled aim must never become a ground Move.
+		if _face_armed and not value and _drag_button == MOUSE_BUTTON_LEFT:
+			_drag_button = MOUSE_BUTTON_NONE
+		_face_armed = value
 
 
 func _ready() -> void:
@@ -57,6 +63,7 @@ func _ready() -> void:
 	hud.timeline.remove_requested.connect(_remove_order)
 	hud.timeline.unsync_requested.connect(_unsync)
 	hud.timeline.target_changed.connect(_target_changed)
+	hud.timeline.pick_started.connect(_cancel_face)
 	hud.go.connect(_go)
 	hud.contact_panel.cycle.connect(_cycle_contact)
 	hud.contact_panel.talk.connect(_talk)
@@ -70,6 +77,10 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if _face_armed and event.keycode == KEY_ESCAPE:
+			_cancel_face()
+			get_viewport().set_input_as_handled()
+			return
 		if _target_key(event) or hud.timeline.handle_key(event):
 			get_viewport().set_input_as_handled()
 			return
@@ -94,6 +105,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cycle_contact()
 		elif event.keycode == KEY_V:
 			_talk()
+		elif event.keycode == KEY_F:
+			_queue("Face")
 		elif event.keycode >= KEY_F1 and event.keycode <= KEY_F4:
 			_group_key("F%d" % (event.keycode - KEY_F1 + 1), event.shift_pressed)
 		elif event.keycode == KEY_X and (mode == Mode.TACTICAL_PLANNING or session.plan.can_dispatch()):
@@ -117,7 +130,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_origin = event.position
 				_additive = event.shift_pressed or event.is_command_or_control_pressed()
 			MOUSE_BUTTON_RIGHT:
-				_move(event.position)
+				if _face_armed:
+					_face_at(event.position)
+				else:
+					_move(event.position)
 
 
 func _input(event: InputEvent) -> void:
@@ -135,7 +151,8 @@ func _input(event: InputEvent) -> void:
 		if _drag_button == MOUSE_BUTTON_MIDDLE:
 			camera.drag(_origin, event.position)
 			_origin = event.position
-		elif hud.timeline.target_id < 0 and (overlay.marquee.has_area() or event.position.distance_to(_origin) > 5):
+		elif not _face_armed and hud.timeline.target_id < 0 \
+				and (overlay.marquee.has_area() or event.position.distance_to(_origin) > 5):
 			overlay.marquee = Rect2(_origin, event.position - _origin).abs()
 			overlay.queue_redraw()
 	elif event is InputEventMouseButton and event.button_index == _drag_button and not event.pressed:
@@ -150,7 +167,9 @@ func _input(event: InputEvent) -> void:
 			elif event.position.distance_to(_origin) <= 5 and get_viewport().gui_get_hovered_control() == null:
 				var actor := overlay.pick(event.position)
 				var contact := overlay.pick_contact(event.position)
-				if hud.timeline.target_id < 0 and actor >= 0:
+				if _face_armed:
+					_face_at(event.position)
+				elif hud.timeline.target_id < 0 and actor >= 0:
 					_select(actor, _additive)
 				elif hud.timeline.target_id < 0 and contact > 0:
 					contact_id = contact
@@ -164,6 +183,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _select(actor: int, toggle: bool) -> void:
+	_face_armed = false
 	if not toggle:
 		selection.clear()
 	if selection.has(actor):
@@ -174,6 +194,7 @@ func _select(actor: int, toggle: bool) -> void:
 
 
 func _all() -> void:
+	_face_armed = false
 	selection.assign(range(session.positions.size()))
 	_refresh()
 
@@ -194,6 +215,7 @@ func _group_key(slot: StringName, save: bool) -> void:
 	if members.is_empty():
 		_refresh("Empty group. Use Shift + %s to save a selection." % slot)
 		return
+	_face_armed = false
 	selection.assign(members)
 	_refresh()
 
@@ -406,6 +428,7 @@ func _cycle_contact() -> void:
 
 
 func _talk() -> void:
+	_face_armed = false
 	if hud.timeline.picking():
 		_refresh("Exit the current edit before talking.")
 		return
@@ -413,7 +436,46 @@ func _talk() -> void:
 	_submitted(session.communicate(selection, contact_id, live, null if live else _next))
 
 
+func _cancel_face() -> void:
+	if _face_armed:
+		_face_armed = false
+		_refresh()
+
+
+func _toggle_face() -> void:
+	if _face_armed:
+		_cancel_face()
+		return
+	if hud.timeline.picking() or _drag_button != MOUSE_BUTTON_NONE:
+		_refresh("Finish the current edit before aiming.")
+		return
+	if selection.is_empty():
+		_refresh("Select an agent first.")
+		return
+	if mode == Mode.LIVE_COMMAND:
+		var conflict := session.live_conflict(selection, Session.FACE)
+		if not conflict.is_empty():
+			_refresh(conflict)
+			return
+	_face_armed = true
+	_refresh()
+
+
+func _face_at(screen: Vector2) -> void:
+	var id := overlay.pick_contact(screen)
+	# Keep the point shown in the inspector stable across viewport scaling.
+	var point := overlay.contacts[id - 1].position if id > 0 else camera.ground_at(screen).snappedf(0.01)
+	var live := mode == Mode.LIVE_COMMAND
+	var error := session.face(selection, point, live, null if live else _next)
+	_face_armed = not error.is_empty()
+	_submitted(error)
+
+
 func _queue(action: String) -> void:
+	if action == "Face":
+		_toggle_face()
+		return
+	_face_armed = false
 	if mode == Mode.LIVE_COMMAND:
 		_submitted(session.live_action(selection, action))
 	else:
@@ -443,6 +505,7 @@ func _go() -> void:
 
 
 func _set_mode(next: Mode) -> void:
+	_face_armed = false
 	mode = next
 	# A button release from the previous mode is never a new command.
 	_drag_button = MOUSE_BUTTON_NONE
@@ -492,6 +555,8 @@ func _process(delta: float) -> void:
 func _sync_units() -> void:
 	for i: int in range(session.positions.size()):
 		world.units[i].position = LabMap.world(session.positions[i])
+		var heading := session.headings[i]
+		world.units[i].rotation.y = atan2(heading.x, heading.y)
 	_sync_contacts()
 
 
@@ -520,4 +585,4 @@ func _refresh(message: String = "") -> void:
 			message = "Join cleared • A prerequisite failed or was cancelled."
 	if live and message.is_empty():
 		message = session.live_conflict(selection)
-	hud.refresh(session.plan, selection, message, _next, live)
+	hud.refresh(session.plan, selection, message, _next, live, _face_armed)

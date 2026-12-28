@@ -88,13 +88,14 @@ func _pad(point: Vector2) -> void:
 func _agent() -> Node3D:
 	var unit := Node3D.new()
 	add_child(unit)
-	unit.rotation.y = PI * 0.25
 	for side: int in [-1, 1]:
 		_box(unit, Vector3(0.12 * side, 0.19, 0), Vector3(0.18, 0.38, 0.26), INK)
 		_box(unit, Vector3(0.245 * side, 0.56, 0), Vector3(0.13, 0.29, 0.27), STEEL)
 	_box(unit, Vector3(0, 0.53, 0), Vector3(0.38, 0.42, 0.34), Color("#2d9bb9"))
 	_box(unit, Vector3(0, 0.89, 0), Vector3(0.37, 0.32, 0.35), Color("#44b3ce"))
 	_box(unit, Vector3(0, 0.88, 0.16), Vector3(0.38, 0.15, 0.08), INK)
+	_box(unit, Vector3(0, 0.53, -0.21), Vector3(0.3, 0.36, 0.13), INK)
+	_box(unit, Vector3(0, 0.59, -0.28), Vector3(0.22, 0.05, 0.02), CYAN)
 	return unit
 
 

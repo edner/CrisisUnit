@@ -4,7 +4,9 @@ const FLOOR := Rect2(-7, -5, 14, 10)
 const CELL := 0.5
 const RADIUS := 0.34
 const HEIGHT := 0.85
-const SIGHT_RANGE := 4.5
+enum Sight { HIDDEN, PERIPHERAL, FRONT }
+const FRONT_DOT := 0.5 # cos(60 degrees)
+const EDGE_EPSILON := 0.000001
 const BLOCKS: Array[Rect2] = [
 	Rect2(-5.5, -4.5, 9, 0.5),
 	Rect2(-6, -2.5, 1, 3),
@@ -47,10 +49,18 @@ static func world(point: Vector2, height: float = 0.0) -> Vector3:
 	return Vector3(point.x, height, point.y)
 
 
-func visible_from(origin: Vector2, point: Vector2) -> bool:
+func sight(origin: Vector2, heading: Vector2, point: Vector2) -> Sight:
+	# The indoor lab has no distance cutoff. Edges at 60 and 90 degrees are inclusive.
+	var alignment := heading.normalized().dot(origin.direction_to(point))
+	if alignment < -EDGE_EPSILON or not has_line_of_sight(origin, point):
+		return Sight.HIDDEN
+	if origin == point or alignment >= FRONT_DOT - EDGE_EPSILON:
+		return Sight.FRONT
+	return Sight.PERIPHERAL
+
+
+func has_line_of_sight(origin: Vector2, point: Vector2) -> bool:
 	# Sight uses the actual footprints. Navigation alone needs radius clearance.
-	if origin.distance_squared_to(point) > SIGHT_RANGE * SIGHT_RANGE:
-		return false
 	var start := world(origin, HEIGHT * 0.5)
 	var end := world(point, HEIGHT * 0.5)
 	for wall: AABB in _occluders:

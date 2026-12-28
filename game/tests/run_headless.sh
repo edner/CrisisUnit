@@ -45,4 +45,6 @@ run_suite test_live_commands 'Live commands'
 run_suite test_live_hud 'Live HUD'
 run_suite test_contacts 'Contacts'
 run_suite test_contact_hud 'Contact HUD'
+run_suite test_facing 'Facing'
+run_suite test_facing_hud 'Facing HUD'
 run_godot --quit-after 10

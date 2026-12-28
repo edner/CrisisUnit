@@ -14,6 +14,7 @@ var id: int
 var actor: int
 var action: StringName
 var contact_id := -1
+var face_point := Vector2.INF
 var result := ""
 var immediate := false
 var duration: float

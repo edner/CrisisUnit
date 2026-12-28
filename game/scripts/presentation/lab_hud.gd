@@ -113,10 +113,11 @@ func _commands() -> void:
 		"J   Next order waits for selected agents' last orders",
 		"X / Shift + X   Cancel first / last pending orders and dependents"
 	])
-	for action: String in ["Move", "Observe", "Hold"]:
+	for action: String in ["Move", "Observe", "Hold", "Face"]:
 		_actions.append(_shortcut(column, action, action[0], action_requested.emit.bind(action)))
 	_actions[0].tooltip_text = "Move to training pads. Click open ground for a custom destination."
-	_actions[1].tooltip_text = "O   Identify contacts visible to the observing agents"
+	_actions[1].tooltip_text = "O   Identify contacts in front of the observing agents"
+	_actions[3].tooltip_text = "F   Click the map or a visible contact label to turn in place"
 	column.add_child(HSeparator.new())
 	_sync = _shortcut(column, "Sync", "B", sync_requested.emit)
 	_sync.tooltip_text = "Start selected agents' last editable orders together"
@@ -162,7 +163,7 @@ func _set_armed(button: Button, armed: bool) -> void:
 
 
 func _shortcut(column: VBoxContainer, title: String, key: String, callback: Callable) -> Button:
-	var button := Ui.button(column, title, callback)
+	var button := Ui.button(column, title, callback, "", true)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var hint := Ui.label(button, key, 13, Ui.MUTED)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
@@ -214,11 +215,17 @@ func _update_status(plan: Plan) -> void:
 	_status.text = "%s   %s     %05.1f s" % [icon, state, plan.elapsed]
 
 
-func refresh(plan: Plan, selection: Array[int], message: String, options: Order.Options, live := false) -> void:
+func refresh(plan: Plan, selection: Array[int], message: String, options: Order.Options,
+		live := false, facing := false) -> void:
 	_live = live
 	_mode.text = "LIVE COMMAND    [Tab]" if live else "TACTICAL PLANNING    [Tab]"
 	_mode.add_theme_color_override("font_color", Ui.GREEN if live else Ui.CYAN)
 	_action_label.text = "LIVE ACTION" if live else "QUEUE ACTION"
+	if facing:
+		_action_label.text = "FACE  •  CLICK MAP"
+		if message.is_empty():
+			message = "Face    •    Click the map or a contact label    •    Esc to exit"
+	_action_label.add_theme_color_override("font_color", Ui.AMBER if facing else Ui.MUTED)
 	_action_label.mouse_filter = Control.MOUSE_FILTER_IGNORE if live else Control.MOUSE_FILTER_STOP
 	_mods.visible = not live
 	_live_help.visible = live
@@ -240,7 +247,7 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 					button.disabled = true
 					break
 	if live:
-		_live_help.text = _live_hint(plan, selection)
+		_live_help.text = "Click to turn in place.\n\nEsc   Exit Face" if facing else _live_hint(plan, selection)
 	_go.disabled = not plan.can_execute()
 	_pause.disabled = not plan.running
 	_pause.text = "Resume" if plan.paused else "Pause"

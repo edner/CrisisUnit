@@ -7,6 +7,7 @@ signal reorder_requested(id: int, direction: int)
 signal remove_requested(id: int)
 signal unsync_requested(id: int)
 signal target_changed(id: int)
+signal pick_started
 
 const Ui = preload("res://scripts/presentation/lab_ui.gd")
 const Plan = preload("res://scripts/command_plan.gd")
@@ -200,6 +201,7 @@ func _pick_target() -> void:
 	if target_id >= 0:
 		stop_targeting()
 	else:
+		pick_started.emit()
 		target_id = inspected
 		target_changed.emit(target_id)
 		_show_inspector()
@@ -229,6 +231,7 @@ func _pick_link() -> void:
 	if _link.disabled:
 		return
 	if _link_from < 0:
+		pick_started.emit()
 		_link_from = inspected
 		_show_inspector()
 	else:

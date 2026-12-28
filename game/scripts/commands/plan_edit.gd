@@ -11,6 +11,7 @@ class Change:
 	var actor := -1
 	var action: StringName
 	var contact_id := -1
+	var face_point := Vector2.INF
 	var duration: float
 	var options: Order.Options
 	var members: Array[int] = []
@@ -102,6 +103,7 @@ func _init(source: Array[Order], lanes: Dictionary[int, Array], running: bool, a
 			copy.state = old.state
 			copy.immediate = old.immediate
 			copy.contact_id = old.contact_id
+			copy.face_point = old.face_point
 			copy.delay = old.delay
 			copy.condition = old.condition
 			copy.timeout = old.timeout
@@ -150,6 +152,7 @@ static func new_order(op: Change, source: Array[Order]) -> Order:
 		return null
 	var order := Order.new(source.size(), op.actor, op.action, op.duration)
 	order.contact_id = op.contact_id
+	order.face_point = op.face_point
 	if op.options:
 		order.delay = op.options.delay
 		order.condition = op.options.condition
@@ -222,6 +225,7 @@ func _apply_one(op: Change) -> bool:
 				return false
 			if order.action != op.action:
 				order.contact_id = -1
+				order.face_point = Vector2.INF
 			order.action = op.action
 			order.duration = op.duration
 		&"timing":

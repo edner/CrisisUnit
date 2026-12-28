@@ -155,6 +155,16 @@ func _draw_agent(actor: int, point: Vector2) -> void:
 			ring.append(_screen(point + Vector2.from_angle(TAU * i / 40.0) * 0.5))
 		draw_polyline(ring, INK, 5.0, true)
 		draw_polyline(ring, CYAN, 2.5, true)
+	# Project before normalizing so the arrow follows the floor, even diagonally.
+	var center := _screen(point)
+	var offset := _screen(point + session.headings[actor] * 0.5) - center
+	var forward := offset.normalized()
+	var tip := center + forward * (maxf(offset.length(), 13.0) + 8.0)
+	var back := tip - forward * 7.0
+	var wing := forward.orthogonal() * 5.0
+	var arrow := PackedVector2Array([back - wing, tip, back + wing])
+	draw_polyline(arrow, INK, 5.5, true)
+	draw_polyline(arrow, CYAN if selected else Ui.TEXT, 2.5, true)
 	var tag := _tag(point)
 	draw_rect(tag, CYAN if selected else INK)
 	draw_string(ThemeDB.fallback_font, tag.position + Vector2(0, 15), "A%d" % (actor + 1),

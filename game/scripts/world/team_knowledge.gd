@@ -10,6 +10,7 @@ class Report:
 	var visible := false
 	var position: Vector2
 	var sources: Array[int] = []
+	var frontal_sources: Array[int] = []
 	var round_id: int
 	var seen_at: float
 	var role := ""
@@ -27,6 +28,7 @@ class Report:
 		result.visible = visible
 		result.position = position
 		result.sources = sources.duplicate()
+		result.frontal_sources = frontal_sources.duplicate()
 		result.round_id = round_id
 		result.seen_at = seen_at
 		result.role = role
@@ -56,14 +58,22 @@ func sees(id: int, actor: int) -> bool:
 	return item.visible and item.sources.has(actor)
 
 
-func sample(board: Board, agents: Array[Vector2], people: Array[Npc], round_id: int,
-		at: float, observers: Array[int] = []) -> void:
+func faces(id: int, actor: int) -> bool:
+	return sees(id, actor) and _records[id - 1].frontal_sources.has(actor)
+
+
+func sample(board: Board, agents: Array[Vector2], headings: Array[Vector2], people: Array[Npc],
+		round_id: int, at: float, observers: Array[int] = []) -> void:
 	for index: int in range(people.size()):
 		var npc := people[index]
 		var sources: Array[int] = []
+		var frontal: Array[int] = []
 		for actor: int in range(agents.size()):
-			if board.visible_from(agents[actor], npc.position):
+			var zone := board.sight(agents[actor], headings[actor], npc.position)
+			if zone != Board.Sight.HIDDEN:
 				sources.append(actor)
+			if zone == Board.Sight.FRONT:
+				frontal.append(actor)
 		var slot := _discovered.find(index)
 		if sources.is_empty():
 			# Never sample the first hidden position, pose or state into memory.
@@ -79,10 +89,11 @@ func sample(board: Board, agents: Array[Vector2], people: Array[Npc], round_id: 
 		item.visible = true
 		item.position = npc.position
 		item.sources = sources
+		item.frontal_sources = frontal
 		item.round_id = round_id
 		item.seen_at = at
 		for actor: int in observers:
-			if sources.has(actor):
+			if frontal.has(actor):
 				item.role = "Suspect" if npc.suspect else "Civilian"
 				break
-		item.reaction = npc.reaction(not item.role.is_empty())
+		item.reaction = "" if frontal.is_empty() else npc.reaction(not item.role.is_empty())

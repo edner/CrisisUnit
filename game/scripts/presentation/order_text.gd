@@ -83,6 +83,8 @@ static func _blocked(plan: Plan, order: Order) -> int:
 
 static func details(order: Order) -> String:
 	var text := requirements(order.delay, order.condition, order.explicit_dependencies)
+	if order.face_point.is_finite():
+		text = ("Toward (%.2f, %.2f)    %s" % [order.face_point.x, order.face_point.y, text]).strip_edges()
 	if order.sync_id >= 0:
 		text = "Sync #%d    %s" % [order.sync_id + 1, text]
 	if not order.pending():

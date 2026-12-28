@@ -30,17 +30,17 @@ func _initialize() -> void:
 
 func _visibility() -> void:
 	var board := Board.new()
-	check(not board.visible_from(Vector2(0, 2), Vector2(4.5, 2)), "Wall occludes at range boundary")
-	check(board.visible_from(Vector2(-4, 2), Vector2(0.5, 2)), "Range includes 4.5 units")
-	check(not board.visible_from(Vector2(-4, 2), Vector2(0.501, 2)), "Beyond range")
-	check(not board.visible_from(Vector2(-4, 0.5), Vector2(0, 0.5)), "Touching a wall blocks sight")
+	check(not board.has_line_of_sight(Vector2(0, 2), Vector2(4.5, 2)), "Wall occludes nearby contacts")
+	check(board.has_line_of_sight(Vector2(-4, 2), Vector2(0.501, 2)), "No cutoff at the old range")
+	check(not board.has_line_of_sight(Vector2(-4, 0.5), Vector2(0, 0.5)), "Touching a wall blocks sight")
+	var headings: Array[Vector2] = [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.RIGHT]
 	var origins: Array[Vector2] = [Vector2(-2, 2), Vector2(-4, -2), Vector2(0, 2), Vector2(3, -1.5)]
-	var expected := [[], [0, 1], [2], [2, 3]]
+	var expected := [[], [0, 1, 3], [2], [2, 3]]
 	var actors := Npc.scenario(42)
 	for i: int in range(origins.size()):
 		var seen: Array[int] = []
 		for j: int in range(actors.size()):
-			if board.visible_from(origins[i], actors[j].position):
+			if board.sight(origins[i], headings[i], actors[j].position) != Board.Sight.HIDDEN:
 				seen.append(j)
 		check(seen == expected[i], "Two-area fixture at %s" % origins[i])
 
@@ -48,7 +48,7 @@ func _visibility() -> void:
 func _public(reports: Array[Report]) -> Array:
 	var result := []
 	for r: Report in reports:
-		result.append([r.id, r.position, r.visible, r.sources.duplicate(), r.role, r.reaction,
+		result.append([r.id, r.position, r.visible, r.sources.duplicate(), r.frontal_sources.duplicate(), r.role, r.reaction,
 				r.round_id, snappedf(r.seen_at, 0.000001)])
 	return result
 
@@ -75,27 +75,28 @@ func _privacy() -> void:
 func _shared_memory() -> void:
 	var k := Knowledge.new()
 	var board := Board.new()
+	var headings: Array[Vector2] = [Vector2.RIGHT, Vector2.RIGHT]
 	var agents: Array[Vector2] = [Vector2(-2, 2), Vector2(2, 2)]
 	var npc := Npc.new(Vector2(-2, -2.5), false, false)
 	var people: Array[Npc] = [npc]
-	k.sample(board, agents, people, 1, 0)
+	k.sample(board, agents, headings, people, 1, 0)
 	check(k.reports().is_empty(), "No records, count or ID before discovery")
 	agents[0] = Vector2(-4, -2)
-	k.sample(board, agents, people, 1, 1)
+	k.sample(board, agents, headings, people, 1, 1)
 	var first := k.reports()[0]
 	check(first.visible and first.role.is_empty() and first.sources == [0], "Detection is automatic and anonymous")
 	agents[1] = Vector2(-3, -2)
-	k.sample(board, agents, people, 1, 2)
+	k.sample(board, agents, headings, people, 1, 2)
 	check(k.reports().size() == 1 and k.reports()[0].sources == [0, 1], "Both agents share one contact")
 	agents[0] = Vector2(-2, 2)
 	npc.position = Vector2(-2, -2)
-	k.sample(board, agents, people, 1, 3, [1])
+	k.sample(board, agents, headings, people, 1, 3, [1])
 	var last := k.reports()[0]
 	check(last.visible and last.sources == [1] and last.role == "Civilian", "Second observer updates the same ID")
 	agents[1] = Vector2(2, 2)
 	npc.position = Vector2(5, -4)
 	npc.state = Npc.State.RESOLVED
-	k.sample(board, agents, people, 1, 4)
+	k.sample(board, agents, headings, people, 1, 4)
 	var ghost := k.reports()[0]
 	check(ghost.confidence == Report.Confidence.LAST_SEEN and ghost.id == first.id and ghost.position == last.position
 			and ghost.reaction == last.reaction and ghost.seen_at == 3 and ghost.sources == [1],
@@ -103,11 +104,13 @@ func _shared_memory() -> void:
 	var frozen := _public(k.reports())
 	ghost.position = Vector2.ZERO
 	ghost.sources.clear()
+	ghost.frontal_sources.clear()
 	npc.position = Vector2(6, -4)
-	k.sample(board, agents, people, 2, 40, [0, 1])
+	k.sample(board, agents, headings, people, 2, 40, [0, 1])
 	check(_public(k.reports()) == frozen, "Hidden changes, elapsed time and mutable copies cannot move a ghost")
 	agents[0] = Vector2(6, -3)
-	k.sample(board, agents, people, 2, 41)
+	headings[0] = Vector2.UP
+	k.sample(board, agents, headings, people, 2, 41)
 	var found := k.reports()[0]
 	check(found.id == first.id and found.visible and found.position == npc.position and found.sources == [0]
 			and found.reaction == "Resolved" and k.reports().size() == 1, "Any agent can reacquire without Observe")
@@ -207,11 +210,11 @@ func _replay(s: Session, step: float) -> Array:
 		if item.role == "Suspect":
 			suspect = item.id
 	check(suspect > 0, "Identify a newly visible suspect")
-	trace.append(_public(s.contacts()))
+	trace.append([s.headings.duplicate(), _public(s.contacts())])
 	for i: int in range(2):
 		check(s.communicate([1], suspect, true).is_empty(), "Start dialogue with identified contact")
 		_drain(s, step)
-		trace.append(_public(s.contacts()))
+		trace.append([s.headings.duplicate(), _public(s.contacts())])
 		if s.contacts()[suspect - 1].reaction == "Resolved":
 			break
 	check(s.contacts()[suspect - 1].reaction == "Resolved", "One or two conversations resolve the contact")
@@ -220,7 +223,7 @@ func _replay(s: Session, step: float) -> Array:
 	var lost := s.contacts()[suspect - 1]
 	check(not lost.visible and lost.seen_at > 0 and lost.seen_at < s.plan.elapsed,
 			"Ghost records the last visible tick even when the whole Move fits in one frame")
-	trace.append(_public(s.contacts()))
+	trace.append([s.headings.duplicate(), _public(s.contacts())])
 	for npc: Npc in s._people:
 		trace.append([npc.position, npc.state, npc.conversations, npc.stressed])
 	for event: Session.Plan.Event in s.plan.events:
