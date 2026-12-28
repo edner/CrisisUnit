@@ -1,4 +1,9 @@
 # Changelog
+## Unreleased — CU-005R
+- Agents follow route bends and retain their heading. Face turns an agent or group in place in Live or Planning.
+- Frontal and peripheral sight replace the indoor distance limit. Walls still block detection. Observe and Talk require personal frontal sight.
+- Added direction markers, contact source hints and replay and viewport tests for the reported A2/C1 sightline.
+
 ## Unreleased — CU-005
 - Added shared automatic detection, Observe identification and persistent last-seen silhouettes. A new sighting restores the same public contact.
 - Added seeded civilian and suspect responses, exclusive Talk orders in both modes and a contact inspector.

@@ -1,5 +1,17 @@
 # Shared status — 2026-12-28
 
+## CU-005R — Agent facing and indoor sight
+
+**Ready for review.** Branch `feature/cu-005r-agent-facing` starts at `5ac5d24` from [PR #10](https://github.com/edner/CrisisUnit/pull/10). Commit `6cf60cb` implements the [facing decision](decisions/0007-agent-facing.md). In the reported case, A2 can [recover C1](screenshots/cu-005r-a2-c1.png) by turning in place across 5.70 unobstructed units. The lab no longer has a distance cutoff. Walls and heading still matter.
+
+**Implementation.** Under `game/scripts/world/`, `lab_map.gd`, `lab_session.gd`, `move_route.gd` and `team_knowledge.gd` sample headings and distinguish frontal and peripheral sources. `commands/command_order.gd` and `commands/plan_edit.gd` keep fixed Face points across edits. `command_lab.gd` and the presentation scripts for the HUD, contact panel, overlay, world, order text and timeline implement [F or Face](HUD_SPECIFICATION.md#facing). The scheduler and camera are unchanged.
+
+**Automated checks.** Godot 4.8.stable.official.6b1d9928d standard on a MacBook Air M4. The baseline passed 15 suites. `sh game/tests/run_headless.sh` passed import, 17 suites and the ten-frame smoke in both the working tree and a clean archive of the committed game. Zero scheduler violations and identical traces across 400 seeds × four steps. The [new suites](TESTING.md#cu-005r-agent-facing) check the reported sightline, six replay steps, personal vision, group validation, redirects, interruption, pause and input ownership. Contact tests retain the eight-seed replay at five steps.
+
+**Graphical checks.** `sh game/tests/run_hud_review.sh` passed five suites at 1152×720, 1920×1080 and 2560×1080. All six pointer checks were stable. No engine errors in the final runs. Generated 72 frames, inspected the 12 new facing frames and included four examples. The first graphical pass showed a movement hint during Face. The corrected panel and notice both describe turning.
+
+**Limits and next step.** A human trackpad playtest is pending. Review the 120° frontal arc, 30° on each side and 0.4 s manual turn before integration. The current lab has fixed NPCs, no sight overlay and no outdoor distance model or specialist units. CU-006 retains mission objectives, departure and reporting.
+
 ## CU-005 — Hybrid perception and NPC communication
 
 **Ready for technical review.** Branch `feature/cu-005-observation-npcs` builds on [PR #9](https://github.com/edner/CrisisUnit/pull/9) integrated at `b370245` and preserves the design commits `2604822` and `a768fcf`. The owner chose automatic detection and reacquisition, with Observe identifying contacts and a frozen last sighting when everyone loses vision. See [ADR 0006](decisions/0006-observation-and-npcs.md), the [scenario](AI_SYSTEM.md) and [HUD controls](HUD_SPECIFICATION.md#contacts).
@@ -10,7 +22,7 @@
 
 **Graphical review.** `sh game/tests/run_hud_review.sh` passed four viewport suites at 1152×720, 1920×1080 and 2560×1080 using Compatibility. All six native pointer placements were stable. Generated 60 PNGs and inspected the 15 new contact frames. The panel fits between Team and the timeline. The ghost, disabled Talk and restored public ID are visible. [Five examples](TESTING.md#cu-004r-visual-review) are included.
 
-**Limits and next step.** A human playtest is pending. The lab uses circular sight within 4.5 units and fixed, non-blocking NPCs. Tests move one NPC while hidden to verify the memory boundary. Review the hybrid behavior before integration. CU-006 covers mission objectives, departure and reporting. CU-007 retains the timeline follow-up.
+**Limits and next step.** A human playtest is pending. The original CU-005 used circular sight within 4.5 units, superseded by CU-005R. NPCs remain fixed and non-blocking. Tests move one NPC while hidden to verify the memory boundary. Review the hybrid behavior before integration. CU-006 covers mission objectives, departure and reporting. CU-007 retains the timeline follow-up.
 
 ## CU-004L — Live Command Mode (integrated)
 

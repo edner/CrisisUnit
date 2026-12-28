@@ -1,5 +1,5 @@
 # Testing
-Run the import, fifteen headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, seventeen headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -13,9 +13,22 @@ The suites cover the original scheduler contract, the command graph, world routi
 
 The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
 
+## CU-005R agent facing
+
+[Facing tests](../game/tests/test_facing.gd) exercise the 60° and 90° edges on both sides, rear loss, a shared cell, unobstructed indoor lines of 5.70 and 12 units, and close obstructions. They distinguish a peripheral source from a teammate with frontal sight. They also cover orientation on bends, redirects, synchronized turns, interruption, pause, invalid group targets, edits that change the origin, reset and reacquisition. Replay compares poses, reports and order events at 0.01, 0.03, 0.25, 0.5, 1 and 2 second steps.
+
+[Facing HUD tests](../game/tests/test_facing_hud.gd) use the real viewport and a controlled clock. They check that the model's visor agrees with the heading, that Face and the timeline pickers cannot both own a click and that a selection change during a press cannot issue a stray Move. The desktop run also clicks a displaced label. The projection of a ground click at 2560×1080 initially differed from the requested point by about 0.0014 units. Ground coordinates now use the inspector's 0.01 precision.
+
+**Manual verification**
+
+1. Start in Live with Tab. Select A3 and A4 together, press F and click the ground to their left in world coordinates, near `(-3, 2)`. C1 should become a ghost.
+2. Select A2 and move to `(-2.5, 3.5)`. In the original CU-005, C1 at `(3, 2)` stayed hidden even on a clear line, beyond the old 4.5 limit. Press F and click at the ghost's feet. A2 should turn in place, C1 should become solid and the panel should show A2 as the source.
+3. Reset and move A2 to `(-4, -2)` in Live. Inspect C3 with N twice. Expect `A2*`, Peripheral and a disabled Talk. Press F, click the C3 label and wait for the turn. Observe should now identify the civilian.
+4. In Planning select two agents, set a delay with T and queue Face on a common point. Sync with B and start with Enter. Pause during the turn and check the frozen headings, then resume. Verify that the ordinary ground click still moves after Face or Esc.
+
 ## CU-005 hybrid perception
 
-[Contact tests](../game/tests/test_contacts.gd) exercise automatic shared sight, range and walls, unknown profiles, detached reports, last-visible position and time, observation completion, cancellation, loss, simultaneous observers, exclusive conversations and peaceful outcomes. The replay compares public reports, private states, positions, conversation counts and command events for seeds 0–7 after Reset at steps of 0.03, 0.25, 0.5, 1 and 2 seconds. This complements the separate 400-seed scheduler audit.
+[Contact tests](../game/tests/test_contacts.gd) exercise automatic shared sight, headings and walls, unknown profiles, detached reports, last-visible position and time, observation completion, cancellation, loss, simultaneous observers, exclusive conversations and peaceful outcomes. The replay compares public reports, private states, positions, conversation counts and command events for seeds 0–7 after Reset at steps of 0.03, 0.25, 0.5, 1 and 2 seconds. This complements the separate 400-seed scheduler audit.
 
 [Contact HUD tests](../game/tests/test_contact_hud.gd) drive the lab with viewport events and a controlled clock. They also inject a hidden change to an NPC's position and reaction, then verify that the old pose and marker remain frozen until a different agent reacquires it. A separate case interrupts a conversation out of sight. The raised arm must remain in the last-seen silhouette even when the private state returns to idle. The injection is test-only. Normal NPC movement remains deferred.
 
@@ -57,7 +70,7 @@ Run the following from the repository root in a local desktop session. The scrip
 sh game/tests/run_hud_review.sh
 ```
 
-This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces `viewport.log`, `feedback.log`, `live.log`, `contacts.log` and twenty PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. The feedback suite repeats the one-pixel test with the native pointer inside and outside the window. Check for both `inside=true stable=true` and `inside=false stable=true` per size. Record a missing or unstable placement as pending even if the synthetic checks passed. Capture requires a graphical display. The helper requests a draw after layout so an occluded test window can still render the viewport.
+This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces `viewport.log`, `feedback.log`, `live.log`, `contacts.log`, `facing.log` and 24 PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. The feedback suite repeats the one-pixel test with the native pointer inside and outside the window. Check for both `inside=true stable=true` and `inside=false stable=true` per size. Record a missing or unstable placement as pending even if the synthetic checks passed. Capture requires a graphical display. The helper requests a draw after layout so an occluded test window can still render the viewport.
 
 | Frame | Review criterion |
 |---|---|
@@ -74,11 +87,15 @@ This [capture runner](../game/tests/run_hud_review.sh) requests three window siz
 | [13-tactical-pause](screenshots/cu-004l-tactical-pause.png) | Tactical Planning and Paused appear together. Synchronized Hold orders follow the active moves. |
 | [14-live-paused](screenshots/cu-004l-live-paused.png) | Live Command still shows Paused at the same time. Resume is available and edits are locked. |
 | [15-sync-conflict](screenshots/cu-004l-sync-conflict.png) | The message identifies A1 and order #1. A3 receives no partial order. |
-| [16-detected](screenshots/cu-005-detected.png) | Two additional contacts are visible before Observe. Focus and agent selection remain separate. |
-| [17-observed](screenshots/cu-005-observed.png) | Observe identifies the western contacts. The panel shows the profile and source. |
-| [18-last-seen](screenshots/cu-005-last-seen.png) | The two ghosts retain their silhouettes and IDs. Last seen shows the round and time. Talk is disabled. |
-| [19-reacquired](screenshots/cu-005-reacquired.png) | A1 rediscovers the same contact at the test-injected position without another Observe. |
+| [16-detected, CU-005](screenshots/cu-005-detected.png) | Three additional contacts are visible before Observe in CU-005R. The linked CU-005 capture predates directional sight. Focus and agent selection remain separate. |
+| [17-observed, CU-005](screenshots/cu-005-observed.png) | Observe now identifies only the frontal western contact. The panel shows the profile and source. |
+| [18-last-seen, CU-005](screenshots/cu-005-last-seen.png) | The three ghosts in CU-005R retain their silhouettes and IDs. Last seen shows the round and time. Talk is disabled. |
+| [19-reacquired, CU-005](screenshots/cu-005-reacquired.png) | A1 rediscovers the same contact at the test-injected position. Face restores frontal detail without another Observe. |
 | [20-communicating](screenshots/cu-005-communicating.png) | A paused conversation shows the target, actor, pose and frozen progress. |
+| [21-turn-paused](screenshots/cu-005r-turn-paused.png) | The synchronized group pauses mid-turn with its delay and point preserved. |
+| [22-face-pick](screenshots/cu-005r-face-pick.png) | A2 faces away. C1 is a ghost. Both panels explain Face and Esc. |
+| [23-a2-c1](screenshots/cu-005r-a2-c1.png) | A2 turned in place. C1 is visible again across a clear line. |
+| [24-peripheral](screenshots/cu-005r-peripheral.png) | `A2*` detects C3. The panel shows Peripheral, Talk is disabled and the notice suggests F. |
 
 **Human verification remains separate.** On a Mac, repeat UX-001 using a trackpad. Rest a finger on it after the arrow, move lightly over the HUD and beyond the floor, then confirm with Enter. Repeat with a deliberate ground click and an invalid click followed by Enter. Record the cross, stored destination and arrival. Repeat UX-002 and UX-004, including a reordered removal. Check legibility, hover and the difference between inspection and team selection.
 

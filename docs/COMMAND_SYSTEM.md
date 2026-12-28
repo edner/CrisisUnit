@@ -1,12 +1,18 @@
 # Sistema de comandos
 
+## CU-005R — Orientação
+
+`session.face(actors, point, live, options)` registra uma ordem Face por agente. O giro leva 0,4 s. Em Live, exige todos os agentes livres. No planejamento aceita atraso, condição, sincronização e dependências. Como Move, só começa após GO ou Resume. A ordem não interrompe um deslocamento. Move posterior volta a orientar o corpo pela rota.
+
+O campo `face_point` mantém o ponto X/Z no histórico e nas edições. Um clique no rótulo visível registra a posição pública naquele instante. Nenhum alvo móvel fica vinculado. O ponto precisa estar dentro do mapa e a pelo menos 0,1 unidade da origem prevista de cada agente. A validação considera inclusive reordenações e mudanças das rotas anteriores. Uma falha rejeita o lote inteiro. A [ADR 0007](decisions/0007-agent-facing.md) detalha a amostragem e os limites angulares.
+
 ## CU-005 — Percepção e comunicação
 
-A visibilidade é automática e compartilhada. `session.contacts()` devolve cópias dos relatos da equipe. O ID público começa em 1 na primeira descoberta e persiste entre rodadas. Observe conserva sua duração de 1,2 s. Somente a conclusão revela perfil e reação dos contatos visíveis ao próprio agente. O resultado do inspetor registra os IDs identificados ou `No contacts`.
+A visibilidade é automática e compartilhada. `session.contacts()` devolve cópias dos relatos da equipe. O ID público começa em 1 na primeira descoberta e persiste entre rodadas. Observe conserva sua duração de 1,2 s. Somente a conclusão revela perfil e reação dos contatos na visão frontal do próprio agente. O inspetor mostra os IDs identificados, `Peripheral only` ou `No contacts`.
 
-`session.communicate(actors, contact_id, live, options)` cria a ação `Communicate` de 1,2 s para um agente. A HUD usa o rótulo Talk. O alvo precisa estar à vista desse agente, sem resolução nem reserva anterior. Não é necessário conhecer seu perfil. A consulta `talk_conflict` explica impedimentos. A inserção no planejamento aceita os mesmos modificadores das outras ações. Em Live a submissão exige um agente livre e não consome os modificadores.
+`session.communicate(actors, contact_id, live, options)` cria a ação `Communicate` de 1,2 s para um agente. A HUD usa o rótulo Talk. O alvo precisa estar na visão frontal desse agente, sem resolução nem reserva anterior. Não é necessário conhecer seu perfil. A consulta `talk_conflict` explica impedimentos. A inserção no planejamento aceita os mesmos modificadores das outras ações. Em Live a submissão exige um agente livre e não consome os modificadores.
 
-A ordem mantém o ID público nas edições e no histórico. As filas pendentes reservam o contato uma vez. Antes da partida e durante a execução, a perda de visão do agente causa `Contact unavailable`, mesmo se outro agente ainda enxergar o alvo. Remover, cancelar, falhar ou concluir libera a reserva. A interrupção preserva o progresso anterior da conversa. `Talk again` significa que a ordem terminou e que o personagem aguarda outra conversa. `Resolved` encerra a interação. Ver [estados](AI_SYSTEM.md#comunicação) e [ADR 0006](decisions/0006-observation-and-npcs.md).
+A ordem mantém o ID público nas edições e no histórico. As filas pendentes reservam o contato uma vez. Antes da partida e durante a execução, a perda de visão frontal do agente causa `Contact unavailable`, mesmo se outro agente ainda enxergar o alvo. Remover, cancelar, falhar ou concluir libera a reserva. A interrupção preserva o progresso anterior da conversa. `Talk again` significa que a ordem terminou e que o personagem aguarda outra conversa. `Resolved` encerra a interação. Ver [estados](AI_SYSTEM.md#comunicação) e [ADR 0006](decisions/0006-observation-and-npcs.md).
 
 ## CU-004L — Comandos imediatos
 
