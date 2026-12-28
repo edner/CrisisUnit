@@ -293,7 +293,7 @@ func _remove_order(id: int) -> void:
 	if not plan.remove_order(id):
 		_edit_error("Removal rejected. Check the remaining route.")
 		return
-	_after_cancel("Removed #%d. Later orders keep their place in the queue." % (id + 1))
+	_refresh("Removed #%d. Later orders keep their place in the queue." % (id + 1))
 
 
 func _target_changed(id: int) -> void:
@@ -362,7 +362,7 @@ func _apply_target(cell: Vector2) -> void:
 
 func _cancel_order(id: int) -> void:
 	session.plan.cancel(id)
-	_after_cancel()
+	_refresh()
 
 
 func _cancel_selected(last: bool) -> void:
@@ -370,13 +370,7 @@ func _cancel_selected(last: bool) -> void:
 		var queue := session.plan.queue_for(actor)
 		if not queue.is_empty():
 			session.plan.cancel(queue[-1] if last else queue[0])
-	_after_cancel()
-
-
-func _after_cancel(message: String = "") -> void:
-	if not session.plan.valid_options(_next):
-		_next.dependencies.clear()
-	_refresh(message)
+	_refresh()
 
 
 func _move(screen: Vector2) -> void:
@@ -479,6 +473,12 @@ func _refresh(message: String = "") -> void:
 	_sync_units()
 	overlay.selection = selection
 	var live := mode == Mode.LIVE_COMMAND
+	# A remembered prerequisite can fail or be cancelled while Next Order is
+	# hidden. Revalidate the whole join before offering it to the player again.
+	if not live and not _next.dependencies.is_empty() and not session.plan.valid_options(_next):
+		_next.dependencies.clear()
+		if message.is_empty():
+			message = "Join cleared • A prerequisite failed or was cancelled."
 	if live and message.is_empty():
 		message = session.live_conflict(selection)
 	hud.refresh(session.plan, selection, message, _next, live)

@@ -22,6 +22,9 @@ func _run() -> void:
 		await _free_movement()
 		await _planning_handoff()
 		await _draft_confirmation()
+		await _remembered_join(KEY_1, State.FAILED)
+		await _remembered_join(KEY_2, State.CANCELLED)
+		await _remembered_join(KEY_2, State.DONE)
 		print("Live HUD window ", root.size, " / logical ", root.get_visible_rect().size)
 	print("Live HUD: %d failures" % failures)
 	quit(1 if failures else 0)
@@ -149,6 +152,40 @@ func _planning_handoff() -> void:
 	check(p.orders[2].state == State.DONE and p.orders[3].state == State.DONE
 			and p.orders[2].since == maxf(p.orders[0].finished_at, p.orders[1].finished_at),
 			"Independent live command does not change the join")
+
+
+func _remembered_join(source: Key, outcome: int) -> void:
+	await _start_clean()
+	var p := lab.session.plan
+	_key(KEY_2, true)
+	_key(KEY_C)
+	_key(KEY_H)
+	_key(KEY_B)
+	_key(KEY_ENTER)
+	lab._process(0.1)
+	_key(KEY_TAB)
+	_key(source)
+	_key(KEY_J)
+	_key(KEY_T)
+	_key(KEY_C)
+	var id := 0 if source == KEY_1 else 1
+	check(lab._next.dependencies == [id], "Remember one member of a waiting barrier")
+	_key(KEY_SPACE)
+	if outcome == State.DONE:
+		_key(KEY_G)
+	lab._process(12)
+	check(not p.running and p.orders[id].state == outcome, "Remembered source reaches expected terminal state")
+	var before := _snapshot()
+	_key(KEY_TAB)
+	var keep := outcome == State.DONE
+	check(_snapshot() == before and _next_text().contains("After") == keep
+			and (keep or lab.hud._notice.text.contains("Join cleared")),
+			"Return to planning with only a valid join and explain a discarded one")
+	_key(KEY_3)
+	_key(KEY_O)
+	check(p.orders.size() == 3 and p.orders[2].delay == 1 and p.orders[2].condition == &"release"
+			and p.orders[2].explicit_dependencies == ([id] if keep else []),
+			"Next submission preserves delay and gate after failure, cascade or success")
 
 
 func _draft_confirmation() -> void:
