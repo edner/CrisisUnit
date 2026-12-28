@@ -22,6 +22,8 @@ The eleven previous suites remain in the runner. Two existing viewport cases exp
 
 Two regression checks initially failed during development. An observer holding the original Move could still see it as active after a redirect. A failed start check on the final agent could also allow a partial replacement. The final suite requires the original object to be terminal and compares the entire pre-submission snapshot after rejection. Both checks passed on `ac4d6c1`.
 
+**PR #9 regression.** Select A1 and A2, press C, H, B, Enter, advance 0.1 s and pause with Tab. Select A1, press J, T, C, then resume with Space. Let the 10 s deadline expire, return to Planning and queue Observe for A3. Repeat remembering A2, which is cancelled by the cascade. Use G before the deadline as the success control. On `35e8a19` the failed and cancelled IDs remained armed and blocked the next submission. The new viewport assertions failed 12 times across three sizes. On `722f94b` they pass. Planning reports the cleared join, keeps the delay and gate, and accepts the next command. A completed source retains its link. The mode change leaves the graph, clock, positions, routes and events untouched.
+
 For a human session on a Mac, start with A1 selected, press Tab, move with a trackpad click and redirect while moving. Add A2 with Shift, give a group destination and press Tab. Verify the freeze, queue Hold, press B, then Tab again. Try another ground click before Resume. Confirm the clock stayed frozen. Resume and verify both agents finish their moves before the shared Hold. Repeat with one busy and one free agent, then select only the free agent. Record any unintended clicks, unclear instructions or missed confirmations separately from automated results.
 
 ## CU-004R2 regressions

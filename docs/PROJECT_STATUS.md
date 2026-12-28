@@ -2,7 +2,7 @@
 
 ## CU-004L — Live Command Mode
 
-**Ready for technical review.** The owner authorized [PR #8](https://github.com/edner/CrisisUnit/pull/8), merged into `feature/cu-003-command-graph` at `3eb8106`. Its tree matches the reviewed `2f7497a`. The separate branch `feature/cu-004l-live-command` starts at that merge. Commit `ac4d6c1` implements the following changes.
+**Technical review complete for [PR #9](https://github.com/edner/CrisisUnit/pull/9).** The owner authorized [PR #8](https://github.com/edner/CrisisUnit/pull/8), merged into `feature/cu-003-command-graph` at `3eb8106`. Its tree matches the reviewed `2f7497a`. The separate branch `feature/cu-004l-live-command` starts at that merge. Commit `ac4d6c1` implements the following changes.
 
 - `game/scripts/command_lab.gd` and the presentation scripts `lab_hud.gd`, `order_timeline.gd` and `order_text.gd` separate mode from clock state. Tab into Planning pauses immediately. Switching back preserves drafts or pause until explicit GO or Resume. The [HUD guide](HUD_SPECIFICATION.md#interaction-modes) covers clicks, shortcuts and conflict feedback.
 - `command_plan.gd`, `commands/command_order.gd`, `commands/plan_edit.gd` and `world/lab_session.gd` share the scheduler, routes, reservations and history between modes. Free agents can act during a plan. Only independent immediate moves can redirect. [ADR 0005](decisions/0005-live-command.md) documents atomic batches and future control ownership.
@@ -12,7 +12,9 @@
 
 **Capture inspection.** Reviewed the 12 new frames across those sizes. The mode and clock remain distinct, the map retains its framing, live routes and synchronized successors share the existing timeline, and the conflict names the protected agent and order. [Four original frames](TESTING.md#cu-004r-visual-review) are included. Longer histories still scroll.
 
-**Limitations and next step.** A human Mac trackpad playtest and owner review are pending. Reservations protect destinations, and paths may still cross. Repeated redirects retain history until Reset. Review CU-004L before integration. CU-009 manual control remains a design direction only.
+**Final review.** The owner reported the version working. A separate viewport probe on `35e8a19` exposed a remembered J prerequisite that could fail or be cancelled by a timeout cascade in Live and prevent the next planned submission. Commit `722f94b` fixes the controller in `game/scripts/command_lab.gd` and adds failure, cancellation and successful completion cases in `game/tests/test_live_hud.gd`. [Reproduction and results](TESTING.md#cu-004l-live-commands) cover all three sizes. The 13 suites, replay, smoke and graphical runs passed again. All four published examples matched the new PNGs byte for byte.
+
+**Limitations and next step.** The full trackpad protocol was not recorded. Reservations protect destinations, and paths may still cross. Repeated redirects retain history until Reset. After integration, define the CU-005 observation and NPC design before implementation. Consider a collapsible history in CU-007. CU-009 manual control remains a design direction only.
 
 ## CU-004R2 — Planning HUD confirmation and feedback (historical)
 
