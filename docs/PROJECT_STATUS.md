@@ -1,8 +1,22 @@
-# Shared status — 2026-12-27
+# Shared status — 2026-12-28
 
-## CU-004R2 — Planning HUD confirmation and feedback
+## CU-004L — Live Command Mode
 
-**Ready for another technical review in [PR #8](https://github.com/edner/CrisisUnit/pull/8).** CU-004R2 was developed on `fix/cu-004r2-hud-feedback` from the reviewed head `c8b0e60` of `fix/cu-004r-paused-planning`. The PR targets `feature/cu-003-command-graph` at `238e082`.
+**Ready for technical review.** The owner authorized [PR #8](https://github.com/edner/CrisisUnit/pull/8), merged into `feature/cu-003-command-graph` at `3eb8106`. Its tree matches the reviewed `2f7497a`. The separate branch `feature/cu-004l-live-command` starts at that merge. Commit `ac4d6c1` implements the following changes.
+
+- `game/scripts/command_lab.gd` and the presentation scripts `lab_hud.gd`, `order_timeline.gd` and `order_text.gd` separate mode from clock state. Tab into Planning pauses immediately. Switching back preserves drafts or pause until explicit GO or Resume. The [HUD guide](HUD_SPECIFICATION.md#interaction-modes) covers clicks, shortcuts and conflict feedback.
+- `command_plan.gd`, `commands/command_order.gd`, `commands/plan_edit.gd` and `world/lab_session.gd` share the scheduler, routes, reservations and history between modes. Free agents can act during a plan. Only independent immediate moves can redirect. [ADR 0005](decisions/0005-live-command.md) documents atomic batches and future control ownership.
+- `game/tests/test_live_commands.gd` and `test_live_hud.gd` join the regular runners. `test_command_lab.gd` and `test_hud_feedback.gd` explicitly enter Planning for a second round. `test_planning_hud.gd` requests a draw for graphical captures. See [test cases and evidence](TESTING.md#cu-004l-live-commands).
+
+**Automation.** MacBook Air M4, macOS, standard Godot 4.8.stable.official.6b1d9928d, Compatibility. `sh game/tests/run_headless.sh` passed import, 13 suites and the ten-frame startup smoke with no engine errors. The audit replayed 400 seeds at four step sizes with zero violations and matching events. The mixed live and planned replay matched at five step sizes. `sh game/tests/run_hud_review.sh` passed all three viewport suites at 1152×720, 1920×1080 and 2560×1080, producing 45 PNGs. The native pointer was stable inside and outside at each size.
+
+**Capture inspection.** Reviewed the 12 new frames across those sizes. The mode and clock remain distinct, the map retains its framing, live routes and synchronized successors share the existing timeline, and the conflict names the protected agent and order. [Four original frames](TESTING.md#cu-004r-visual-review) are included. Longer histories still scroll.
+
+**Limitations and next step.** A human Mac trackpad playtest and owner review are pending. Reservations protect destinations, and paths may still cross. Repeated redirects retain history until Reset. Review CU-004L before integration. CU-009 manual control remains a design direction only.
+
+## CU-004R2 — Planning HUD confirmation and feedback (historical)
+
+**Merged in [PR #8](https://github.com/edner/CrisisUnit/pull/8).** CU-004R2 was developed on `fix/cu-004r2-hud-feedback` from the reviewed head `c8b0e60` of `fix/cu-004r-paused-planning`. The PR targeted `feature/cu-003-command-graph` at `238e082`.
 
 - `4a47c79` adds viewport reproductions to `game/tests/test_hud_feedback.gd`. On the reviewed base they produced 27 failed assertions across three sizes. [Before and after](TESTING.md#cu-004r2-regressions) records the actual destinations, hidden modifiers and misplaced history.
 - `259e4d6` updates `game/scripts/command_lab.gd`, `commands/command_graph.gd` and the presentation scripts `lab_hud.gd`, `lab_ui.gd`, `link_picker.gd`, `order_text.gd` and `order_timeline.gd`. A ground click explicitly takes control from the keyboard. Next Order stays visible, the timeline separates history and the inspector explains link conflicts. [HUD controls](HUD_SPECIFICATION.md#confirmation-and-feedback) and [ADR 0004](decisions/0004-planning-timeline.md) describe the decisions.
@@ -12,7 +26,7 @@
 
 **Capture inspection.** Reviewed 33 local frames, eleven at each requested size. The map fits at home zoom, the cross stays visible, the modifier IDs and inspector describe different orders, and the three-card removal fits with the history separator at 1152×720. Longer lanes still scroll. The focus outline, phase symbols, distinct link errors and Remove/Cancel colors were visible. The [review guide](TESTING.md#cu-004r-visual-review) links six representative frames. The complete capture set and logs remain local.
 
-**Human test and next action.** A human Mac trackpad session and visual sign-off remain pending. Follow the [desktop review](TESTING.md#cu-004r-visual-review) and obtain the owner's decision before merging PR #8. This change keeps the existing camera framing, click convention and scheduler. Proportional timing, adaptive layout, drag and drop, Undo/Redo and CU-005 remain outside this review.
+**Human test.** A human Mac trackpad session remains pending. Follow the [desktop review](TESTING.md#cu-004r-visual-review). This change kept the existing camera framing, click convention and scheduler. Proportional timing, adaptive layout, drag and drop, Undo/Redo and CU-005 remained outside this review.
 
 ## CU-004R — Paused planning through the HUD (historical)
 

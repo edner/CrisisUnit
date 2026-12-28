@@ -1,5 +1,21 @@
 # Sistema de comandos
 
+## CU-004L — Comandos imediatos
+
+O modo de interação pertence ao controlador. O plano continua responsável pelo relógio e pelas filas. O laboratório inicia em **Tactical Planning**. Entrar nesse modo pausa a rodada. Tab para **Live Command** mantém a pausa ou os rascunhos até confirmação explícita. GO ou Enter inicia os rascunhos. Resume ou Espaço retoma a rodada no mesmo instante. Ambos levam a Live. [ADR 0005](decisions/0005-live-command.md) registra a decisão e a direção para a CU-009.
+
+| API | Contrato |
+|---|---|
+| `plan.control_state(actor)` | Consulta a fila sem alterar o plano. `AVAILABLE` indica agente livre, `REDIRECTABLE` um Move imediato independente, `SYNCHRONIZED` uma primeira ordem sincronizada e `COMMITTED` outra fila protegida. |
+| `plan.can_dispatch()`, `plan.accepts_live(actor, action)` | Consultam a disponibilidade da rodada e da ação. Uma pausa, um lote em andamento ou rascunhos sem GO impedem a submissão. |
+| `session.live_conflict(actors, action)` | Explica a primeira restrição de seleção ou de comando. A validação espacial ocorre ao escolher um destino. |
+| `session.live_move(actors, target)`, `session.live_action(actors, action)` | Usam as rotas e reservas do planejamento. Move pode redirecionar outro Move livre. Observe e Hold exigem agentes livres. Retornam texto vazio no sucesso e o motivo em caso de rejeição. |
+| `plan.dispatch_live(changes)` | Aceita apenas inserções simples, sem opções, uma por agente. Valida o lote e publica uma revisão. A sessão fornece os destinos dos movimentos. |
+
+Um clique com vários agentes mantém a ordem da seleção e distribui destinos próximos, com o primeiro agente na célula escolhida. Um agente parado já no destino dispensa nova ordem. Um conflito de fila, partida ou rota rejeita o lote inteiro. Uma ação planejada fica protegida mesmo sem sincronização. Um sucessor na fila ou uma dependência explícita também protege o Move imediato. Cancelar continua sendo uma ação deliberada com as regras de propagação do grafo.
+
+O plano compila as filas candidatas e valida todas as partidas antes de a sessão publicar as rotas. Um redirecionamento encerra o registro anterior em `CANCELLED` com o motivo `Redirected by operator`. A nova ordem recebe outro ID, `immediate = true` e o estado `ACTIVE` no mesmo instante. A rota parte da posição amostrada. Os sinais observam o lote completo. Sem rodada aberta, a primeira submissão registra `live` e inicia uma rodada em zero. Durante a execução, a submissão preserva o relógio da rodada, os prazos das barreiras e as demais rotas. Os atrasos de ordens adicionadas na pausa contam desde o início dessa rodada.
+
 ## Contrato da CU-003R
 
 O laboratório mantém uma fila por agente e um relógio de simulação compartilhado. As ordens recebem IDs sequenciais a partir de zero. A linha do tempo exibe esses números a partir de um. A ordem mantém o mesmo ID até Reset, inclusive depois de concluída ou cancelada.
