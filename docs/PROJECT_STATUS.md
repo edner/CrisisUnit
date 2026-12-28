@@ -1,6 +1,14 @@
 # Shared status — 2026-12-28
 
-## CU-004L — Live Command Mode
+## CU-005 — Observation and NPC design proposal
+
+**Design review only.** [PR #9](https://github.com/edner/CrisisUnit/pull/9) merged into `feature/cu-003-command-graph` at `b370245`. The integrated tree matches the tested head `cb79bd6`. The local documentation branch `docs/cu-005-observation-design` starts at that merge. Commit `2604822` adds [proposed ADR 0006](decisions/0006-observation-and-npcs.md), expands [AI_SYSTEM.md](AI_SYSTEM.md) and links the design from [ARCHITECTURE.md](ARCHITECTURE.md) and [BACKLOG.md](BACKLOG.md). CU-007 tracks a possible collapsible history.
+
+**Evidence and limits.** Godot 4.8 standard imported the merged project. A local geometry probe used the current board, route lengths and segment intersections with block footprints. An initial eastern observation also revealed a western contact. Moving that example contact to `(-3, -3)` yielded all four expected sets in the [example](AI_SYSTEM.md#exemplo-no-laboratório). No game files changed. Public reports, NPC behavior, communication and their regression tests remain unimplemented.
+
+**Next decision.** Review explicit discovery with Observe, the proposed 4.5-unit range, last-seen reports, non-blocking NPC markers and peaceful conversations. After design approval, begin with headless visibility and hidden-information tests. Keep objectives and reporting in CU-006.
+
+## CU-004L — Live Command Mode (integrated)
 
 **Technical review complete for [PR #9](https://github.com/edner/CrisisUnit/pull/9).** The owner authorized [PR #8](https://github.com/edner/CrisisUnit/pull/8), merged into `feature/cu-003-command-graph` at `3eb8106`. Its tree matches the reviewed `2f7497a`. The separate branch `feature/cu-004l-live-command` starts at that merge. Commit `ac4d6c1` implements the following changes.
 
@@ -14,7 +22,7 @@
 
 **Final review.** The owner reported the version working. A separate viewport probe on `35e8a19` exposed a remembered J prerequisite that could fail or be cancelled by a timeout cascade in Live and prevent the next planned submission. Commit `722f94b` fixes the controller in `game/scripts/command_lab.gd` and adds failure, cancellation and successful completion cases in `game/tests/test_live_hud.gd`. [Reproduction and results](TESTING.md#cu-004l-live-commands) cover all three sizes. The 13 suites, replay, smoke and graphical runs passed again. All four published examples matched the new PNGs byte for byte.
 
-**Limitations and next step.** The full trackpad protocol was not recorded. Reservations protect destinations, and paths may still cross. Repeated redirects retain history until Reset. After integration, define the CU-005 observation and NPC design before implementation. Consider a collapsible history in CU-007. CU-009 manual control remains a design direction only.
+**Limitations and next step.** The full trackpad protocol was not recorded. Reservations protect destinations, and paths may still cross. Repeated redirects retain history until Reset. CU-009 manual control remains a design direction only.
 
 ## CU-004R2 — Planning HUD confirmation and feedback (historical)
 
