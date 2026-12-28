@@ -29,9 +29,13 @@ do
     run_checked "$dir/viewport.log" --resolution "$size" --quit-after 600 \
         --script res://tests/test_planning_hud.gd -- "--capture-dir=$dir"
     grep -Fxq 'Planning HUD: 0 failures' "$dir/viewport.log"
-    for frame in 01-links 02-reordered 03-shared-start 04-retarget
+    run_checked "$dir/feedback.log" --resolution "$size" --quit-after 600 \
+        --script res://tests/test_hud_feedback.gd -- "--capture-dir=$dir"
+    grep -Fxq 'HUD feedback: 0 failures' "$dir/feedback.log"
+    for frame in 01-links 02-reordered 03-shared-start 04-retarget 05-modifiers 06-history \
+            07-picker 08-cycle 09-sync 10-running 11-finished
     do
         test -s "$dir/$frame.png" || exit 1
     done
 done
-printf 'Review the 12 frames and actual sizes recorded in %s\n' "$output"
+printf 'Review the 33 frames, pointer positions and actual sizes recorded in %s\n' "$output"

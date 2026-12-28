@@ -3,6 +3,7 @@ extends CanvasLayer
 signal selected(actor: int, toggle: bool)
 signal select_all
 signal action_requested(action: String)
+signal modifier_requested(key: Key)
 signal sync_requested
 signal release_requested
 signal go
@@ -27,6 +28,10 @@ var _sync: Button
 var _release: Button
 var _roster: Array[Button] = []
 var _actions: Array[Button] = []
+var _next_delay: Button
+var _next_gate: Button
+var _next_join: Button
+var _phase := ""
 
 
 func _ready() -> void:
@@ -45,6 +50,8 @@ func _header() -> void:
 	Ui.label(row, "/    COMMAND LAB", 15, Ui.MUTED)
 	Ui.spacer(row)
 	_status = Ui.label(row, "", 16)
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.custom_minimum_size.x = 215
 	_go = Ui.button(row, "GO", go.emit, "Enter   Start all drafts")
 	_go.custom_minimum_size.x = 78
 	_go.add_theme_stylebox_override("normal", Ui.style(Ui.CYAN))
@@ -75,11 +82,12 @@ func _on_roster(i: int) -> void:
 
 
 func _commands() -> void:
-	var panel := _panel(Control.PRESET_TOP_RIGHT, Vector2(-16, 78), Vector2.ZERO)
+	var panel := _panel(Control.PRESET_TOP_RIGHT, Vector2(-16, 72), Vector2.ZERO)
+	panel.custom_minimum_size.x = 168
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var column := VBoxContainer.new()
 	panel.add_child(column)
-	column.add_theme_constant_override("separation", 7)
+	column.add_theme_constant_override("separation", 3)
 	var row := HBoxContainer.new()
 	column.add_child(row)
 	Ui.button(row, "−", zoom.emit.bind(1.0 / 1.15), "Zoom out")
@@ -102,6 +110,40 @@ func _commands() -> void:
 	_sync.tooltip_text = "Start selected agents' last editable orders together"
 	_release = _shortcut(column, "Release", "G", release_requested.emit)
 	_release.tooltip_text = "Release all manual gates this round"
+	column.add_child(HSeparator.new())
+	var mods := VBoxContainer.new()
+	column.add_child(mods)
+	Ui.label(mods, "NEXT ORDER", 13, Ui.MUTED)
+	_next_delay = Ui.button(mods, "", modifier_requested.emit.bind(KEY_T), "T   Delay from GO", true)
+	_next_gate = Ui.button(mods, "", modifier_requested.emit.bind(KEY_C), "C   Wait for G (10 s timeout)", true)
+	_next_join = Ui.button(mods, "", modifier_requested.emit.bind(KEY_J), "J   Remember or clear prerequisites", true)
+	for button: Button in [_next_delay, _next_gate, _next_join]:
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.add_theme_font_size_override("font_size", 13)
+		button.add_theme_stylebox_override("hover", Ui.style(Ui.PANEL, 8, 5))
+
+
+func _modifiers(plan: Plan, options: Order.Options) -> void:
+	_next_delay.text = "[T]   GO +%d s" % options.delay
+	_next_gate.text = "[C]   Gate off" if options.condition.is_empty() else "[C]   Wait for G"
+	var ids := PackedStringArray()
+	for id: int in options.dependencies:
+		ids.append("#%d" % (id + 1))
+	var parents := " ".join(ids)
+	var separator := "\n" if ids.size() > 2 else " "
+	_next_join.text = "[J]   Join" if ids.is_empty() else "[J]   After" + separator + parents
+	for button: Button in [_next_delay, _next_gate, _next_join]:
+		button.disabled = not plan.can_plan()
+	_set_armed(_next_delay, options.delay > 0)
+	_set_armed(_next_gate, not options.condition.is_empty())
+	_set_armed(_next_join, not options.dependencies.is_empty())
+
+
+func _set_armed(button: Button, armed: bool) -> void:
+	var color := Ui.AMBER if armed else Ui.MUTED
+	button.add_theme_color_override("font_color", color)
+	button.add_theme_color_override("font_hover_color", color)
+	button.add_theme_color_override("font_disabled_color", color)
 
 
 func _shortcut(column: VBoxContainer, title: String, key: String, callback: Callable) -> Button:
@@ -140,16 +182,27 @@ func update_clock(plan: Plan) -> void:
 
 func _update_status(plan: Plan) -> void:
 	var state := "PLANNING"
+	var icon := "◇"
+	var color := Ui.MUTED
 	if plan.running:
 		state = "PAUSED" if plan.paused else "RUNNING"
+		icon = "Ⅱ" if plan.paused else "▶"
+		color = Ui.AMBER if plan.paused else Ui.CYAN
 	elif not plan.orders.is_empty() and not plan.can_execute():
 		state = "FINISHED"
-	_status.text = "%s     %05.1f s" % [state, plan.elapsed]
+		icon = "✓"
+		color = Ui.GREEN
+	if _phase != state:
+		_phase = state
+		_status.add_theme_stylebox_override("normal", Ui.style(color, 12, 6))
+		_status.add_theme_color_override("font_color", Ui.NAVY)
+	_status.text = "%s   %s     %05.1f s" % [icon, state, plan.elapsed]
 
 
 func refresh(plan: Plan, selection: Array[int], message: String, options: Order.Options) -> void:
 	timeline.refresh(plan, selection)
 	_update_status(plan)
+	_modifiers(plan, options)
 	show_notice(plan, selection, message, options)
 	for i: int in range(_roster.size()):
 		var chosen := selection.has(i)

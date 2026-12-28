@@ -6,6 +6,7 @@ const LabCamera = preload("res://scripts/presentation/lab_camera.gd")
 const World = preload("res://scripts/presentation/lab_world.gd")
 const Overlay = preload("res://scripts/presentation/lab_overlay.gd")
 const Hud = preload("res://scripts/presentation/lab_hud.gd")
+const Picker = preload("res://scripts/presentation/link_picker.gd")
 const Order = preload("res://scripts/commands/command_order.gd")
 const DELAYS: Array[float] = [0.0, 1.0, 3.0, 5.0]
 const RELEASE := &"release"
@@ -21,6 +22,7 @@ var _origin := Vector2.ZERO
 var _additive := false
 var _orders_changed := false
 var _next := Order.Options.new()
+var _target_error := ""
 
 
 func _ready() -> void:
@@ -42,6 +44,7 @@ func _ready() -> void:
 	hud.selected.connect(_select)
 	hud.select_all.connect(_all)
 	hud.action_requested.connect(_queue)
+	hud.modifier_requested.connect(_planning_key)
 	hud.sync_requested.connect(_planning_key.bind(KEY_B))
 	hud.release_requested.connect(_release)
 	hud.timeline.timing_requested.connect(_edit_timing)
@@ -89,9 +92,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_release()
 		elif session.plan.can_plan():
 			_planning_key(event.keycode)
-	if event is InputEventMouseMotion and hud.timeline.target_id >= 0 and _drag_button == MOUSE_BUTTON_NONE:
-		overlay.target_cell = camera.ground_at(event.position).snappedf(LabMap.CELL)
-		overlay.queue_redraw()
+	# Only a ground click hands the keyboard cross to the pointer. Motion can
+	# also come from focus changes, camera movement or a stationary trackpad.
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
@@ -234,16 +236,16 @@ func _toggle_link(id: int, prerequisite: int) -> void:
 	var plan := session.plan
 	if not plan.can_edit_timing(id):
 		return
-	var linked := plan.orders[id].explicit_dependencies.has(prerequisite)
-	# J may also create an explicit link within a lane. Unlink only that edge.
-	if not linked and (not plan.can_edit_timing(prerequisite)
-			or plan.orders[id].actor == plan.orders[prerequisite].actor):
-		_refresh("Choose an editable order in another lane, or an existing link to detach.")
+	var picker := Picker.new(plan, id)
+	var rejection := picker.rejection(prerequisite)
+	if not rejection.is_empty():
+		_edit_error(rejection)
 		return
+	var linked := picker.choices[prerequisite] == Picker.Choice.DETACH
 	var accepted := (plan.remove_dependency(id, prerequisite) if linked
 			else plan.add_dependency(id, prerequisite))
 	if not accepted:
-		_refresh("Link rejected. Check for a cycle or a shared start.")
+		_edit_error("Link rejected during plan validation.")
 		return
 	_refresh()
 
@@ -254,7 +256,7 @@ func _reorder(id: int, direction: int) -> void:
 		return
 	var queue := plan.queue_for(plan.orders[id].actor)
 	if not plan.move_order(id, queue.find(id) + direction):
-		_refresh("Reorder rejected. Check for a cycle, a shared start or a blocked route.")
+		_edit_error("Reorder rejected. Check for a cycle or blocked route.")
 		return
 	_refresh()
 
@@ -271,19 +273,20 @@ func _remove_order(id: int) -> void:
 	if not plan.can_edit_timing(id):
 		return
 	if plan.orders[id].sync_id >= 0:
-		_refresh("Use Unsync first to dissolve the shared start.")
+		_edit_error("Use Unsync first to dissolve the shared start.")
 		return
 	for child: Order in plan.orders:
 		if child.editable() and child.explicit_dependencies.has(id):
-			_refresh("Unlink #%d from #%d before removing the prerequisite." % [child.id + 1, id + 1])
+			_edit_error("Unlink #%d from #%d before removing the prerequisite." % [child.id + 1, id + 1])
 			return
 	if not plan.remove_order(id):
-		_refresh("Removal rejected. Check the remaining route and dependencies.")
+		_edit_error("Removal rejected. Check the remaining route.")
 		return
 	_after_cancel("Removed #%d. Later orders keep their place in the queue." % (id + 1))
 
 
 func _target_changed(id: int) -> void:
+	_target_error = ""
 	camera.set_process(id < 0)
 	overlay.target_id = id
 	if id >= 0:
@@ -296,7 +299,10 @@ func _target_key(event: InputEventKey) -> bool:
 	if hud.timeline.target_id < 0 or event.is_command_or_control_pressed() or event.alt_pressed:
 		return false
 	if event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
-		_apply_target(overlay.target_cell)
+		if _target_error.is_empty():
+			_apply_target(overlay.target_cell)
+		else:
+			_reject_target(_target_error)
 		return true
 	var direction := Vector2.ZERO
 	match event.keycode:
@@ -311,15 +317,33 @@ func _target_key(event: InputEventKey) -> bool:
 		_:
 			return false
 	var limits := LabMap.FLOOR.grow(-LabMap.CELL)
-	overlay.target_cell = (overlay.target_cell + direction * LabMap.CELL).clamp(limits.position, limits.end)
+	var cell := overlay.target_cell + direction * LabMap.CELL
+	if cell != cell.clamp(limits.position, limits.end):
+		_reject_target("Outside the map. Move the cross or click open ground.")
+		return true
+	_target_error = ""
+	overlay.target_cell = cell
 	overlay.queue_redraw()
+	hud.show_notice(session.plan, selection, "", _next)
+	hud.timeline.update_clock()
 	return true
+
+
+func _reject_target(message: String) -> void:
+	# Keep the last cross visible, but never let Enter confirm a fallback.
+	_target_error = message
+	_edit_error(message)
+
+
+func _edit_error(message: String) -> void:
+	_refresh(message)
+	hud.timeline.show_error(message)
 
 
 func _apply_target(cell: Vector2) -> void:
 	var id := hud.timeline.target_id
 	if not session.retarget_move(id, cell):
-		_refresh("Destination rejected. Choose a free cell with a valid route, or press Esc.")
+		_reject_target("Destination rejected. Choose a free, reachable cell.")
 		return
 	hud.timeline.stop_targeting()
 	_refresh("Destination updated for #%d." % (id + 1))
@@ -345,11 +369,13 @@ func _after_cancel(message: String = "") -> void:
 
 
 func _move(screen: Vector2) -> void:
-	if camera.hits_block(screen):
-		_refresh("Route blocked • Choose open ground.")
-		return
 	if hud.timeline.target_id >= 0:
-		_apply_target(camera.ground_at(screen))
+		if not get_viewport().get_visible_rect().has_point(screen) or camera.hits_block(screen):
+			_reject_target("Route blocked. Click open ground or use arrows.")
+		else:
+			_apply_target(camera.ground_at(screen).snappedf(LabMap.CELL))
+	elif camera.hits_block(screen):
+		_refresh("Route blocked • Choose open ground.")
 	else:
 		_submitted(session.queue_move(selection, camera.ground_at(screen), _next))
 

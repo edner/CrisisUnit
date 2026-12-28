@@ -5,11 +5,19 @@ const Order = preload("res://scripts/commands/command_order.gd")
 const State = Order.State
 
 
+static func _removed(order: Order) -> bool:
+	return order.state == State.CANCELLED and order.failure_reason == "Removed by operator"
+
+
+static func state_name(order: Order) -> String:
+	return "Removed" if _removed(order) else State.keys()[order.state].capitalize()
+
+
 static func caption(order: Order) -> String:
-	var state: String = State.keys()[order.state].capitalize()
-	if order.state == State.CANCELLED and order.failure_reason == "Removed by operator":
-		state = "Removed"
-	var title := "#%d  %s   ·   %.1f s   ·   %s" % [order.id + 1, order.action, order.duration, state]
+	var title := "#%d  %s" % [order.id + 1, order.action]
+	if not _removed(order):
+		title += "  ·  %.1f s" % order.duration
+	title += "  ·  " + state_name(order)
 	if order.sync_id >= 0:
 		title += "   Sync #%d" % (order.sync_id + 1)
 	if order.state in [State.DRAFT, State.WAITING]:
@@ -32,7 +40,9 @@ static func status(plan: Plan, order: Order) -> String:
 		State.DONE:
 			return "Done    •    Finished at %.1f s" % order.finished_at
 		State.FAILED, State.CANCELLED:
-			return "%s    •    %s" % [State.keys()[order.state].capitalize(), order.failure_reason]
+			if _removed(order):
+				return "%s    •    %.1f s" % [order.failure_reason, order.finished_at]
+			return "%s    •    %s" % [state_name(order), order.failure_reason]
 	var blocking := _blocked(plan, order)
 	if blocking >= 0:
 		return "Waiting for #%d to finish" % (blocking + 1)
@@ -67,6 +77,8 @@ static func details(order: Order) -> String:
 	var text := requirements(order.delay, order.condition, order.explicit_dependencies)
 	if order.sync_id >= 0:
 		text = "Sync #%d    %s" % [order.sync_id + 1, text]
+	if not order.pending():
+		return "History" if text.is_empty() else "History    •    " + text
 	if text.is_empty() and order.predecessor >= 0:
 		return "In agent queue"
 	return "No prerequisites" if text.is_empty() else text

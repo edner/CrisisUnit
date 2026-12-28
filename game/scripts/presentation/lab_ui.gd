@@ -24,6 +24,11 @@ static func style(color: Color, horizontal := 12, vertical := 7) -> StyleBoxFlat
 	return box
 
 
+static func semantic_text(button: Button, color: Color) -> void:
+	for key: String in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]:
+		button.add_theme_color_override(key, color)
+
+
 static func label(parent: Control, caption: String, font_size := 14, color := TEXT) -> Label:
 	var item := Label.new()
 	item.text = caption

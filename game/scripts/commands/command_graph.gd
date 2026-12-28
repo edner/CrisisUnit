@@ -2,6 +2,7 @@ extends RefCounted
 ## Orders sharing a start barrier form one vertex. This catches cycles that
 ## only exist when FIFO edges and synchronization are considered together.
 const Order = preload("res://scripts/commands/command_order.gd")
+enum LinkConflict { SHARED_START, CYCLE }
 
 class Start:
 	var members: Array[Order] = []
@@ -11,6 +12,22 @@ class Start:
 
 class Schedule:
 	var starts: Array[Start] = []
+
+
+# Read the same collapsed vertices and FIFO + explicit edges used at commit.
+# A new parent closes a cycle iff it already depends on the chosen start.
+# In topological order, all reachable parents are known before their children.
+static func link_conflicts(orders: Array[Order], dependent: Order) -> Dictionary[int, LinkConflict]:
+	var conflicts: Dictionary[int, LinkConflict] = {}
+	var schedule := compile(orders)
+	for start: Start in schedule.starts:
+		var shared := start.members.has(dependent)
+		if not shared and not start.prerequisites.any(func(key: int) -> bool: return conflicts.has(key)):
+			continue
+		# Each vertex key is also the ID of a member of that vertex.
+		for member: Order in start.members:
+			conflicts[member.id] = LinkConflict.SHARED_START if shared else LinkConflict.CYCLE
+	return conflicts
 
 
 # Null means invalid. Removing the last pending order yields a valid empty schedule.

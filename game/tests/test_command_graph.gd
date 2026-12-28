@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Plan = preload("res://scripts/command_plan.gd")
+const Graph = preload("res://scripts/commands/command_graph.gd")
 const Order = preload("res://scripts/commands/command_order.gd")
 const State = Order.State
 
@@ -16,6 +17,7 @@ func check(condition: bool, message: String) -> void:
 func _initialize() -> void:
 	_fifo_and_join()
 	_cycles()
+	_link_conflicts()
 	_edit_plan()
 	_barrier()
 	_conditions()
@@ -23,6 +25,34 @@ func _initialize() -> void:
 	_replay()
 	print("Command graph: %d failures" % failures)
 	quit(1 if failures else 0)
+
+
+func _link_conflicts() -> void:
+	# Compare each prediction to a single real edit on a fresh graph. Two
+	# synchronized vertices connect different FIFO lanes and an explicit child.
+	var comparisons := 0
+	for paused: bool in [false, true]:
+		for source: int in range(7):
+			for parent: int in range(7):
+				if source == parent or (source == 6 and parent == 4):
+					continue
+				var plan := Plan.new()
+				for actor: int in [0, 0, 1, 1, 2, 2, 3]:
+					plan.add_order(actor, "Hold", 1, 1)
+				check(plan.synchronize([1, 2]) and plan.synchronize([3, 4])
+						and plan.add_dependency(6, 4), "Build linked barriers")
+				if paused:
+					plan.execute()
+					plan.advance(0.1)
+					plan.paused = true
+				var conflicts := Graph.link_conflicts(plan.orders, plan.orders[source])
+				var accepted := plan.add_dependency(source, parent)
+				check(accepted == (not conflicts.has(parent)), "Link query agrees with commit %d <- %d" % [source, parent])
+				if not accepted and conflicts.has(parent):
+					var shared := plan.orders[source].start_node() == plan.orders[parent].start_node()
+					check((conflicts[parent] == Graph.LinkConflict.SHARED_START) == shared, "Reject by the correct cause")
+				comparisons += 1
+	print("Link query / commit comparisons: ", comparisons)
 
 
 func _fifo_and_join() -> void:

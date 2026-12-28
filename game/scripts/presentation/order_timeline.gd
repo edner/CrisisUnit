@@ -13,6 +13,7 @@ const Plan = preload("res://scripts/command_plan.gd")
 const Order = preload("res://scripts/commands/command_order.gd")
 const LabMap = preload("res://scripts/world/lab_map.gd")
 const OrderText = preload("res://scripts/presentation/order_text.gd")
+const Picker = preload("res://scripts/presentation/link_picker.gd")
 const State = Order.State
 const ROW_HEIGHT := 37
 const COLORS := [Ui.MUTED, Ui.AMBER, Ui.CYAN, Ui.GREEN, Ui.MUTED, Ui.CORAL]
@@ -20,11 +21,14 @@ const COLORS := [Ui.MUTED, Ui.AMBER, Ui.CYAN, Ui.GREEN, Ui.MUTED, Ui.CORAL]
 var inspected := -1
 var target_id := -1
 var _link_from := -1
+var _picker: Picker
 var _plan: Plan
 var _scroll := ScrollContainer.new()
 var _names: Array[Label] = []
 var _lanes: Array[HBoxContainer] = []
 var _empty: Array[Label] = []
+var _history: Array[Label] = []
+var _visual_ids: Array[int] = []
 var _cards: Array[Button] = []
 var _bars: Array[ColorRect] = []
 var _progress: Dictionary[int, ColorRect] = {}
@@ -66,6 +70,9 @@ func _ready() -> void:
 		lanes.add_child(row)
 		_lanes.append(row)
 		_empty.append(Ui.label(row, "    No orders", 14, Ui.MUTED))
+		var history := Ui.label(row, "  HISTORY  ", 12, Ui.MUTED)
+		history.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_history.append(history)
 		var track := ColorRect.new()
 		track.color = Ui.PANEL
 		track.custom_minimum_size = Vector2(4, 2)
@@ -112,8 +119,10 @@ func _inspector() -> void:
 	_later = Ui.button(buttons, "Later", _reorder.bind(1), "Shift + E   Move one slot later", true)
 	_remove = Ui.button(buttons, "Remove", _remove_order, "Shift + Delete   Remove only this order and reconnect the queue", true)
 	_cancel = Ui.button(buttons, "Cancel", _cancel_order, "Delete   Cancel this order and its dependents", true)
-	_remove.add_theme_color_override("font_color", Ui.AMBER)
-	_cancel.add_theme_color_override("font_color", Ui.CORAL)
+	for button: Button in [_remove, _cancel]:
+		Ui.semantic_text(button, Ui.AMBER if button == _remove else Ui.CORAL)
+		button.add_theme_stylebox_override("hover", Ui.style(Ui.PANEL, 8, 5))
+		button.add_theme_stylebox_override("pressed", Ui.style(Ui.NAVY, 8, 5))
 	for button: Button in [_delay, _gate, _link, _retarget, _earlier, _later, _remove, _cancel]:
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		button.custom_minimum_size.x = 88
@@ -206,7 +215,7 @@ func _step(direction: int) -> void:
 	if _cards.is_empty():
 		return
 	stop_targeting()
-	inspected = posmod(inspected + direction, _cards.size())
+	inspected = _visual_ids[posmod(_visual_ids.find(inspected) + direction, _visual_ids.size())]
 	_show_inspector()
 	_reveal()
 
@@ -243,6 +252,9 @@ func _reveal() -> void:
 
 func refresh(plan: Plan, selection: Array[int]) -> void:
 	_plan = plan
+	# stop_targeting can refresh the inspector synchronously after Reset.
+	_progress.clear()
+	_picker = null
 	if plan.orders.is_empty():
 		inspected = -1
 		_link_from = -1
@@ -259,23 +271,37 @@ func refresh(plan: Plan, selection: Array[int]) -> void:
 	for i: int in range(_lanes.size()):
 		_names[i].add_theme_color_override("font_color", Ui.CYAN if selection.has(i) else Ui.MUTED)
 		_empty[i].visible = true
-	_progress.clear()
 	for order: Order in plan.orders:
 		if order.id == _cards.size():
 			_append(order)
 			inspected = order.id
 			_link_from = -1
 		_empty[order.actor].visible = false
-		_render_card(order)
-	# Stable IDs are no longer the lane order after a paused revision.
-	for actor: int in range(_lanes.size()):
-		var previous := -1
-		for id: int in plan.queue_for(actor):
-			var card := _cards[id]
-			if card.get_index() < previous:
-				_lanes[actor].move_child(card, previous)
-			previous = card.get_index()
+	_layout_lanes()
 	_show_inspector()
+
+
+func _layout_lanes() -> void:
+	# Share a single traversal order between the child controls and Q/E.
+	_visual_ids.clear()
+	for actor: int in range(_lanes.size()):
+		var ids := _plan.queue_for(actor)
+		var pending := ids.size()
+		for order: Order in _plan.orders:
+			if order.actor == actor and not order.pending():
+				ids.append(order.id)
+		_history[actor].visible = ids.size() > pending
+		for i: int in range(ids.size()):
+			# The empty-lane label is always first, followed by the FIFO.
+			if i == pending:
+				_lanes[actor].move_child(_history[actor], i + 1)
+			var index := i + 1 if i < pending else i + 2
+			var card := _cards[ids[i]]
+			if card.get_index() != index:
+				_lanes[actor].move_child(card, index)
+				if inspected == ids[i]:
+					_reveal_after_layout()
+		_visual_ids.append_array(ids)
 
 
 func _append(order: Order) -> void:
@@ -284,8 +310,12 @@ func _append(order: Order) -> void:
 	row.move_child(card, row.get_child_count() - 2)
 	card.toggle_mode = true
 	card.custom_minimum_size.x = 190
-	card.add_theme_stylebox_override("hover_pressed", Ui.style(Ui.CYAN, 8, 5))
-	card.add_theme_color_override("font_hover_pressed_color", Ui.NAVY)
+	var focus := Ui.style(Ui.PANEL, 8, 5)
+	focus.set_border_width_all(2)
+	focus.border_color = Ui.TEXT
+	card.add_theme_stylebox_override("pressed", focus)
+	card.add_theme_stylebox_override("hover_pressed", focus)
+	card.add_theme_stylebox_override("hover", Ui.style(Ui.PANEL, 8, 5))
 	_cards.append(card)
 	var progress := ColorRect.new()
 	progress.mouse_filter = MOUSE_FILTER_IGNORE
@@ -309,12 +339,23 @@ func _reveal_after_layout() -> void:
 
 func _render_card(order: Order) -> void:
 	var card := _cards[order.id]
-	card.text = OrderText.caption(order)
-	var details := OrderText.details(order)
-	card.tooltip_text = card.text + "\n" + details
+	var caption := OrderText.caption(order)
+	card.tooltip_text = caption + "\n" + OrderText.details(order)
 	if not order.failure_reason.is_empty():
 		card.tooltip_text += "\n" + order.failure_reason
-	card.add_theme_color_override("font_color", COLORS[order.state])
+	var color: Color = COLORS[order.state]
+	if _picker:
+		var choice := _picker.choices[order.id]
+		caption = "[%s]  #%d %s · %s" % [Picker.BADGES[choice], order.id + 1, order.action, OrderText.state_name(order)]
+		if order.id != inspected:
+			if choice == Picker.Choice.ADD:
+				color = Ui.GREEN
+			elif choice == Picker.Choice.DETACH:
+				color = Ui.AMBER
+			elif choice != Picker.Choice.SOURCE:
+				color = Ui.MUTED
+	card.text = caption
+	Ui.semantic_text(card, color)
 	var progress := _bars[order.id]
 	progress.visible = order.state == State.ACTIVE
 	if progress.visible:
@@ -322,11 +363,16 @@ func _render_card(order: Order) -> void:
 
 
 func _show_inspector() -> void:
+	var linking := _link_from >= 0
+	if not linking:
+		_picker = null
+	elif not _picker:
+		_picker = Picker.new(_plan, _link_from)
 	for i: int in range(_cards.size()):
+		_render_card(_plan.orders[i])
 		_cards[i].set_pressed_no_signal(i == inspected)
 	_prev.disabled = _cards.size() < 2
 	_next.disabled = _prev.disabled
-	var linking := _link_from >= 0
 	var order: Order = _plan.orders[inspected] if inspected >= 0 else null
 	var targeting := target_id >= 0
 	var editable := _plan.can_edit_timing(inspected)
@@ -351,7 +397,9 @@ func _show_inspector() -> void:
 	_gate.text = "Gate ON" if order and not order.condition.is_empty() else "Gate OFF"
 	_link.text = "Link"
 	if linking:
-		_link.text = "Exit link" if inspected == _link_from else "Apply link"
+		_link.text = "Exit link" if inspected == _link_from else Picker.BADGES[_picker.choices[inspected]]
+		if not _picker.rejection(inspected).is_empty():
+			_link.text = "Blocked"
 	if order:
 		_heading.text = "#%d    A%d  /  %s    %.1f s" % [inspected + 1, order.actor + 1, order.action, order.duration]
 		_details.text = OrderText.details(order)
@@ -367,15 +415,23 @@ func _show_inspector() -> void:
 	update_clock()
 
 
+func show_error(message: String) -> void:
+	_reason.text = message
+	_reason.tooltip_text = message
+	_reason.add_theme_color_override("font_color", Ui.AMBER)
+
+
 func update_clock() -> void:
 	for id: int in _progress:
 		var order := _plan.orders[id]
-		_progress[id].color = Ui.NAVY if inspected == id else Ui.CYAN
+		_progress[id].color = Ui.CYAN
 		_progress[id].anchor_right = clampf((_plan.elapsed - order.since) / order.duration, 0.0, 1.0)
 	if target_id >= 0:
 		_reason.text = "Click ground or use arrows + Enter    •    Esc to exit"
-	elif _link_from >= 0:
-		_reason.text = "#%d waits for…  Pick a prerequisite or Esc" % (_link_from + 1)
+	elif _picker:
+		_reason.text = _picker.rejection(inspected)
+		if _reason.text.is_empty():
+			_reason.text = "#%d waits for…  Pick Link or Unlink    •    Esc to exit" % (_link_from + 1)
 	elif inspected >= 0:
 		_reason.text = OrderText.status(_plan, _plan.orders[inspected])
 	else:

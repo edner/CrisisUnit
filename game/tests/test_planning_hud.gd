@@ -251,6 +251,9 @@ func _queue_edits() -> void:
 	_key(KEY_BACKSPACE, true)
 	check(plan.queue_for(0) == [0, 2] and plan.orders[2].predecessor == 0, "Shift + Backspace removes one order")
 	_key(KEY_Q)
+	check(t.inspected == 2, "From history #2, Q returns to the last queued card #3")
+	_key(KEY_Q)
+	check(t.inspected == 0, "Q follows the surviving FIFO back to the active head")
 	before = plan.revision
 	_key(KEY_E, true)
 	_key(KEY_DELETE, true)
