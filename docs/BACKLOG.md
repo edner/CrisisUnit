@@ -4,6 +4,7 @@
 | CU-001 | P0 | Foundation | Godot imports, test runner exits 0, docs and shared IDE rules exist |
 | CU-002 | P0 | World and selection | Four selectable agents, multiselect, camera pan/zoom, navigation around obstacles, blocked route reported |
 | CU-003 | P0 | Command graph | Parallel actors, exclusive per-actor execution, dependency barriers; cancel/failure resolve reliably; tests |
+| CU-003R | P0 | Command graph reliability and paused replanning | Same-time listener effects, failure-time movement, group deadlines, committed notifications, atomic pause edits, distinct FIFO and explicit links, safe group targeting. All nine [audit contracts](TESTING.md) and the separate CU-004 integration must pass before technical sign-off |
 | CU-004 | P0 | HUD planning | Per-agent lanes with editing, GO/pause/resume, status reasons, keyboard access; no clipped UI |
 | CU-005 | P0 | Observation and NPC state | Hidden data not shown; observations update; seeded run reproduces state; communication resolution |
 | CU-006 | P0 | Mission outcome | One fictional scenario, objective and report, success without force; restart clears state |

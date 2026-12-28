@@ -1,34 +1,58 @@
 extends RefCounted
-## Command graph and shared simulation clock. No scene, input or pathfinding dependencies.
+## Deterministic scheduler. All graph mutations finish before observers run.
 const Order = preload("res://scripts/commands/command_order.gd")
 const Graph = preload("res://scripts/commands/command_graph.gd")
 const Event = preload("res://scripts/commands/command_event.gd")
+const Edit = preload("res://scripts/commands/plan_edit.gd")
 const State = Order.State
+const CHECK_HZ := 60.0
+# Absorb floating-point drift when a frame ends exactly on a scheduled instant.
+const TIME_EPSILON := 1.0e-12
 
 signal started(id: int)
 signal completed(id: int)
 signal failed(id: int)
 signal cancelled(id: int)
+signal cleared
 
 var orders: Array[Order] = []
 var events: Array[Event] = []
 var running := false
 var paused := false:
 	set(value):
+		if _dispatching:
+			_requests.append(_apply_pause.bind(value))
+			return
 		if paused == value or (value and not running):
 			return
 		paused = value
 		if running:
+			_dirty = true
 			_record(&"pause" if value else &"resume")
 var elapsed := 0.0
 var round_id := 0
-# Optional world checks return an empty string on success, or a failure reason.
+var revision := 0
 var start_check: Callable
 var execution_check: Callable
+var sample_world: Callable
+# Apply terminal world changes for the entire batch before notifying observers.
+var commit_world: Callable
+# Last validator. May publish prepared routes only on success.
+var prepare_edit: Callable
 
 var _queues: Dictionary[int, Array] = {}
 var _conditions: Dictionary[StringName, bool] = {}
 var _starts: Array[Graph.Start] = []
+var _busy := false
+var _dispatching := false
+var _dirty := false
+var _reset_requested := false
+var _signals: Array[Event] = []
+var _requests: Array[Callable] = []
+
+
+func _apply_pause(value: bool) -> void:
+	paused = value
 
 
 func queue_for(actor: int) -> Array[int]:
@@ -42,16 +66,7 @@ func first_pending(actor: int) -> int:
 
 
 func valid_options(options: Order.Options) -> bool:
-	if options == null:
-		return true
-	if not is_finite(options.delay) or options.delay < 0.0:
-		return false
-	if not is_finite(options.timeout) or options.timeout <= 0.0:
-		return false
-	for id: int in options.dependencies:
-		if not _valid_id(id) or orders[id].state in [State.CANCELLED, State.FAILED]:
-			return false
-	return true
+	return Edit.valid_options(options, orders)
 
 
 func add_order(actor: int, action: String, delay: float, duration: float, after: int = -1) -> int:
@@ -65,86 +80,146 @@ func add_order(actor: int, action: String, delay: float, duration: float, after:
 
 
 func enqueue(actor: int, action: StringName, duration: float, options: Order.Options = null) -> int:
-	if running or actor < 0 or action.is_empty() or not is_finite(duration) or duration <= 0.0:
+	if not can_plan():
 		return -1
-	if not valid_options(options):
+	var op := Edit.insert(actor, action, duration, options)
+	var id := orders.size()
+	if running or prepare_edit.is_valid():
+		return id if apply_edits([op]) else -1
+	# Appending a single draft with only existing parents cannot introduce a cycle.
+	var order := Edit.new_order(op, orders)
+	if not order:
 		return -1
-	var order := Order.new(orders.size(), actor, action, duration)
 	if not _queues.has(actor):
 		var queue: Array[int] = []
 		_queues[actor] = queue
-	if not _queues[actor].is_empty():
-		order.dependencies.append(_queues[actor].back())
-	if options != null:
-		order.delay = options.delay
-		order.condition = options.condition
-		order.timeout = options.timeout
-		for id: int in options.dependencies:
-			if not order.dependencies.has(id):
-				order.dependencies.append(id)
+	else:
+		order.predecessor = _queues[actor].back()
 	orders.append(order)
-	_queues[actor].append(order.id)
-	_record(&"draft", order.id)
-	return order.id
+	_queues[actor].append(id)
+	revision += 1
+	_record(&"draft", id)
+	return id
+
+
+func can_plan() -> bool:
+	return not _busy and (not running or paused)
+
+
+func can_edit_timing(id: int) -> bool:
+	return can_plan() and _valid_id(id) and orders[id].editable()
+
+
+func edit_timing(id: int, delay: float, condition: StringName) -> bool:
+	return apply_edits([Edit.timing(id, delay, condition)])
+
+
+func move_order(id: int, index: int) -> bool:
+	return apply_edits([Edit.move(id, index)])
+
+
+func remove_order(id: int) -> bool:
+	return apply_edits([Edit.remove(id)])
+
+
+func add_dependency(id: int, prerequisite: int) -> bool:
+	return apply_edits([Edit.link(id, prerequisite)])
+
+
+func remove_dependency(id: int, prerequisite: int) -> bool:
+	return apply_edits([Edit.link(id, prerequisite, false)])
+
+
+func synchronize(ids: Array[int]) -> bool:
+	return apply_edits([Edit.sync(ids)])
+
+
+func unsync(id: int) -> bool:
+	return apply_edits([Edit.unsync(id)])
+
+
+func apply_edits(changes: Array[Edit.Change]) -> bool:
+	if not can_plan() or changes.is_empty():
+		return false
+	var draft := Edit.new(orders, _queues, running, elapsed if running else 0.0)
+	if not draft.apply(changes):
+		return false
+	var schedule := Graph.compile(draft.orders)
+	if not schedule:
+		return false
+	_busy = true
+	if prepare_edit.is_valid() and not prepare_edit.call(draft):
+		_busy = false
+		return false
+	var next_id := orders.size()
+	orders = draft.orders
+	_queues = draft.queues
+	revision += 1
+	if running:
+		_starts = schedule.starts
+		for node: Graph.Start in _starts:
+			if node.members[0].state == State.WAITING:
+				_restore_wait(node)
+		_dirty = true
+	for op: Edit.Change in changes:
+		match op.kind:
+			&"insert":
+				_record(&"waiting" if running else &"draft", next_id)
+				next_id += 1
+			&"timing":
+				_record(op.kind, op.id, "delay=%s condition=%s" % [op.options.delay, op.options.condition])
+			&"sync":
+				_record(op.kind, op.id, str(op.members))
+			&"remove":
+				_notify(&"cancelled", op.id, orders[op.id].failure_reason)
+			&"replace":
+				_record(op.kind, op.id, str(op.action))
+			&"unsync":
+				_record(op.kind, op.id)
+			_:
+				_record(op.kind, op.id, str(op.index))
+	_flush()
+	_busy = false
+	return true
 
 
 func _valid_id(id: int) -> bool:
 	return id >= 0 and id < orders.size()
 
 
-func add_dependency(id: int, prerequisite: int) -> bool:
-	if running or not _valid_id(id) or not _valid_id(prerequisite) or id == prerequisite:
-		return false
-	var order := orders[id]
-	if order.state != State.DRAFT or order.dependencies.has(prerequisite):
-		return false
-	order.dependencies.append(prerequisite)
-	if Graph.compile(orders).is_empty():
-		order.dependencies.pop_back()
-		return false
-	_record(&"dependency", id, str(prerequisite))
-	return true
-
-
-func synchronize(ids: Array[int]) -> bool:
-	if running or ids.size() < 2:
-		return false
-	var actors: Array[int] = []
-	for id: int in ids:
-		if not _valid_id(id):
-			return false
-		var order := orders[id]
-		if order.state != State.DRAFT or order.sync_id >= 0 or actors.has(order.actor):
-			return false
-		actors.append(order.actor)
-	for id: int in ids:
-		orders[id].sync_id = ids[0]
-	if Graph.compile(orders).is_empty():
-		for id: int in ids:
-			orders[id].sync_id = -1
-		return false
-	_record(&"sync", ids[0], str(ids))
-	return true
-
-
 func set_condition(key: StringName, value: bool) -> bool:
-	if key.is_empty():
+	if key.is_empty() or (_busy and (not _dispatching or not running)):
 		return false
+	if _dispatching:
+		_requests.append(_set_condition.bind(key, value))
+	else:
+		_set_condition(key, value)
+	return true
+
+
+func _set_condition(key: StringName, value: bool) -> void:
+	if not _conditions.has(key) or _conditions[key] != value:
+		_dirty = true
 	_conditions[key] = value
 	_record(&"condition", -1, "%s=%s" % [key, value])
-	return true
+
+
+func condition_met(order: Order) -> bool:
+	return order.condition.is_empty() or _conditions.get(order.condition, false)
 
 
 func can_execute() -> bool:
-	return not running and not _queues.is_empty()
+	return not _busy and not running and not _queues.is_empty()
 
 
 func execute() -> bool:
 	if not can_execute():
 		return false
-	_starts = Graph.compile(orders)
-	if _starts.is_empty():
+	var schedule := Graph.compile(orders)
+	if not schedule or schedule.starts.is_empty():
 		return false
+	_busy = true
+	_starts = schedule.starts
 	round_id += 1
 	elapsed = 0.0
 	running = true
@@ -154,117 +229,188 @@ func execute() -> bool:
 			order.state = State.WAITING
 			_record(&"waiting", order.id)
 	_settle()
+	_busy = false
 	return true
 
 
 func advance(delta: float) -> void:
-	if not running or paused or not is_finite(delta) or delta <= 0.0:
+	if _busy or not running or paused or not is_finite(delta) or delta <= 0.0:
 		return
-	# Visit each boundary even when a frame spans several complete commands.
+	_busy = true
 	var end := elapsed + delta
-	_settle()
-	while running and not paused and elapsed < end:
-		var next := end
-		for node: Graph.Start in _starts:
-			for order: Order in node.members:
-				if order.state == State.ACTIVE:
-					next = minf(next, order.since + order.duration)
-				elif order.state == State.WAITING:
-					if order.delay > elapsed:
-						next = minf(next, order.delay)
-					if order.condition_since >= 0.0:
-						next = minf(next, order.condition_since + order.timeout)
-		elapsed = next
+	if _dirty:
 		_settle()
+	while running and not paused and elapsed < end:
+		var boundary := _next_boundary()
+		if boundary > end + TIME_EPSILON:
+			elapsed = end
+			break
+		elapsed = boundary
+		_settle()
+	_busy = false
+
+
+func _next_boundary() -> float:
+	var boundary := INF
+	var moving := false
+	for node: Graph.Start in _starts:
+		for order: Order in node.members:
+			if order.state == State.ACTIVE:
+				moving = true
+				boundary = minf(boundary, order.since + order.duration)
+			elif order.state == State.WAITING:
+				if order.delay > elapsed:
+					boundary = minf(boundary, order.delay)
+				var deadline := order.condition_since + order.timeout
+				if order.condition_since >= 0 and deadline > elapsed:
+					boundary = minf(boundary, deadline)
+	# World checks run on the same absolute ticks regardless of render cadence.
+	if moving and execution_check.is_valid():
+		var tick := floori(elapsed * CHECK_HZ) + 1
+		if tick / CHECK_HZ <= elapsed:
+			tick += 1
+		boundary = minf(boundary, tick / CHECK_HZ)
+	return boundary
 
 
 func _settle() -> void:
-	for node: Graph.Start in _starts:
-		for order: Order in node.members:
-			if order.state != State.ACTIVE:
-				continue
-			var reason: String = execution_check.call(order) if execution_check.is_valid() else ""
-			if not reason.is_empty():
-				fail(order.id, reason)
-			elif elapsed >= order.since + order.duration:
-				_finish(order, State.DONE, "")
-	for node: Graph.Start in _starts:
-		if node.members[0].state == State.WAITING:
-			_try_start(node)
-	_stop_if_finished()
+	# A listener may release another start at this very instant. Never advance
+	# the clock between committing the batch and consuming those requests.
+	_dirty = true
+	while _dirty and running and not paused:
+		_dirty = false
+		if sample_world.is_valid():
+			sample_world.call(elapsed)
+		for node: Graph.Start in _starts:
+			for order: Order in node.members:
+				if order.state != State.ACTIVE:
+					continue
+				var reason: String = execution_check.call(order) if execution_check.is_valid() else ""
+				if not reason.is_empty():
+					_abort(order.id, State.FAILED, reason)
+				elif elapsed >= order.since + order.duration:
+					_finish(order, State.DONE, "")
+		_flush()
+		if not running or paused or _dirty:
+			continue
+		for node: Graph.Start in _starts:
+			if node.members[0].state == State.WAITING:
+				_try_start(node)
+		_flush()
+
+
+func _eligible(node: Graph.Start) -> bool:
+	for order: Order in node.members:
+		if order.delay > elapsed:
+			return false
+		if order.predecessor >= 0 and orders[order.predecessor].state != State.DONE:
+			return false
+		for id: int in order.explicit_dependencies:
+			if orders[id].state != State.DONE:
+				return false
+	return true
+
+
+func _restore_wait(node: Graph.Start) -> void:
+	# An unrelated edit must not buy an already eligible barrier a fresh timeout.
+	if _eligible(node):
+		for member: Order in node.members:
+			if member.condition_since >= 0:
+				node.wait_since = member.condition_since
+				break
+	for member: Order in node.members:
+		if not member.condition.is_empty():
+			member.condition_since = node.wait_since
 
 
 func _try_start(node: Graph.Start) -> void:
+	if not _eligible(node):
+		return
+	if node.wait_since < 0:
+		node.wait_since = elapsed
 	var ready := true
 	for order: Order in node.members:
-		if elapsed < order.delay or not _dependencies_done(order):
+		if order.condition.is_empty():
+			continue
+		order.condition_since = node.wait_since
+		if not condition_met(order):
 			ready = false
-			continue
-		if order.condition.is_empty() or _conditions.get(order.condition, false):
-			order.condition_since = -1.0
-			continue
-		ready = false
-		if order.condition_since < 0.0:
-			order.condition_since = elapsed
-		if elapsed >= order.condition_since + order.timeout:
-			fail(order.id, "Condition timed out: %s" % order.condition)
-			return
+			if elapsed >= order.condition_since + order.timeout:
+				_abort(order.id, State.FAILED, "Condition timed out: %s" % order.condition)
+				return
 	if not ready:
 		return
 	if start_check.is_valid():
 		for order: Order in node.members:
 			var reason: String = start_check.call(order)
 			if not reason.is_empty():
-				fail(order.id, reason)
+				_abort(order.id, State.FAILED, reason)
 				return
-	# Publish starts only after every member has been admitted.
 	for order: Order in node.members:
 		order.state = State.ACTIVE
 		order.since = elapsed
-		_record(&"active", order.id)
-	for order: Order in node.members:
-		started.emit(order.id)
-
-
-func _dependencies_done(order: Order) -> bool:
-	for id: int in order.dependencies:
-		if orders[id].state != State.DONE:
-			return false
-	return true
+		_notify(&"active", order.id)
 
 
 func cancel(id: int, reason: String = "Cancelled by operator") -> bool:
-	return _abort(id, State.CANCELLED, reason)
+	return _request_abort(id, State.CANCELLED, reason)
 
 
 func fail(id: int, reason: String) -> bool:
-	return _abort(id, State.FAILED, reason)
+	return _request_abort(id, State.FAILED, reason)
 
 
-func _abort(id: int, outcome: Order.State, reason: String) -> bool:
+func _request_abort(id: int, outcome: Order.State, reason: String) -> bool:
 	if not _valid_id(id) or not orders[id].pending() or reason.is_empty():
 		return false
-	# Only unreleased barriers are indivisible. After release peers run independently.
+	if _dispatching:
+		_requests.append(_abort.bind(id, outcome, reason))
+		return true
+	if _busy:
+		return false
+	_busy = true
+	_abort(id, outcome, reason)
+	_flush()
+	_busy = false
+	return true
+
+
+func _abort(id: int, outcome: Order.State, reason: String) -> void:
+	if not orders[id].pending():
+		return
+	# Build reverse edges once. Both the FIFO suffix and operator links propagate.
+	var children: Dictionary[int, Array] = {}
+	var peers: Dictionary[int, Array] = {}
+	for order: Order in orders:
+		if not order.pending():
+			continue
+		for parent: int in order.dependencies:
+			if not children.has(parent):
+				children[parent] = []
+			children[parent].append(order.id)
+		if order.sync_id >= 0 and order.editable():
+			if not peers.has(order.sync_id):
+				peers[order.sync_id] = []
+			peers[order.sync_id].append(order.id)
 	var affected: Array[int] = [id]
-	var included: Dictionary[int, bool] = {id: true}
 	var cursor := 0
 	while cursor < affected.size():
-		var order := orders[affected[cursor]]
+		var current := affected[cursor]
 		cursor += 1
-		var unreleased := order.sync_id >= 0 and order.state != State.ACTIVE
-		for other: Order in orders:
-			if not other.pending() or included.has(other.id):
-				continue
-			if other.dependencies.has(order.id) or (unreleased and other.sync_id == order.sync_id):
-				affected.append(other.id)
-				included[other.id] = true
-	for affected_id: int in affected:
-		if affected_id == id:
-			_finish(orders[id], outcome, reason)
+		var order := orders[current]
+		if not order.pending():
+			continue
+		if peers.has(order.sync_id):
+			affected.append_array(peers[order.sync_id])
+			peers.erase(order.sync_id)
+		if children.has(current):
+			affected.append_array(children[current])
+		order.cause_id = id
+		if current == id:
+			_finish(order, outcome, reason)
 		else:
-			_finish(orders[affected_id], State.CANCELLED, "Blocked by #%d" % (id + 1))
-	_stop_if_finished()
-	return true
+			_finish(order, State.CANCELLED, "Blocked by #%d" % (id + 1))
+	_dirty = true
 
 
 func _finish(order: Order, outcome: Order.State, reason: String) -> void:
@@ -274,22 +420,44 @@ func _finish(order: Order, outcome: Order.State, reason: String) -> void:
 	_queues[order.actor].erase(order.id)
 	if _queues[order.actor].is_empty():
 		_queues.erase(order.actor)
-	_record(State.keys()[outcome].to_lower(), order.id, reason)
-	match outcome:
-		State.DONE:
-			completed.emit(order.id)
-		State.CANCELLED:
-			cancelled.emit(order.id)
-		State.FAILED:
-			failed.emit(order.id)
+	_notify(State.keys()[outcome].to_lower(), order.id, reason)
 
 
-func _stop_if_finished() -> void:
-	if running and _queues.is_empty():
-		_record(&"finished")
-		running = false
-		paused = false
-		_conditions.clear()
+func _notify(kind: StringName, id: int, reason := "") -> void:
+	_record(kind, id, reason)
+	_signals.append(events.back())
+
+
+func _flush() -> void:
+	while true:
+		if running and _queues.is_empty():
+			_record(&"finished")
+			running = false
+			paused = false
+			_conditions.clear()
+		if commit_world.is_valid() and not _signals.is_empty():
+			commit_world.call(_signals)
+		_dispatching = true
+		for event: Event in _signals:
+			match event.kind:
+				&"active":
+					started.emit(event.order_id)
+				&"done":
+					completed.emit(event.order_id)
+				&"failed":
+					failed.emit(event.order_id)
+				&"cancelled":
+					cancelled.emit(event.order_id)
+		_dispatching = false
+		_signals.clear()
+		if _reset_requested:
+			_reset()
+			return
+		if _requests.is_empty():
+			return
+		for request: Callable in _requests:
+			request.call()
+		_requests.clear()
 
 
 func _record(kind: StringName, id: int = -1, reason: String = "") -> void:
@@ -298,12 +466,26 @@ func _record(kind: StringName, id: int = -1, reason: String = "") -> void:
 
 
 func clear() -> void:
+	if _busy:
+		_reset_requested = true
+		return
+	_busy = true
+	_reset()
+	_busy = false
+
+
+func _reset() -> void:
 	running = false
 	paused = false
 	elapsed = 0.0
 	round_id = 0
+	revision = 0
 	orders.clear()
 	_queues.clear()
 	_starts.clear()
 	_conditions.clear()
 	events.clear()
+	_requests.clear()
+	_dirty = false
+	cleared.emit()
+	_reset_requested = false

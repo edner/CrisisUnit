@@ -15,7 +15,17 @@ var actor: int
 var action: StringName
 var duration: float
 var delay := 0.0
-var dependencies: Array[int] = []
+# Keep operator links even when they duplicate this FIFO edge.
+var predecessor := -1
+var explicit_dependencies: Array[int] = []
+# Compatibility view for CU-002/003 readers and the independent invariants.
+var dependencies: Array[int]:
+	get:
+		if predecessor < 0 or explicit_dependencies.has(predecessor):
+			return explicit_dependencies
+		var result := explicit_dependencies.duplicate()
+		result.push_front(predecessor)
+		return result
 var condition: StringName = &""
 var timeout := 10.0
 var sync_id := -1
@@ -24,10 +34,13 @@ var since := -1.0
 var condition_since := -1.0
 var finished_at := -1.0
 var failure_reason := ""
+var cause_id := -1
 
 # CU-002 readers use the first prerequisite as the predecessor.
 var after: int:
 	get:
+		if predecessor >= 0:
+			return predecessor
 		return dependencies[0] if not dependencies.is_empty() else -1
 
 
@@ -42,5 +55,9 @@ func pending() -> bool:
 	return state == State.DRAFT or state == State.WAITING or state == State.ACTIVE
 
 
+func editable() -> bool:
+	return state in [State.DRAFT, State.WAITING]
+
+
 func start_node() -> int:
-	return id if sync_id < 0 else sync_id
+	return id if sync_id < 0 or state == State.ACTIVE else sync_id
