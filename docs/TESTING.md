@@ -1,5 +1,5 @@
 # Testing
-Run the import, seven headless suites and smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, eight headless suites and smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -11,9 +11,11 @@ The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messag
 
 The suites cover the original scheduler contract, the command graph, world routing and input through the viewport. The graph suite checks FIFO exclusivity, independent progress, joins and barriers, cycle rejection, deadlines, failure propagation, selective cancellation and matching event sequences across frame sizes. The world suite covers reservation rules, group edits, route failure and replanning from an interrupted position.
 
+The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
+
 ## CU-003R reliability checks
 
-The same runner covers the original four suites plus [replanning](../game/tests/test_replanning.gd), the [audit](../game/tests/audit/test_cu003_audit.gd) and the [Reset probe](../game/tests/audit/probe_reentrant_clear.gd). On `integration/cu-003r-cu-004` run it again for eight suites including the existing planning HUD. Use separate worktrees or clean archives. The audit keeps the original fuzz, replay, lifecycle and load tests. Each finding now has a mandatory assertion. Performance figures are observations on the test machine.
+The same runner covers the original four suites plus [replanning](../game/tests/test_replanning.gd), the [audit](../game/tests/audit/test_cu003_audit.gd) and the [Reset probe](../game/tests/audit/probe_reentrant_clear.gd). Use separate worktrees or clean archives. The audit keeps the original fuzz, replay, lifecycle and load tests. Each finding now has a mandatory assertion. Performance figures are observations on the test machine.
 
 | Finding | Reproduction and required result |
 |---|---|
@@ -41,6 +43,24 @@ done
 ```
 
 The unmodified script still prints four diagnostic markers on CU-003R. F-04 checks time 8 s before group readiness. F-07 describes the approved cancellation rule. F-08 inspects the combined compatibility property. F-09 inspects an older queue entry without invoking B/J. The regular runner directly tests the updated rules and the actual input handlers. See [ADR 0003](decisions/0003-command-graph.md).
+
+## CU-004 graphical checks
+
+Run the viewport suites with rendering enabled. Each run should report zero failures and produce no engine errors.
+
+```sh
+for size in 1152x720 1920x1080 2560x1080
+do
+    for suite in test_command_lab test_planning_hud
+    do
+        godot --path game --resolution "$size" --script "res://tests/$suite.gd"
+    done
+done
+```
+
+1. Select A2 and A4, press M and B. Use Shift + C and Shift + T on the A4 draft. Press J, select A1 and press O. Verify both IDs in After.
+2. Start with Enter. Pause with Space after 1.5 seconds. Inspect A4 for its gate deadline and A2 for its waiting peer. Remove A4’s gate with Shift + C. Resume and pause again to inspect progress and A1’s prerequisite.
+3. Resume to completion. Queue twelve Observe orders. Use Q and E to reach both ends of the queue. Check that labels, inspector buttons and the bottom lane remain accessible above the scrollbar. Reset and confirm empty lanes.
 
 ## CU-003 graphical checks
 

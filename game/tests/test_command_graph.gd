@@ -16,6 +16,7 @@ func check(condition: bool, message: String) -> void:
 func _initialize() -> void:
 	_fifo_and_join()
 	_cycles()
+	_edit_plan()
 	_barrier()
 	_conditions()
 	_abort()
@@ -47,6 +48,42 @@ func _fifo_and_join() -> void:
 	plan.advance(50)
 	check(not plan.running and plan.elapsed == 5, "Clock stops at actual completion")
 	check(plan.queue_for(0).is_empty() and not plan.can_execute(), "No stale queue entries")
+
+
+func _edit_plan() -> void:
+	var plan := Plan.new()
+	var a := plan.add_order(0, "A", 0, 1)
+	var b := plan.add_order(0, "B", 0, 1)
+	var c := plan.add_order(1, "C", 0, 1)
+	check(plan.add_dependency(b, c) and plan.remove_dependency(b, c), "Detach a cross-lane prerequisite")
+	check(not plan.remove_dependency(b, c) and not plan.remove_dependency(b, a)
+			and plan.orders[b].dependencies == [a], "Protect movement and FIFO edges")
+	check(not plan.edit_timing(a, NAN, &"go") and not plan.edit_timing(b, -1, &"go")
+			and not plan.edit_timing(-1, 0, &""), "Reject invalid timing edits")
+	check(plan.edit_timing(a, 1, &"go") and plan.add_dependency(b, c), "Edit before GO")
+	plan.execute()
+	check(not plan.edit_timing(a, 0, &""), "Waiting order locked while clock runs")
+	plan.paused = true
+	check(not plan.edit_timing(c, 1, &"") and not plan.remove_order(c),
+			"Pause protects the active order")
+	check(plan.remove_dependency(b, c) and plan.orders[b].predecessor == a
+			and plan.orders[b].explicit_dependencies.is_empty() and plan.add_dependency(b, c),
+			"Pause permits validated revisions of the waiting graph")
+	plan.paused = false
+	plan.advance(3)
+	plan.paused = true
+	check(plan.edit_timing(a, 2, &"go") and plan.orders[a].condition_since == 1,
+			"Editing a satisfied delay preserves the gate timeout")
+	check(plan.edit_timing(a, 5, &"go") and plan.orders[a].condition_since == -1,
+			"Future delay disarms the gate until eligible")
+	check(plan.events[-1].kind == &"timing" and plan.events[-1].time == 3
+			and plan.events[-1].order_id == a, "Record timing edits on the shared clock")
+	plan.paused = false
+	plan.advance(11.5)
+	check(plan.orders[a].condition_since == 5, "Gate armed at new delay")
+	plan.advance(0.5)
+	check(plan.orders[a].state == State.FAILED and not plan.edit_timing(a, 0, &"")
+			and not plan.edit_timing(c, 0, &""), "Completed and failed history stays locked")
 
 
 func _cycles() -> void:

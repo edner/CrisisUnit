@@ -1,5 +1,30 @@
 # Shared status — 2026-12-27
 
+## CU-003R — Independent revalidation (2026-12-27)
+
+Reviewed pinned commits `5556b29` (CU-003R) and `15a411e` (integration with CU-004). See [independent report](reviews/CU-003R_REVALIDATION.md). No production changes or merges. **GO** for domain reliability; **CONDITIONAL GO** for completion of CU-004. Both headless runners passed (7/8 suites), original untouched audit passed all contracts with four historical markers, 400 seeds × four steps had zero violations, and an independent scheduler probe passed on both. A viewport probe reproduced R-01: paused waiting orders can be linked in the domain but not in the HUD. The report documents proposed acceptance criteria for exposing paused revision controls; actual graphical window/human playtest and Windows/macOS validation remain pending. The entries below preserve historical implementation records, not the current scheduler verdict.
+
+Next: verify PR #6 base/head and integrate the reliability fix by owner decision; address R-01 on CU-004 integration and validate the HUD before CU-005.
+
+
+## CU-004 — HUD planning
+
+Implemented in `1eef80d` with an ultrawide test correction in `7995819` on `feature/cu-004-hud-planning`. The branch starts at `1ce3cd0` from [CU-003 PR #3](https://github.com/edner/CrisisUnit/pull/3) to keep the HUD review separate.
+
+Four scrollable lanes show duration, state, prerequisites, shared starts and progress. The inspector explains wait, failure and cancellation reasons. The [controls](HUD_SPECIFICATION.md) support timing changes to drafts and paused waiting orders, draft links across agents and cancellation by order ID. [ADR 0004](decisions/0004-planning-timeline.md) explains the editing boundaries.
+
+Changes cover `game/scripts/command_lab.gd`, `command_plan.gd`, the HUD and camera in `presentation/`, new `lab_ui.gd`, `order_timeline.gd` and `order_text.gd`, plus the headless runner, graph and viewport tests and new `test_planning_hud.gd`.
+
+**Validation** on macOS, Apple M4, Godot 4.8.stable.official.6b1d9928d, Compatibility renderer
+
+- Import, five [headless suites](TESTING.md) and ten-frame smoke passed from a clean archive of `7995819`. Tests include link cycles, protected queue edges, deadline changes, pause and resume, cancellation and long queues.
+- Automated graphical checks passed at [1152×720](screenshots/cu-004-plan.png), [1920×1080](screenshots/cu-004-gate.png) and [2560×1080](screenshots/cu-004-progress.png). The board and controls fit at home zoom. The zoom test separates projection rounding from cursor drift.
+- A separate local audit ran 400 seeds at four step sizes on both `1ce3cd0` and `7995819`. Both had zero contract failures and the same nine observations. Two edge cases merit review before extending simulation callbacks or dynamic obstacles. A condition set inside a start listener can release at different times depending on frame size. A moving agent that fails an injected execution check can retain its previous sampled position.
+
+**Limits** include submission-order lanes, protected FIFO edges, no route changes during execution and session-only history. Human playtests and Windows validation remain pending.
+
+**Next task** is CU-005 for observation, NPC state and communication.
+
 ## CU-003R — Command graph reliability and replanning
 
 Technical review pending. `fix/cu-003r-command-reliability` builds on CU-003 `1ce3cd0` and the original [independent review](reviews/CU-003_TECHNICAL_REVIEW.md) at `36a0b15`. Implementation `f5ead31` and regressions `a96750e` cover the nine findings under the [approved decisions](decisions/0003-command-graph.md). See the [command API](COMMAND_SYSTEM.md) and [evidence by finding](TESTING.md).
@@ -21,7 +46,7 @@ Technical review pending. `fix/cu-003r-command-reliability` builds on CU-003 `1c
 
 ### CU-003 — Command graph and synchronization
 
-Implemented in `703c6a1` on `develop/holiday-foundation` after the CU-002 merge `ad89a22`. The lab now supports independent queues, saved subgroups, multiple dependencies, shared starts, delays, named conditions, selective cancellation, failure reasons and an in-memory event log. See the [command contract](COMMAND_SYSTEM.md), [controls](HUD_SPECIFICATION.md) and [ADR 0003](decisions/0003-command-graph.md).
+Implemented in `703c6a1` after the CU-002 merge `ad89a22` and published on `feature/cu-003-command-graph` for review against `develop/holiday-foundation`. The lab supports independent queues, saved subgroups, multiple dependencies, shared starts, delays, named conditions, selective cancellation, failure reasons and an in-memory event log. See the [command contract](COMMAND_SYSTEM.md), [controls](HUD_SPECIFICATION.md) and [ADR 0003](decisions/0003-command-graph.md).
 
 Changes span `game/scripts/commands/`, `command_plan.gd`, `command_lab.gd`, `presentation/lab_hud.gd`, `world/lab_session.gd`, `world/lab_map.gd`, the headless runner and the graph, world and viewport suites.
 

@@ -2,7 +2,7 @@
 
 ## Contrato da CU-003R
 
-O laboratório mantém uma fila por agente e um relógio de simulação compartilhado. As ordens recebem IDs sequenciais a partir de zero. A fila de texto exibe esses números a partir de um. A ordem mantém o mesmo ID até Reset, inclusive depois de concluída ou cancelada.
+O laboratório mantém uma fila por agente e um relógio de simulação compartilhado. As ordens recebem IDs sequenciais a partir de zero. A linha do tempo exibe esses números a partir de um. A ordem mantém o mesmo ID até Reset, inclusive depois de concluída ou cancelada.
 
 | API | Comportamento |
 |---|---|
@@ -61,10 +61,10 @@ Os ouvintes recebem o lote concluído. Pedidos de condição, pausa, cancelament
 
 `session.groups.define(name, actors)` salva uma seleção ordenada com IDs válidos e distintos. Use `members(name)` para obter uma cópia e `remove(name)` para excluir o grupo. Alterações de composição afetam apenas as próximas seleções. Tanto `session.queue_action(actors, action, options)` quanto `session.queue_move(actors, target, options)` aceitam essa seleção.
 
-O primeiro agente recebe a célula indicada. Para os seguintes, o laboratório escolhe o trajeto mais rápido entre oito posições vizinhas, respeitando as posições atuais e as paradas planejadas dos demais agentes. Queue move usa plataformas individuais. Um agente já no destino dispensa outro Move. Para cada participante, `session.last_submission` informa o ID criado ou -1 quando nenhum Move era necessário. O laboratório avisa quais agentes foram dispensados. B e J recusam a seleção até que esses agentes recebam outra ordem, evitando vincular uma ação anterior. Um pedido bloqueado mantém intacto o plano anterior do grupo.
+O primeiro agente recebe a célula indicada. Para os seguintes, o laboratório escolhe o trajeto mais rápido entre oito posições vizinhas, respeitando as posições atuais e as paradas planejadas dos demais agentes. Move usa plataformas individuais. Um agente já no destino dispensa outro Move. Para cada participante, `session.last_submission` informa o ID criado ou -1 quando nenhum Move era necessário. O laboratório avisa quais agentes foram dispensados. B e J recusam a seleção até que esses agentes recebam outra ordem, evitando vincular uma ação anterior. Um pedido bloqueado mantém intacto o plano anterior do grupo.
 
 Crie Moves pela sessão para fornecer a geometria. O próximo Move parte do último destino pendente ou da posição atual. Ao reordenar ou retirar um Move, a sessão refaz as rotas pendentes a partir da nova sequência e confere as reservas. Se houver um Move ativo, seu destino ancora o trecho seguinte. Falha ou cancelamento durante o trajeto interrompe o agente na posição alcançada. Uma nova rota inclui o trecho até o centro da célula quando o agente parou entre células. A sessão verifica a rota na partida e a disponibilidade do destino durante o movimento. Agentes ainda podem se cruzar no trajeto.
 
 ## Exemplo no laboratório
 
-Selecione A2 e A4, pressione T e C e use Queue move. Pressione B para sincronizar as partidas e J para guardar os dois IDs como dependências. Selecione A1 e use Queue observe. Após GO, pressione G. A2 e A4 partem juntos depois do atraso mínimo. A1 observa quando os dois chegam. Os [atalhos](HUD_SPECIFICATION.md), a [decisão de navegação](decisions/0002-lab-navigation.md) e o [grafo de execução](decisions/0003-command-graph.md) detalham a implementação.
+Selecione A2 e A4, pressione T e C e use Move. Pressione B para sincronizar as partidas e J para guardar os dois IDs como dependências. Selecione A1 e use Observe. Após GO, pressione G. A2 e A4 partem juntos depois do atraso mínimo. A1 observa quando os dois chegam. Os [atalhos](HUD_SPECIFICATION.md), a [decisão de navegação](decisions/0002-lab-navigation.md) e o [grafo de execução](decisions/0003-command-graph.md) detalham a implementação.
