@@ -2,7 +2,7 @@
 
 ## CU-004R2 — Planning HUD confirmation and feedback
 
-**Ready for local review.** The isolated branch `fix/cu-004r2-hud-feedback` starts at the verified [PR #8](https://github.com/edner/CrisisUnit/pull/8) head `c8b0e60` on `fix/cu-004r-paused-planning`. The PR targets `feature/cu-003-command-graph` at `238e082`. The changes below are local. Publication and integration await the owner's decision.
+**Ready for another technical review in [PR #8](https://github.com/edner/CrisisUnit/pull/8).** CU-004R2 was developed on `fix/cu-004r2-hud-feedback` from the reviewed head `c8b0e60` of `fix/cu-004r-paused-planning`. The PR targets `feature/cu-003-command-graph` at `238e082`.
 
 - `4a47c79` adds viewport reproductions to `game/tests/test_hud_feedback.gd`. On the reviewed base they produced 27 failed assertions across three sizes. [Before and after](TESTING.md#cu-004r2-regressions) records the actual destinations, hidden modifiers and misplaced history.
 - `259e4d6` updates `game/scripts/command_lab.gd`, `commands/command_graph.gd` and the presentation scripts `lab_hud.gd`, `lab_ui.gd`, `link_picker.gd`, `order_text.gd` and `order_timeline.gd`. A ground click explicitly takes control from the keyboard. Next Order stays visible, the timeline separates history and the inspector explains link conflicts. [HUD controls](HUD_SPECIFICATION.md#confirmation-and-feedback) and [ADR 0004](decisions/0004-planning-timeline.md) describe the decisions.
@@ -10,9 +10,9 @@
 
 **Automation.** On macOS Apple M4, standard Godot 4.8.stable.official.6b1d9928d, `sh game/tests/run_headless.sh` passed import, eleven suites and the ten-frame startup smoke. There were no engine errors. All 82 link predictions matched edits on independent plans. The 400-seed replay had zero violations and identical event traces at all four frame sizes. `sh game/tests/run_hud_review.sh` passed both viewport suites at 1152×720, 1920×1080 and 2560×1080 using Compatibility. All six native pointer placements were stable. Each repeated the injected one-pixel motion.
 
-**Capture inspection.** Reviewed 33 local frames, eleven at each requested size. The map fits at home zoom, the cross stays visible, the modifier IDs and inspector describe different orders, and the three-card removal fits with the history separator at 1152×720. Longer lanes still scroll. The focus outline, phase symbols, distinct link errors and Remove/Cancel colors were visible. Captures and logs are local review artifacts.
+**Capture inspection.** Reviewed 33 local frames, eleven at each requested size. The map fits at home zoom, the cross stays visible, the modifier IDs and inspector describe different orders, and the three-card removal fits with the history separator at 1152×720. Longer lanes still scroll. The focus outline, phase symbols, distinct link errors and Remove/Cancel colors were visible. The [review guide](TESTING.md#cu-004r-visual-review) links six representative frames. The complete capture set and logs remain local.
 
-**Human test and next action.** A human Mac trackpad session and visual sign-off remain pending. Follow the [desktop review](TESTING.md#cu-004r-visual-review) and obtain the owner's decision before updating PR #8. This change keeps the existing camera framing, click convention and scheduler. Proportional timing, adaptive layout, drag and drop, Undo/Redo and CU-005 remain outside this review.
+**Human test and next action.** A human Mac trackpad session and visual sign-off remain pending. Follow the [desktop review](TESTING.md#cu-004r-visual-review) and obtain the owner's decision before merging PR #8. This change keeps the existing camera framing, click convention and scheduler. Proportional timing, adaptive layout, drag and drop, Undo/Redo and CU-005 remain outside this review.
 
 ## CU-004R — Paused planning through the HUD (historical)
 

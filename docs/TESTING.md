@@ -15,7 +15,7 @@ The planning HUD suite drives real viewport events. It checks keyboard and point
 
 ## CU-004R2 regressions
 
-[HUD feedback](../game/tests/test_hud_feedback.gd) uses the real scene and viewport helpers. It disables automatic lab processing and advances the clock explicitly. Each scenario starts with A1 and an empty plan. The same cases run at all three headless sizes. The table compares the local test-only commit `4a47c79` based on PR #8 with `259e4d6` at each size. The ten existing suites passed on the original base.
+[HUD feedback](../game/tests/test_hud_feedback.gd) uses the real scene and viewport helpers. It disables automatic lab processing and advances the clock explicitly. Each scenario starts with A1 and an empty plan. The same cases run at all three headless sizes. The table compares the test-only commit `4a47c79` based on PR #8 with `259e4d6` at each size. The ten existing suites passed on the original base.
 
 | Paused after 0.1 s | Before | After |
 |---|---|---|
@@ -43,11 +43,11 @@ This [capture runner](../game/tests/run_hud_review.sh) requests three window siz
 | 01-links | The selected card and its explicit After link are legible across lanes. |
 | 02-reordered | The inspected order remains visible after moving earlier. The active head and team selection remain identifiable. |
 | 03-shared-start | Unsync is reachable. Feedback explains why removing a shared start is rejected. Check that Remove and Cancel are clearly distinct. |
-| 04-retarget | The amber cross, original route and confirmation instructions are visible together. Check for overlap with labels and the dock. |
-| 05-modifiers | With A2 selected, the next submission and inspected A1 order are clearly separate. |
-| 06-history | #1 and #3 remain together. The History label precedes removed #2. |
-| 07-picker | Source, Link, Cycle, Shared start, Same lane and Locked are identifiable. |
-| 08-cycle and 09-sync | Each rejection shows its own reason at the inspector. |
+| [04-retarget](screenshots/cu-004r2-retarget.png) | The amber cross, original route and confirmation instructions are visible together. Check for overlap with labels and the dock. |
+| [05-modifiers](screenshots/cu-004r2-modifiers.png) | With A2 selected, the next submission and inspected A1 order are clearly separate. |
+| [06-history](screenshots/cu-004r2-history.png) | #1 and #3 remain together. The History label precedes removed #2. |
+| [07-picker](screenshots/cu-004r2-picker.png) | Source, Link, Cycle, Shared start, Same lane and Locked are identifiable. |
+| [08-cycle](screenshots/cu-004r2-cycle.png) and [09-sync](screenshots/cu-004r2-sync.png) | Each rejection shows its own reason at the inspector. |
 | 10-running and 11-finished | The header uses distinct symbols and colors. Compare Planning in 01 and Paused in 04. |
 
 **Human verification remains separate.** On a Mac, repeat UX-001 using a trackpad. Rest a finger on it after the arrow, move lightly over the HUD and beyond the floor, then confirm with Enter. Repeat with a deliberate ground click and an invalid click followed by Enter. Record the cross, stored destination and arrival. Repeat UX-002 and UX-004, including a reordered removal. Check legibility, hover and the difference between inspection and team selection.
