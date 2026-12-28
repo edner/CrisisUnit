@@ -35,13 +35,19 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 
-func _capture(label: String) -> void:
-	if _capture_dir.is_empty():
+func _capture(label: String, hover := Vector2.INF) -> void:
+	if DisplayServer.get_name() == "headless":
 		return
 	await _layout()
+	# The native window may receive motion during layout. Reapply a scripted
+	# hover in this same frame, without moving the user's physical pointer.
+	if hover.is_finite():
+		_motion(hover)
 	# Window managers can suspend automatic drawing of an occluded window.
 	# Request this frame explicitly before reading the real viewport.
 	RenderingServer.force_draw(false)
+	if _capture_dir.is_empty():
+		return
 	var frame := root.get_texture().get_image()
 	check(frame != null and not frame.is_empty(), "Rendered frame available")
 	if frame == null or frame.is_empty():

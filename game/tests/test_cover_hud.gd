@@ -104,9 +104,11 @@ func _group_cover() -> void:
 			"Shift + Z flips the preview without changing formation or simulation")
 	_key(KEY_Z, true)
 	_motion(wall)
-	await _capture("27-cover-preview")
+	await _capture("27-cover-preview", wall)
 	if DisplayServer.get_name() != "headless":
-		for actor: int in preview.slots:
+		var rendered := lab.overlay.cover_preview
+		check(rendered.slots.size() == 4 and rendered.error.is_empty(), "Draw the complete Pair preview")
+		for actor: int in rendered.slots:
 			var marker := lab.overlay._marker_center(actor)
 			for member: int in lab.selection:
 				check(not lab.overlay._tag(member).grow(12).has_point(marker), "Preview leaves agent IDs readable")
@@ -167,7 +169,8 @@ func _join_corner() -> void:
 	_motion(_screen(corner))
 	check(lab.overlay.cover_preview.joining == 0 and hud._notice.text.contains("Join A1"),
 			"A2 can see the available standing place")
-	await _capture("29-corner-join")
+	await _capture("29-corner-join", _screen(corner))
+	check(lab.overlay.cover_preview.joining == 0, "Join preview survives the layout pass")
 	var before := _snapshot()
 	_key(KEY_Z, true)
 	_click(_screen(corner))
