@@ -21,13 +21,13 @@ States must use icons/text in addition to color. HUD must not reveal unobserved 
 | Zoom / recenter | Wheel at cursor or + and − buttons / Center or Home |
 | Plan Move | Left or right click open ground. Move or M targets each agent's training pad |
 | Queue other actions | Observe or O, Hold or H |
-| Inspect | Click a card or use the inspector arrows. Q and E cycle through order IDs and reveal the card |
+| Inspect | Click a card or use the inspector arrows. Q and E follow visible cards left to right, including history, then continue to the next lane and wrap |
 | Edit delay / gate | Delay or Shift + T cycles 0, 1, 3 and 5 seconds from GO. Gate or Shift + C toggles the wait for G. Available for drafts and paused waiting orders |
 | Add or detach a prerequisite | Inspect the dependent order. Click Link and a card in another lane, or use L, Q/E, L. Choose an existing prerequisite to detach it. Esc exits the picker |
 | Change queue order | Earlier / Later or Shift + Q / E moves one slot within the inspected agent’s queue. The active head stays first |
 | Remove one order | Remove or Shift + Delete / Backspace reconnects the rest of the lane. Detach explicit dependents and dissolve pending shared starts first |
 | Dissolve a shared start | Unsync or U on an editable member releases the whole pending group, preserving its orders |
-| Change a Move destination | Retarget or P starts a cell picker. Click open ground or use arrows and Enter. Esc or Exit pick abandons the edit. The amber cross marks the candidate cell |
+| Change a Move destination | Retarget or P starts at the saved endpoint. Arrows move the amber cross one cell and Enter confirms it. A click on open ground chooses and confirms the clicked cell. Esc or Exit pick abandons the edit |
 | Cancel the inspected order | Cancel order, Delete or Backspace. Dependents and unreleased synchronized peers are affected |
 | Execute / pause | GO or Enter starts drafts. Pause, Resume or Space toggles the clock during execution |
 | Reset or Shift + R | Restore the initial view, selection and positions. Clear commands, groups and conditions |
@@ -38,9 +38,19 @@ States must use icons/text in addition to color. HUD must not reveal unobserved 
 | Join dependencies | J remembers each selected agent’s last editable order. Select the recipient and queue an action to wait for all remembered orders. Press J again before queuing to clear the link |
 | Cancel | X cancels the first pending order of each selected agent. Shift + X cancels the last. Both propagate to dependent orders |
 
-Edits apply to drafts and paused waiting orders. Q/E traverses stable IDs, while the lane shows the actual queue sequence. An active order keeps its path and timing until completion or explicit cancellation. A Removed card remains in history. Cancel also stops dependent orders. A rejected edit leaves the schedule intact and shows an amber notice. When choosing a destination, arrows move the cross by one map cell, keyboard panning pauses and Enter confirms the cell. A rejected destination keeps the picker open. Changing the inspected card, resuming or resetting disarms it.
+## Confirmation and feedback
 
-Hover over Team or Queue Action for shortcuts. T, C and J apply to the next accepted submission. Shift + T and Shift + C edit the inspected order independently of team selection.
+The header pairs the clock with a label, symbol and color. Planning uses a steel diamond, Running a cyan play symbol, Paused amber pause bars and Finished a green check. The home camera and reserved header and dock heights stay fixed.
+
+**Destination.** During Retarget, keyboard panning pauses. Pointer motion alone never moves the cross, including motion over panels, outside the floor or on window focus. The mouse takes control through a ground click. An invalid click or an attempt to step beyond the map leaves the previous cross visible. The inspector explains the rejection and Enter cannot submit a fallback cell. Move the cross with an arrow, click a valid cell or exit. Changing the inspected card, resuming and resetting disarm the picker. The original route stays in place until the world accepts the replacement.
+
+**Next order.** The right panel shows clickable T, C and J controls. Armed values appear in amber with the delay from GO, the G requirement and all remembered one-based IDs. They stay visible during pause, agent changes and rejected submissions. A successful submission consumes them. GO and Reset clear them. A cancelled or removed prerequisite invalidates the remembered join. Shift + T and Shift + C edit the inspected card independently.
+
+**Timeline.** Each lane shows the actual active and pending queue, then a History separator and terminal cards by stable ID. The white outline identifies inspection and retains the state text and color. The filled cyan roster button identifies team selection. Remove stays amber and Cancel stays coral on hover. Remove repairs the queue and keeps the ID and removal reason in History. Cancel interrupts dependents and unreleased synchronized peers. Active orders retain path and timing until completion or explicit cancellation.
+
+**Links.** Edit drafts and paused waiting orders. The picker marks the source, valid Link targets and existing Unlink targets, including same-lane explicit links made with J. Locked, Same lane, Cycle and Shared start badges explain impediments. Inspect a candidate to read its reason. A rejected choice returns to the source and explains the problem next to the inspector. The [read-only query](decisions/0004-planning-timeline.md) respects FIFO and synchronized starts. Only accepted edits change the schedule.
+
+Hover over Team or Queue Action for more shortcuts.
 
 The [original CU-004 timeline](screenshots/cu-004-plan.png) keeps four agent labels fixed while cards scroll horizontally. Read each lane from left to right. Width follows content. The duration and progress bar show simulation time. Card numbers are one-based. Sync identifies a shared start and After lists prerequisites. Hover for full details. The inspector shows the current blocker, remaining wait, completion time or failure and cancellation reason. See [paused gate](screenshots/cu-004-gate.png) and [movement progress](screenshots/cu-004-progress.png).
 

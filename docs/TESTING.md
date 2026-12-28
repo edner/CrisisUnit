@@ -1,5 +1,5 @@
 # Testing
-Run the import, ten headless suites and smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, eleven headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -13,17 +13,30 @@ The suites cover the original scheduler contract, the command graph, world routi
 
 The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
 
+## CU-004R2 regressions
+
+[HUD feedback](../game/tests/test_hud_feedback.gd) uses the real scene and viewport helpers. It disables automatic lab processing and advances the clock explicitly. Each scenario starts with A1 and an empty plan. The same cases run at all three headless sizes. The table compares the local test-only commit `4a47c79` based on PR #8 with `259e4d6` at each size. The ten existing suites passed on the original base.
+
+| Paused after 0.1 s | Before | After |
+|---|---|---|
+| UX-001, Move to (−4, 3) and (−4, 4), point at (0, 3), P, Right, wait one frame, move one pixel right, wait one frame, Enter | Cross, route and arrival all moved to (0, 3) | All three stay at (−3.5, 4) |
+| UX-002, H O, then T C J, switch to A2 and queue O | The pause hint hid all three applied values | Next Order shows GO +1 s, Wait for G and After #2. A2 receives all three and the controls clear |
+| UX-004, H O H, then Q and Shift + Backspace | #2 stayed between #1 and #3 with Cancelled and In agent queue | #1 and #3 are adjacent. History retains #2 and Removed by operator. #3 finishes |
+| UX-004 after moving a fourth order twice to the left | #4 stayed between #1 and #2 | The lane shows #1, #2 and #3 followed by History and #4. #3 finishes |
+
+Additional cases cover repeated and off-map motion, HUD motion, bad clicks followed by Enter, an out-of-bounds arrow, a deliberate left click, Esc, Reset while targeting during active progress, modifier toggles, multiple dependency IDs, rejected submissions, visible traversal, cancellation propagation, inspector colors and hover contrast. The test compares revision, clock, event identities and values, orders, dependencies, queues and positions across highlighting, navigation and rejection. The [graph suite](../game/tests/test_command_graph.gd) compares 82 conflict predictions to real edits on independent draft and paused plans. The scheduler audit replays 400 seeds at 0.25, 0.5, 1 and 2 seconds per step.
+
 ## CU-004R visual review
 
 The runner includes [independent scheduler coverage](../game/tests/audit/test_cu003r_independent.gd) and the [paused-link regression](../game/tests/audit/probe_cu004_pause_links.gd). It also resizes a headless Godot window to 1152×720, 1920×1080 and 2560×1080. It checks input, button sizes, containment, overlap, scrolling and reset. Rendering and subjective legibility need a graphical run.
 
-Run the following from the repository root in a local desktop session. The script finds a standard Godot.app installation on macOS or uses GODOT_BIN or godot on PATH. Keep the pointer outside the window during scripted input.
+Run the following from the repository root in a local desktop session. The script finds a standard Godot.app installation on macOS or uses GODOT_BIN or godot on PATH. Leave the pointer still while the runner moves its own test window.
 
 ```sh
 sh game/tests/run_hud_review.sh
 ```
 
-This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces a viewport log and four PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. If the OS constrains a window or applies HiDPI scaling, record the actual dimensions. Capture requires a graphical display. Existing CU-004 screenshots predate the new inspector.
+This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces `viewport.log`, `feedback.log` and eleven PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. The feedback suite repeats the one-pixel test with the native pointer inside and outside the window. Check for both `inside=true stable=true` and `inside=false stable=true` per size. Record a missing or unstable placement as pending even if the synthetic checks passed. Capture requires a graphical display.
 
 | Frame | Review criterion |
 |---|---|
@@ -31,6 +44,13 @@ This [capture runner](../game/tests/run_hud_review.sh) requests three window siz
 | 02-reordered | The inspected order remains visible after moving earlier. The active head and team selection remain identifiable. |
 | 03-shared-start | Unsync is reachable. Feedback explains why removing a shared start is rejected. Check that Remove and Cancel are clearly distinct. |
 | 04-retarget | The amber cross, original route and confirmation instructions are visible together. Check for overlap with labels and the dock. |
+| 05-modifiers | With A2 selected, the next submission and inspected A1 order are clearly separate. |
+| 06-history | #1 and #3 remain together. The History label precedes removed #2. |
+| 07-picker | Source, Link, Cycle, Shared start, Same lane and Locked are identifiable. |
+| 08-cycle and 09-sync | Each rejection shows its own reason at the inspector. |
+| 10-running and 11-finished | The header uses distinct symbols and colors. Compare Planning in 01 and Paused in 04. |
+
+**Human verification remains separate.** On a Mac, repeat UX-001 using a trackpad. Rest a finger on it after the arrow, move lightly over the HUD and beyond the floor, then confirm with Enter. Repeat with a deliberate ground click and an invalid click followed by Enter. Record the cross, stored destination and arrival. Repeat UX-002 and UX-004, including a reordered removal. Check legibility, hover and the difference between inspection and team selection.
 
 For a human playtest, run the lab in Godot. Queue Hold, Observe and Move for A1. Queue a gated Hold for A2 with C then H. Start with Enter and pause immediately. Select A1’s Observe, use L and choose A2’s waiting Hold. Detach the link, move Observe after Move, retarget Move, then remove Observe. Confirm that A1's active Hold remains intact, A2 is unaffected and the timer is frozen. Resume with Space, release A2 with G and verify arrival. Repeat once using keyboard shortcuts only. Check cancellations separately. Record commit, OS, Godot version, actual sizes, unexpected inputs, visual defects and reproduction steps in the review. Keep the reviewer in a separate worktree to avoid changing another agent’s checkout.
 
