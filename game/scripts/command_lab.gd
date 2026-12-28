@@ -6,6 +6,7 @@ const LabCamera = preload("res://scripts/presentation/lab_camera.gd")
 const World = preload("res://scripts/presentation/lab_world.gd")
 const Overlay = preload("res://scripts/presentation/lab_overlay.gd")
 const Hud = preload("res://scripts/presentation/lab_hud.gd")
+const Picker = preload("res://scripts/presentation/link_picker.gd")
 const Order = preload("res://scripts/commands/command_order.gd")
 const DELAYS: Array[float] = [0.0, 1.0, 3.0, 5.0]
 const RELEASE := &"release"
@@ -21,6 +22,7 @@ var _origin := Vector2.ZERO
 var _additive := false
 var _orders_changed := false
 var _next := Order.Options.new()
+var _target_error := ""
 
 
 func _ready() -> void:
@@ -42,6 +44,16 @@ func _ready() -> void:
 	hud.selected.connect(_select)
 	hud.select_all.connect(_all)
 	hud.action_requested.connect(_queue)
+	hud.modifier_requested.connect(_planning_key)
+	hud.sync_requested.connect(_planning_key.bind(KEY_B))
+	hud.release_requested.connect(_release)
+	hud.timeline.timing_requested.connect(_edit_timing)
+	hud.timeline.link_requested.connect(_toggle_link)
+	hud.timeline.cancel_requested.connect(_cancel_order)
+	hud.timeline.reorder_requested.connect(_reorder)
+	hud.timeline.remove_requested.connect(_remove_order)
+	hud.timeline.unsync_requested.connect(_unsync)
+	hud.timeline.target_changed.connect(_target_changed)
 	hud.go.connect(_go)
 	hud.pause.connect(_pause)
 	hud.reset.connect(_reset)
@@ -52,6 +64,9 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if _target_key(event) or hud.timeline.handle_key(event):
+			get_viewport().set_input_as_handled()
+			return
 		if event.keycode >= KEY_1 and event.keycode <= KEY_4:
 			_select(event.keycode - KEY_1, event.shift_pressed or event.is_command_or_control_pressed())
 		elif event.keycode == KEY_ESCAPE:
@@ -63,15 +78,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera.home()
 		elif event.keycode == KEY_SPACE:
 			_pause()
+		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER] and session.plan.can_execute():
+			_go()
+		elif event.is_command_or_control_pressed() or event.alt_pressed:
+			return
+		elif event.keycode == KEY_R and event.shift_pressed:
+			_reset()
 		elif event.keycode >= KEY_F1 and event.keycode <= KEY_F4:
 			_group_key("F%d" % (event.keycode - KEY_F1 + 1), event.shift_pressed)
 		elif event.keycode == KEY_X:
 			_cancel_selected(event.shift_pressed)
 		elif event.keycode == KEY_G and session.plan.running:
-			session.plan.set_condition(RELEASE, true)
-			_refresh("Release signal sent.")
+			_release()
 		elif session.plan.can_plan():
 			_planning_key(event.keycode)
+	# Only a ground click hands the keyboard cross to the pointer. Motion can
+	# also come from focus changes, camera movement or a stationary trackpad.
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
@@ -94,7 +116,7 @@ func _input(event: InputEvent) -> void:
 		if _drag_button == MOUSE_BUTTON_MIDDLE:
 			camera.drag(_origin, event.position)
 			_origin = event.position
-		elif overlay.marquee.has_area() or event.position.distance_to(_origin) > 5:
+		elif hud.timeline.target_id < 0 and (overlay.marquee.has_area() or event.position.distance_to(_origin) > 5):
 			overlay.marquee = Rect2(_origin, event.position - _origin).abs()
 			overlay.queue_redraw()
 	elif event is InputEventMouseButton and event.button_index == _drag_button and not event.pressed:
@@ -108,7 +130,7 @@ func _input(event: InputEvent) -> void:
 				_refresh()
 			elif event.position.distance_to(_origin) <= 5 and get_viewport().gui_get_hovered_control() == null:
 				var actor := overlay.pick(event.position)
-				if actor >= 0:
+				if hud.timeline.target_id < 0 and actor >= 0:
 					_select(actor, _additive)
 				else:
 					_move(event.position)
@@ -155,6 +177,9 @@ func _group_key(slot: StringName, save: bool) -> void:
 
 func _planning_key(key: Key) -> void:
 	match key:
+		KEY_M, KEY_O, KEY_H:
+			_queue({KEY_M: "Move", KEY_O: "Observe", KEY_H: "Hold"}[key])
+			return
 		KEY_T:
 			_next.delay = DELAYS[(DELAYS.find(_next.delay) + 1) % DELAYS.size()]
 		KEY_C:
@@ -185,21 +210,174 @@ func _planning_key(key: Key) -> void:
 	_refresh()
 
 
+func _release() -> void:
+	session.plan.set_condition(RELEASE, true)
+	_refresh("Release signal sent.")
+
+
+func _edit_timing(id: int, toggle_gate: bool) -> void:
+	var plan := session.plan
+	if not plan.can_edit_timing(id):
+		return
+	var order := plan.orders[id]
+	var delay := order.delay
+	var condition := order.condition
+	if toggle_gate:
+		condition = RELEASE if condition.is_empty() else &""
+	else:
+		delay = DELAYS[(DELAYS.find(delay) + 1) % DELAYS.size()]
+	if not plan.edit_timing(id, delay, condition):
+		_refresh("Timing rejected. Check this order’s dependencies and route.")
+		return
+	_refresh()
+
+
+func _toggle_link(id: int, prerequisite: int) -> void:
+	var plan := session.plan
+	if not plan.can_edit_timing(id):
+		return
+	var picker := Picker.new(plan, id)
+	var rejection := picker.rejection(prerequisite)
+	if not rejection.is_empty():
+		_edit_error(rejection)
+		return
+	var linked := picker.choices[prerequisite] == Picker.Choice.DETACH
+	var accepted := (plan.remove_dependency(id, prerequisite) if linked
+			else plan.add_dependency(id, prerequisite))
+	if not accepted:
+		_edit_error("Link rejected during plan validation.")
+		return
+	_refresh()
+
+
+func _reorder(id: int, direction: int) -> void:
+	var plan := session.plan
+	if not plan.can_edit_timing(id):
+		return
+	var queue := plan.queue_for(plan.orders[id].actor)
+	if not plan.move_order(id, queue.find(id) + direction):
+		_edit_error("Reorder rejected. Check for a cycle or blocked route.")
+		return
+	_refresh()
+
+
+func _unsync(id: int) -> void:
+	if not session.plan.unsync(id):
+		_refresh("Only a pending start group can be dissolved.")
+		return
+	_refresh("Start group dissolved. Orders remain in their lanes.")
+
+
+func _remove_order(id: int) -> void:
+	var plan := session.plan
+	if not plan.can_edit_timing(id):
+		return
+	if plan.orders[id].sync_id >= 0:
+		_edit_error("Use Unsync first to dissolve the shared start.")
+		return
+	for child: Order in plan.orders:
+		if child.editable() and child.explicit_dependencies.has(id):
+			_edit_error("Unlink #%d from #%d before removing the prerequisite." % [child.id + 1, id + 1])
+			return
+	if not plan.remove_order(id):
+		_edit_error("Removal rejected. Check the remaining route.")
+		return
+	_after_cancel("Removed #%d. Later orders keep their place in the queue." % (id + 1))
+
+
+func _target_changed(id: int) -> void:
+	_target_error = ""
+	camera.set_process(id < 0)
+	overlay.target_id = id
+	if id >= 0:
+		overlay.target_cell = session.routes[id].points[-1]
+	overlay.queue_redraw()
+	hud.show_notice(session.plan, selection, "", _next)
+
+
+func _target_key(event: InputEventKey) -> bool:
+	if hud.timeline.target_id < 0 or event.is_command_or_control_pressed() or event.alt_pressed:
+		return false
+	if event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		if _target_error.is_empty():
+			_apply_target(overlay.target_cell)
+		else:
+			_reject_target(_target_error)
+		return true
+	var direction := Vector2.ZERO
+	match event.keycode:
+		KEY_LEFT:
+			direction = Vector2.LEFT
+		KEY_RIGHT:
+			direction = Vector2.RIGHT
+		KEY_UP:
+			direction = Vector2.UP
+		KEY_DOWN:
+			direction = Vector2.DOWN
+		_:
+			return false
+	var limits := LabMap.FLOOR.grow(-LabMap.CELL)
+	var cell := overlay.target_cell + direction * LabMap.CELL
+	if cell != cell.clamp(limits.position, limits.end):
+		_reject_target("Outside the map. Move the cross or click open ground.")
+		return true
+	_target_error = ""
+	overlay.target_cell = cell
+	overlay.queue_redraw()
+	hud.show_notice(session.plan, selection, "", _next)
+	hud.timeline.update_clock()
+	return true
+
+
+func _reject_target(message: String) -> void:
+	# Keep the last cross visible, but never let Enter confirm a fallback.
+	_target_error = message
+	_edit_error(message)
+
+
+func _edit_error(message: String) -> void:
+	_refresh(message)
+	hud.timeline.show_error(message)
+
+
+func _apply_target(cell: Vector2) -> void:
+	var id := hud.timeline.target_id
+	if not session.retarget_move(id, cell):
+		_reject_target("Destination rejected. Choose a free, reachable cell.")
+		return
+	hud.timeline.stop_targeting()
+	_refresh("Destination updated for #%d." % (id + 1))
+
+
+func _cancel_order(id: int) -> void:
+	session.plan.cancel(id)
+	_after_cancel()
+
+
 func _cancel_selected(last: bool) -> void:
 	for actor: int in selection:
 		var queue := session.plan.queue_for(actor)
 		if not queue.is_empty():
 			session.plan.cancel(queue[-1] if last else queue[0])
+	_after_cancel()
+
+
+func _after_cancel(message: String = "") -> void:
 	if not session.plan.valid_options(_next):
 		_next.dependencies.clear()
-	_refresh()
+	_refresh(message)
 
 
 func _move(screen: Vector2) -> void:
-	if camera.hits_block(screen):
+	if hud.timeline.target_id >= 0:
+		if not get_viewport().get_visible_rect().has_point(screen) or camera.hits_block(screen):
+			_reject_target("Route blocked. Click open ground or use arrows.")
+		else:
+			_apply_target(camera.ground_at(screen).snappedf(LabMap.CELL))
+	elif camera.hits_block(screen):
 		_refresh("Route blocked • Choose open ground.")
-		return
-	_submitted(session.queue_move(selection, camera.ground_at(screen), _next))
+	else:
+		_submitted(session.queue_move(selection, camera.ground_at(screen), _next))
 
 
 func _queue(action: String) -> void:

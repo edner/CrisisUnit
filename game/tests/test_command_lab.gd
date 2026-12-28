@@ -72,10 +72,15 @@ func _camera() -> void:
 	var initial_size := camera.size
 	var anchor := Vector2(2, -2)
 	var cursor := _screen(anchor)
+	# A 2560×1080 window rounds the logical width to 1706. Test the projection
+	# in pixels and measure zoom drift from the actual point under the cursor.
+	var before_zoom := camera.ground_at(cursor)
 	check(camera.projection == Camera3D.PROJECTION_ORTHOGONAL, "Orthographic projection")
+	check(_screen(before_zoom).distance_to(cursor) < 0.5, "Cursor projection within half a pixel")
 	_mouse(cursor, MOUSE_BUTTON_WHEEL_UP, true)
+	_mouse(cursor, MOUSE_BUTTON_WHEEL_UP, false)
 	check(camera.size < initial_size, "Wheel zoom")
-	check(camera.ground_at(cursor).distance_to(anchor) < 0.001, "Zoom stays under cursor")
+	check(camera.ground_at(cursor).distance_to(before_zoom) < 0.001, "Zoom stays under cursor")
 	_mouse(cursor, MOUSE_BUTTON_MIDDLE, true)
 	_motion(cursor + Vector2(40, 30))
 	_mouse(cursor + Vector2(40, 30), MOUSE_BUTTON_MIDDLE, false)
@@ -165,7 +170,7 @@ func _graph_controls() -> void:
 	_key(KEY_3)
 	_click(lab.hud._actions[2].get_global_rect().get_center())
 	check(plan.orders[2].dependencies == [0, 1] and plan.orders[2].delay == 0, "Join applies to next order")
-	check(lab.hud._timeline.text.contains("Sync") and lab.hud._timeline.text.contains("After #1 #2"),
+	check(lab.hud.timeline._cards[0].text.contains("Sync") and lab.hud.timeline._details.text.contains("After #1 #2"),
 			"Queue displays barrier and prerequisites")
 	_click(lab.hud._go.get_global_rect().get_center())
 	lab._process(1.5)
@@ -175,7 +180,7 @@ func _graph_controls() -> void:
 	check(plan.orders[0].since == 1.5 and plan.orders[1].since == 1.5, "Release via keyboard")
 	_key(KEY_1)
 	_key(KEY_X)
-	check(lab.hud._timeline.text.contains("cancelled") and lab.session.routes.keys() == [1],
+	check(lab.hud.timeline._cards[0].text.contains("Cancelled") and lab.session.routes.keys() == [1],
 			"Selective cancellation updates the queue and previews")
 	lab._process(5)
 	check(lab.session.positions[1] == LabMap.pad(1) and not plan.running, "Peer finishes independently")

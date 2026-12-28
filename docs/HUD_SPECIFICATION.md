@@ -2,13 +2,13 @@
 Original mockups remain in README: dark navy/steel, cyan selected/friendly, amber unknown, clear readable typography. Designs are conceptual.
 | Region | Purpose |
 |---|---|
-| Top | incident, objectives, simulation status, pause |
+| Top | incident, objectives, simulation status, GO, pause, resume, reset |
 | Left | team roster, subgroups, selected agent, readiness |
 | Center | ortho world view, selection, routes, visible contacts, observed vs unknown |
 | Right | contextual commands: movement, observation, interaction, communication, equipment, hold |
-| Bottom | per-agent timeline, dependency links, GO, pause, cancel, replan |
+| Bottom | per-agent timeline, dependency links, order details, cancel, replan |
 | Optional | inspect feed, manual control status, mission report |
-States must use icons/text in addition to color. HUD must not reveal unobserved NPCs. Use containers and test 1152×720, 1920×1080 and ultrawide. Full timeline editing, prerequisite tooltips and adjustable UI scale remain planned.
+States must use icons/text in addition to color. HUD must not reveal unobserved NPCs. Use containers and test 1152×720, 1920×1080 and ultrawide. Adjustable UI scale remains planned.
 
 ## Command lab controls
 
@@ -19,18 +19,39 @@ States must use icons/text in addition to color. HUD must not reveal unobserved 
 | Select all / clear | Select all or Cmd/Ctrl + A / Esc |
 | Pan | WASD, arrows or middle-button drag |
 | Zoom / recenter | Wheel at cursor or + and − buttons / Center or Home |
-| Plan Move | Left or right click open ground. Queue move targets each agent's training pad |
-| Execute / pause | GO starts drafts. Pause, Resume or Space toggles the clock during execution |
-| Reset | Restore the initial view, selection and positions. Clear commands, groups and conditions |
+| Plan Move | Left or right click open ground. Move or M targets each agent's training pad |
+| Queue other actions | Observe or O, Hold or H |
+| Inspect | Click a card or use the inspector arrows. Q and E follow visible cards left to right, including history, then continue to the next lane and wrap |
+| Edit delay / gate | Delay or Shift + T cycles 0, 1, 3 and 5 seconds from GO. Gate or Shift + C toggles the wait for G. Available for drafts and paused waiting orders |
+| Add or detach a prerequisite | Inspect the dependent order. Click Link and a card in another lane, or use L, Q/E, L. Choose an existing prerequisite to detach it. Esc exits the picker |
+| Change queue order | Earlier / Later or Shift + Q / E moves one slot within the inspected agent’s queue. The active head stays first |
+| Remove one order | Remove or Shift + Delete / Backspace reconnects the rest of the lane. Detach explicit dependents and dissolve pending shared starts first |
+| Dissolve a shared start | Unsync or U on an editable member releases the whole pending group, preserving its orders |
+| Change a Move destination | Retarget or P starts at the saved endpoint. Arrows move the amber cross one cell and Enter confirms it. A click on open ground chooses and confirms the clicked cell. Esc or Exit pick abandons the edit |
+| Cancel the inspected order | Cancel order, Delete or Backspace. Dependents and unreleased synchronized peers are affected |
+| Execute / pause | GO or Enter starts drafts. Pause, Resume or Space toggles the clock during execution |
+| Reset or Shift + R | Restore the initial view, selection and positions. Clear commands, groups and conditions |
 | Save / recall a subgroup | Shift + F1–F4 saves the selection. An empty selection clears that slot. F1–F4 recalls the saved agents |
 | Delay the next submission | T cycles through 0, 1, 3 and 5 seconds from GO |
 | Set / release a condition | C toggles the next submission's wait for G. G sets the round's release signal. The waiting limit is 10 simulation seconds |
-| Start together | B links the last editable order of each selected agent at a single start barrier |
-| Join dependencies | J remembers the last editable order of each selected agent. Select the recipient and queue an action to wait for all remembered orders. Press J again before queuing to clear the link |
+| Start together | B links each selected agent’s last editable order at a single start barrier |
+| Join dependencies | J remembers each selected agent’s last editable order. Select the recipient and queue an action to wait for all remembered orders. Press J again before queuing to clear the link |
 | Cancel | X cancels the first pending order of each selected agent. Shift + X cancels the last. Both propagate to dependent orders |
 
-During a pause, the existing action buttons and map clicks can submit waiting orders. B and J reject an actor who skipped a Move because they were already there. Submit a new order for that actor first. Queue identifies a FIFO predecessor and After identifies explicit prerequisites. Batch editing and reordering are available through the [plan API](COMMAND_SYSTEM.md).
+## Confirmation and feedback
 
-Hover over Commands for shortcuts. T, C and J apply to the next accepted submission. The queue shows one-based order IDs, shared start IDs, delays, conditions, dependencies and failure or cancellation reasons. The advanced timeline is planned for CU-004.
+The header pairs the clock with a label, symbol and color. Planning uses a steel diamond, Running a cyan play symbol, Paused amber pause bars and Finished a green check. The home camera and reserved header and dock heights stay fixed.
+
+**Destination.** During Retarget, keyboard panning pauses. Pointer motion alone never moves the cross, including motion over panels, outside the floor or on window focus. The mouse takes control through a ground click. An invalid click or an attempt to step beyond the map leaves the previous cross visible. The inspector explains the rejection and Enter cannot submit a fallback cell. Move the cross with an arrow, click a valid cell or exit. Changing the inspected card, resuming and resetting disarm the picker. The original route stays in place until the world accepts the replacement.
+
+**Next order.** The right panel shows clickable T, C and J controls. Armed values appear in amber with the delay from GO, the G requirement and all remembered one-based IDs. They stay visible during pause, agent changes and rejected submissions. A successful submission consumes them. GO and Reset clear them. A cancelled or removed prerequisite invalidates the remembered join. Shift + T and Shift + C edit the inspected card independently.
+
+**Timeline.** Each lane shows the actual active and pending queue, then a History separator and terminal cards by stable ID. The white outline identifies inspection and retains the state text and color. The filled cyan roster button identifies team selection. Remove stays amber and Cancel stays coral on hover. Remove repairs the queue and keeps the ID and removal reason in History. Cancel interrupts dependents and unreleased synchronized peers. Active orders retain path and timing until completion or explicit cancellation.
+
+**Links.** Edit drafts and paused waiting orders. The picker marks the source, valid Link targets and existing Unlink targets, including same-lane explicit links made with J. Locked, Same lane, Cycle and Shared start badges explain impediments. Inspect a candidate to read its reason. A rejected choice returns to the source and explains the problem next to the inspector. The [read-only query](decisions/0004-planning-timeline.md) respects FIFO and synchronized starts. Only accepted edits change the schedule.
+
+Hover over Team or Queue Action for more shortcuts.
+
+The [original CU-004 timeline](screenshots/cu-004-plan.png) keeps four agent labels fixed while cards scroll horizontally. Read each lane from left to right. Width follows content. The duration and progress bar show simulation time. Card numbers are one-based. Sync identifies a shared start and After lists prerequisites. Hover for full details. The inspector shows the current blocker, remaining wait, completion time or failure and cancellation reason. See [paused gate](screenshots/cu-004-gate.png) and [movement progress](screenshots/cu-004-progress.png).
 
 The roster marks selected agents with [x]. Rings and highlighted ID tags follow their positions. Direction arrows and labeled endpoints identify planned paths. Active paths shorten as agents advance. An amber message explains blocked orders. See [planned routes](screenshots/cu-002-routes.png) and [blocked target](screenshots/cu-002-blocked.png).

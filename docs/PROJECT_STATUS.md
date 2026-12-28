@@ -1,5 +1,59 @@
 # Shared status — 2026-12-27
 
+## CU-004R2 — Planning HUD confirmation and feedback
+
+**Ready for another technical review in [PR #8](https://github.com/edner/CrisisUnit/pull/8).** CU-004R2 was developed on `fix/cu-004r2-hud-feedback` from the reviewed head `c8b0e60` of `fix/cu-004r-paused-planning`. The PR targets `feature/cu-003-command-graph` at `238e082`.
+
+- `4a47c79` adds viewport reproductions to `game/tests/test_hud_feedback.gd`. On the reviewed base they produced 27 failed assertions across three sizes. [Before and after](TESTING.md#cu-004r2-regressions) records the actual destinations, hidden modifiers and misplaced history.
+- `259e4d6` updates `game/scripts/command_lab.gd`, `commands/command_graph.gd` and the presentation scripts `lab_hud.gd`, `lab_ui.gd`, `link_picker.gd`, `order_text.gd` and `order_timeline.gd`. A ground click explicitly takes control from the keyboard. Next Order stays visible, the timeline separates history and the inspector explains link conflicts. [HUD controls](HUD_SPECIFICATION.md#confirmation-and-feedback) and [ADR 0004](decisions/0004-planning-timeline.md) describe the decisions.
+- The same commit extends `test_command_graph.gd`, `test_planning_hud.gd`, `test_hud_feedback.gd`, `run_headless.sh` and `run_hud_review.sh`. Reset during a paused destination pick also exposed an invalid progress lookup. Clearing stale progress before refreshing the inspector fixed the engine error.
+
+**Automation.** On macOS Apple M4, standard Godot 4.8.stable.official.6b1d9928d, `sh game/tests/run_headless.sh` passed import, eleven suites and the ten-frame startup smoke. There were no engine errors. All 82 link predictions matched edits on independent plans. The 400-seed replay had zero violations and identical event traces at all four frame sizes. `sh game/tests/run_hud_review.sh` passed both viewport suites at 1152×720, 1920×1080 and 2560×1080 using Compatibility. All six native pointer placements were stable. Each repeated the injected one-pixel motion.
+
+**Capture inspection.** Reviewed 33 local frames, eleven at each requested size. The map fits at home zoom, the cross stays visible, the modifier IDs and inspector describe different orders, and the three-card removal fits with the history separator at 1152×720. Longer lanes still scroll. The focus outline, phase symbols, distinct link errors and Remove/Cancel colors were visible. The [review guide](TESTING.md#cu-004r-visual-review) links six representative frames. The complete capture set and logs remain local.
+
+**Human test and next action.** A human Mac trackpad session and visual sign-off remain pending. Follow the [desktop review](TESTING.md#cu-004r-visual-review) and obtain the owner's decision before merging PR #8. This change keeps the existing camera framing, click convention and scheduler. Proportional timing, adaptive layout, drag and drop, Undo/Redo and CU-005 remain outside this review.
+
+## CU-004R — Paused planning through the HUD (historical)
+
+**Implementation ready for visual review.** PR #6 merged into `feature/cu-003-command-graph` at `238e082`. On `fix/cu-004r-paused-planning`, commit `a15b7fc` reconciles this graph with the existing CU-004 integration and the independent review at `d56111a`. Commit `9cb70be` implements the [R-01](reviews/CU-003R_REVALIDATION.md) controls and regressions. The scheduler, graph and world adapter are unchanged from the audited implementation.
+
+- `game/scripts/command_lab.gd` and the presentation scripts `order_timeline.gd`, `order_text.gd`, `lab_overlay.gd` and `lab_hud.gd` expose waiting-order links, Earlier/Later, Remove, Unsync and Retarget. [Controls](HUD_SPECIFICATION.md) and [ADR 0004](decisions/0004-planning-timeline.md) document the behavior.
+- `game/tests/test_planning_hud.gd`, `audit/probe_cu004_pause_links.gd`, `run_headless.sh` and `run_hud_review.sh` cover the new interactions and the local capture workflow.
+- Linux, Godot 4.8.stable.official.6b1d9928d. Import, all ten headless suites and a ten-frame smoke passed. The updated link regression reported six failed assertions on the previous integration and zero on CU-004R. The audit replayed 400 plans at four step sizes with zero invariant violations and matching event traces. Window-size simulation checked 1152×720, 1920×1080 and 2560×1080 with input and layout assertions.
+- The graphical runner passed shell syntax validation and capture correctly rejected a headless invocation. This environment could not open the local display. No CU-004R rendered frames, Mac/Windows run, export or human playtest were verified here.
+
+**Next action** — Run the [desktop review](TESTING.md#cu-004r-visual-review) on the Mac. Check legibility, the Remove/Cancel distinction, the destination cross and keyboard-only operation. Document any defects before visual sign-off. The next gameplay milestone is CU-005, with separate hidden NPC state and player observations, deterministic seeded replay and a communication outcome.
+
+## Earlier review and milestone records
+
+The following entries describe their respective commits. The CU-004R2 section above gives the current review and test status.
+
+## CU-003R — Independent revalidation (2026-12-27)
+
+Reviewed pinned commits `5556b29` (CU-003R) and `15a411e` (integration with CU-004). See [independent report](reviews/CU-003R_REVALIDATION.md). No production changes or merges. **GO** for domain reliability; **CONDITIONAL GO** for completion of CU-004. Both headless runners passed (7/8 suites), original untouched audit passed all contracts with four historical markers, 400 seeds × four steps had zero violations, and an independent scheduler probe passed on both. A viewport probe reproduced R-01: paused waiting orders can be linked in the domain but not in the HUD. The report documents proposed acceptance criteria for exposing paused revision controls; actual graphical window/human playtest and Windows/macOS validation remain pending. The entries below preserve historical implementation records, not the current scheduler verdict.
+
+Next: verify PR #6 base/head and integrate the reliability fix by owner decision; address R-01 on CU-004 integration and validate the HUD before CU-005.
+
+
+## CU-004 — HUD planning
+
+Implemented in `1eef80d` with an ultrawide test correction in `7995819` on `feature/cu-004-hud-planning`. The branch starts at `1ce3cd0` from [CU-003 PR #3](https://github.com/edner/CrisisUnit/pull/3) to keep the HUD review separate.
+
+Four scrollable lanes show duration, state, prerequisites, shared starts and progress. The inspector explains wait, failure and cancellation reasons. The [controls](HUD_SPECIFICATION.md) support timing changes to drafts and paused waiting orders, draft links across agents and cancellation by order ID. [ADR 0004](decisions/0004-planning-timeline.md) explains the editing boundaries.
+
+Changes cover `game/scripts/command_lab.gd`, `command_plan.gd`, the HUD and camera in `presentation/`, new `lab_ui.gd`, `order_timeline.gd` and `order_text.gd`, plus the headless runner, graph and viewport tests and new `test_planning_hud.gd`.
+
+**Validation** on macOS, Apple M4, Godot 4.8.stable.official.6b1d9928d, Compatibility renderer
+
+- Import, five [headless suites](TESTING.md) and ten-frame smoke passed from a clean archive of `7995819`. Tests include link cycles, protected queue edges, deadline changes, pause and resume, cancellation and long queues.
+- Automated graphical checks passed at [1152×720](screenshots/cu-004-plan.png), [1920×1080](screenshots/cu-004-gate.png) and [2560×1080](screenshots/cu-004-progress.png). The board and controls fit at home zoom. The zoom test separates projection rounding from cursor drift.
+- A separate local audit ran 400 seeds at four step sizes on both `1ce3cd0` and `7995819`. Both had zero contract failures and the same nine observations. Two edge cases merit review before extending simulation callbacks or dynamic obstacles. A condition set inside a start listener can release at different times depending on frame size. A moving agent that fails an injected execution check can retain its previous sampled position.
+
+**Limits** include submission-order lanes, protected FIFO edges, no route changes during execution and session-only history. Human playtests and Windows validation remain pending.
+
+**Next task** is CU-005 for observation, NPC state and communication.
+
 ## CU-003R — Command graph reliability and replanning
 
 Technical review pending. `fix/cu-003r-command-reliability` builds on CU-003 `1ce3cd0` and the original [independent review](reviews/CU-003_TECHNICAL_REVIEW.md) at `36a0b15`. Implementation `f5ead31` and regressions `a96750e` cover the nine findings under the [approved decisions](decisions/0003-command-graph.md). See the [command API](COMMAND_SYSTEM.md) and [evidence by finding](TESTING.md).
@@ -21,7 +75,7 @@ Technical review pending. `fix/cu-003r-command-reliability` builds on CU-003 `1c
 
 ### CU-003 — Command graph and synchronization
 
-Implemented in `703c6a1` on `develop/holiday-foundation` after the CU-002 merge `ad89a22`. The lab now supports independent queues, saved subgroups, multiple dependencies, shared starts, delays, named conditions, selective cancellation, failure reasons and an in-memory event log. See the [command contract](COMMAND_SYSTEM.md), [controls](HUD_SPECIFICATION.md) and [ADR 0003](decisions/0003-command-graph.md).
+Implemented in `703c6a1` after the CU-002 merge `ad89a22` and published on `feature/cu-003-command-graph` for review against `develop/holiday-foundation`. The lab supports independent queues, saved subgroups, multiple dependencies, shared starts, delays, named conditions, selective cancellation, failure reasons and an in-memory event log. See the [command contract](COMMAND_SYSTEM.md), [controls](HUD_SPECIFICATION.md) and [ADR 0003](decisions/0003-command-graph.md).
 
 Changes span `game/scripts/commands/`, `command_plan.gd`, `command_lab.gd`, `presentation/lab_hud.gd`, `world/lab_session.gd`, `world/lab_map.gd`, the headless runner and the graph, world and viewport suites.
 
