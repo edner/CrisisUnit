@@ -205,6 +205,10 @@ func _pick_target() -> void:
 		_show_inspector()
 
 
+func picking() -> bool:
+	return target_id >= 0 or _link_from >= 0
+
+
 func stop_targeting() -> void:
 	if target_id >= 0:
 		target_id = -1
@@ -348,7 +352,7 @@ func _render_card(order: Order) -> void:
 	var color: Color = COLORS[order.state]
 	if _picker:
 		var choice := _picker.choices[order.id]
-		caption = "[%s]  #%d %s · %s" % [Picker.BADGES[choice], order.id + 1, order.action, OrderText.state_name(order)]
+		caption = "[%s]  #%d %s · %s" % [Picker.BADGES[choice], order.id + 1, OrderText.action_name(order), OrderText.state_name(order)]
 		if order.id != inspected:
 			if choice == Picker.Choice.ADD:
 				color = Ui.GREEN
@@ -403,7 +407,7 @@ func _show_inspector() -> void:
 		if not _picker.rejection(inspected).is_empty():
 			_link.text = "Blocked"
 	if order:
-		_heading.text = "#%d    A%d  /  %s    %.1f s" % [inspected + 1, order.actor + 1, order.action, order.duration]
+		_heading.text = "#%d    A%d  /  %s    %.1f s" % [inspected + 1, order.actor + 1, OrderText.action_name(order), order.duration]
 		_details.text = OrderText.details(order)
 	else:
 		_heading.text = "ORDER DETAILS"

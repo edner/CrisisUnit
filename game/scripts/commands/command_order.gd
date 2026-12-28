@@ -13,6 +13,8 @@ class Options:
 var id: int
 var actor: int
 var action: StringName
+var contact_id := -1
+var result := ""
 var immediate := false
 var duration: float
 var delay := 0.0

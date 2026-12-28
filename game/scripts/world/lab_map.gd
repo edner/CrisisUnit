@@ -4,6 +4,7 @@ const FLOOR := Rect2(-7, -5, 14, 10)
 const CELL := 0.5
 const RADIUS := 0.34
 const HEIGHT := 0.85
+const SIGHT_RANGE := 4.5
 const BLOCKS: Array[Rect2] = [
 	Rect2(-5.5, -4.5, 9, 0.5),
 	Rect2(-6, -2.5, 1, 3),
@@ -15,9 +16,12 @@ const BLOCKS: Array[Rect2] = [
 const SPAWNS: Array[Vector2] = [Vector2(-4, 2), Vector2(-2, 2), Vector2(0, 2), Vector2(2, 2)]
 
 var _grid := AStarGrid2D.new()
+var _occluders: Array[AABB] = []
 
 
 func _init(blocks: Array[Rect2] = BLOCKS) -> void:
+	for block: Rect2 in blocks:
+		_occluders.append(AABB(world(block.position), world(block.size, HEIGHT)))
 	var region := Rect2i(Vector2i(FLOOR.position / CELL) + Vector2i.ONE,
 			Vector2i(FLOOR.size / CELL) - Vector2i.ONE)
 	_grid.region = region
@@ -41,6 +45,18 @@ static func pad(actor: int) -> Vector2:
 
 static func world(point: Vector2, height: float = 0.0) -> Vector3:
 	return Vector3(point.x, height, point.y)
+
+
+func visible_from(origin: Vector2, point: Vector2) -> bool:
+	# Sight uses the actual footprints. Navigation alone needs radius clearance.
+	if origin.distance_squared_to(point) > SIGHT_RANGE * SIGHT_RANGE:
+		return false
+	var start := world(origin, HEIGHT * 0.5)
+	var end := world(point, HEIGHT * 0.5)
+	for wall: AABB in _occluders:
+		if wall.intersects_segment(start, end) != null:
+			return false
+	return true
 
 
 func walkable(point: Vector2) -> bool:

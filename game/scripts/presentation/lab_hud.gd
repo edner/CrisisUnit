@@ -19,8 +19,10 @@ const LabMap = preload("res://scripts/world/lab_map.gd")
 const Ui = preload("res://scripts/presentation/lab_ui.gd")
 const OrderText = preload("res://scripts/presentation/order_text.gd")
 const Timeline = preload("res://scripts/presentation/order_timeline.gd")
+const ContactPanel = preload("res://scripts/presentation/contact_panel.gd")
 
 var timeline := Timeline.new()
+var contact_panel := ContactPanel.new()
 var _live := false
 var _mode: Button
 var _action_label: Label
@@ -43,6 +45,7 @@ var _phase := ""
 func _ready() -> void:
 	_header()
 	_team()
+	add_child(contact_panel)
 	_commands()
 	_dock()
 
@@ -113,6 +116,7 @@ func _commands() -> void:
 	for action: String in ["Move", "Observe", "Hold"]:
 		_actions.append(_shortcut(column, action, action[0], action_requested.emit.bind(action)))
 	_actions[0].tooltip_text = "Move to training pads. Click open ground for a custom destination."
+	_actions[1].tooltip_text = "O   Identify contacts visible to the observing agents"
 	column.add_child(HSeparator.new())
 	_sync = _shortcut(column, "Sync", "B", sync_requested.emit)
 	_sync.tooltip_text = "Start selected agents' last editable orders together"

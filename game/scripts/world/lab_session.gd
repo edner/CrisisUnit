@@ -6,6 +6,9 @@ const MoveRoute = preload("res://scripts/world/move_route.gd")
 const Order = preload("res://scripts/commands/command_order.gd")
 const Edit = preload("res://scripts/commands/plan_edit.gd")
 const Groups = preload("res://scripts/commands/agent_groups.gd")
+const Npc = preload("res://scripts/world/npc_state.gd")
+const Knowledge = preload("res://scripts/world/team_knowledge.gd")
+const TALK := &"Communicate"
 const OFFSETS: Array[Vector2] = [
 	Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP,
 	Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1),
@@ -20,11 +23,15 @@ var routes: Dictionary[int, MoveRoute] = {}
 var last_submission: Dictionary[int, int] = {}
 var _targets: Dictionary[int, Vector2] = {}
 var _skipped: Dictionary[int, bool] = {}
+var _people: Array[Npc] = []
+var _knowledge := Knowledge.new()
+var _seed: int
 
 
-func _init() -> void:
+func _init(seed_value := 5) -> void:
+	_seed = seed_value
 	plan.start_check = _start_problem
-	plan.execution_check = _movement_problem
+	plan.execution_check = _execution_problem
 	plan.sample_world = _sample_world
 	plan.prepare_edit = _prepare_edit
 	plan.cleared.connect(_on_clear)
@@ -43,6 +50,47 @@ func _on_clear() -> void:
 	groups.clear()
 	routes.clear()
 	positions = LabMap.SPAWNS.duplicate()
+	_people = Npc.scenario(_seed)
+	_knowledge = Knowledge.new()
+	_perceive()
+
+
+func contacts() -> Array[Knowledge.Report]:
+	return _knowledge.reports()
+
+
+func _perceive(observers: Array[int] = []) -> void:
+	_knowledge.sample(map, positions, _people, plan.round_id, plan.elapsed, observers)
+
+
+func _can_reach(actor: int, contact_id: int) -> bool:
+	if not _knowledge.sees(contact_id, actor):
+		return false
+	var npc := _people[_knowledge.subject(contact_id)]
+	return npc.state != Npc.State.RESOLVED and map.visible_from(positions[actor], npc.position)
+
+
+func talk_conflict(actors: Array[int], contact_id: int, live: bool) -> String:
+	if actors.size() != 1 or not groups.valid_members(actors):
+		return "Select one agent."
+	var error := live_conflict(actors, TALK) if live else _validate(actors, null)
+	if not error.is_empty():
+		return error
+	if not _can_reach(actors[0], contact_id):
+		return "Select a visible, unresolved contact seen by this agent."
+	for order: Order in plan.orders:
+		if order.pending() and order.action == TALK and order.contact_id == contact_id:
+			return "Contact C%d already reserved by #%d." % [contact_id, order.id + 1]
+	return ""
+
+
+func communicate(actors: Array[int], contact_id: int, live: bool, options: Order.Options = null) -> String:
+	var problem := talk_conflict(actors, contact_id, live)
+	if not problem.is_empty():
+		return problem
+	var op := Edit.insert(actors[0], TALK, 1.2, options)
+	op.contact_id = contact_id
+	return _submit(actors, [op], live)
 
 
 func queue_action(actors: Array[int], action: String, options: Order.Options = null) -> String:
@@ -219,12 +267,22 @@ func _prepare_edit(draft: Edit) -> bool:
 	# Stage every preview in the proposed FIFO order. Keep a moving agent's
 	# polyline and start time intact. Its endpoint anchors subsequent moves.
 	var staged: Dictionary[int, MoveRoute] = {}
+	# Pending orders are the reservation ledger, including paused insertions.
+	var reserved: Array[int] = []
 	for actor: int in draft.queues:
 		if actor >= positions.size():
 			return false
 		var origin := positions[actor]
 		for id: int in draft.queues[actor]:
 			var order := draft.orders[id]
+			if order.action != TALK and order.contact_id != -1:
+				return false
+			if order.action == TALK:
+				if reserved.has(order.contact_id) or _knowledge.subject(order.contact_id) < 0:
+					return false
+				if id >= plan.orders.size() and not _can_reach(actor, order.contact_id):
+					return false
+				reserved.append(order.contact_id)
 			if order.action != &"Move":
 				continue
 			if not _targets.has(id) and not routes.has(id):
@@ -267,10 +325,16 @@ func visible_path(id: int) -> PackedVector2Array:
 
 func advance(delta: float) -> void:
 	plan.advance(delta)
-	_sample_world(plan.elapsed)
+	# Render interpolation must never add a sighting between simulation ticks.
+	_sample_positions(plan.elapsed)
 
 
 func _sample_world(at: float) -> void:
+	_sample_positions(at)
+	_perceive()
+
+
+func _sample_positions(at: float) -> void:
 	for id: int in routes:
 		var order := plan.orders[id]
 		if order.state == Plan.State.ACTIVE:
@@ -278,6 +342,8 @@ func _sample_world(at: float) -> void:
 
 
 func _start_problem(order: Order) -> String:
+	if order.action == TALK:
+		return _execution_problem(order)
 	if order.action != &"Move":
 		return ""
 	if order.immediate:
@@ -289,10 +355,12 @@ func _start_problem(order: Order) -> String:
 	var path := routes[order.id].points
 	if path != map.route(positions[order.actor], path[-1]):
 		return "Route changed before departure"
-	return _movement_problem(order)
+	return _execution_problem(order)
 
 
-func _movement_problem(order: Order) -> String:
+func _execution_problem(order: Order) -> String:
+	if order.action == TALK:
+		return "" if _can_reach(order.actor, order.contact_id) else "Contact unavailable"
 	if order.action != &"Move":
 		return ""
 	var goal := routes[order.id].points[-1]
@@ -311,11 +379,30 @@ func _movement_problem(order: Order) -> String:
 
 
 func _commit_world(batch: Array[Plan.Event]) -> void:
+	var observers: Array[int] = []
+	var changed := false
 	for event: Plan.Event in batch:
 		var id := event.order_id
+		var order := plan.orders[id]
+		if order.since < 0:
+			# An aborted waiting Move owns a preview, even before departure.
+			routes.erase(id)
+			continue
+		changed = true
+		if order.action == &"Observe" and order.state == Plan.State.DONE:
+			observers.append(order.actor)
+		if order.action == TALK:
+			var npc := _people[_knowledge.subject(order.contact_id)]
+			match order.state:
+				Plan.State.ACTIVE:
+					npc.begin()
+				Plan.State.DONE:
+					npc.complete()
+					order.result = npc.reaction(false)
+				Plan.State.FAILED, Plan.State.CANCELLED:
+					npc.interrupt()
 		if not routes.has(id):
 			continue
-		var order := plan.orders[id]
 		if order.state == Plan.State.DONE:
 			positions[order.actor] = routes[id].points[-1]
 		elif order.state in [Plan.State.FAILED, Plan.State.CANCELLED]:
@@ -324,3 +411,18 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 		else:
 			continue
 		routes.erase(id)
+	if not changed:
+		return
+	_perceive(observers)
+	if observers.is_empty():
+		return
+	var reports := contacts()
+	for event: Plan.Event in batch:
+		var order := plan.orders[event.order_id]
+		if order.action != &"Observe" or order.state != Plan.State.DONE:
+			continue
+		var found := PackedStringArray()
+		for item: Knowledge.Report in reports:
+			if item.visible and item.sources.has(order.actor):
+				found.append("C%d" % item.id)
+		order.result = "No contacts" if found.is_empty() else "Identified " + ", ".join(found)

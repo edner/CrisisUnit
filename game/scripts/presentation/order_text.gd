@@ -13,8 +13,12 @@ static func state_name(order: Order) -> String:
 	return "Removed" if _removed(order) else State.keys()[order.state].capitalize()
 
 
+static func action_name(order: Order) -> String:
+	return "Talk C%d" % order.contact_id if order.contact_id > 0 else String(order.action)
+
+
 static func caption(order: Order) -> String:
-	var title := "#%d  %s" % [order.id + 1, order.action]
+	var title := "#%d  %s" % [order.id + 1, action_name(order)]
 	if order.immediate:
 		title += "  ·  Live"
 	if not _removed(order):
@@ -40,6 +44,8 @@ static func status(plan: Plan, order: Order) -> String:
 			return "%s    •    %.1f s left" % ["Paused" if plan.paused else "Active",
 					order.since + order.duration - plan.elapsed]
 		State.DONE:
+			if not order.result.is_empty():
+				return "Done    •    " + order.result
 			return "Done    •    Finished at %.1f s" % order.finished_at
 		State.FAILED, State.CANCELLED:
 			if _removed(order):

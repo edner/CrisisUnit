@@ -19,6 +19,7 @@ var world := World.new()
 var overlay := Overlay.new()
 var hud := Hud.new()
 var selection: Array[int] = [0]
+var contact_id := -1
 var _drag_button := MOUSE_BUTTON_NONE
 var _origin := Vector2.ZERO
 var _additive := false
@@ -57,6 +58,8 @@ func _ready() -> void:
 	hud.timeline.unsync_requested.connect(_unsync)
 	hud.timeline.target_changed.connect(_target_changed)
 	hud.go.connect(_go)
+	hud.contact_panel.cycle.connect(_cycle_contact)
+	hud.contact_panel.talk.connect(_talk)
 	hud.toggle_mode.connect(_toggle_mode)
 	hud.pause.connect(_pause)
 	hud.reset.connect(_reset)
@@ -87,6 +90,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		elif event.keycode == KEY_R and event.shift_pressed:
 			_reset()
+		elif event.keycode == KEY_N:
+			_cycle_contact()
+		elif event.keycode == KEY_V:
+			_talk()
 		elif event.keycode >= KEY_F1 and event.keycode <= KEY_F4:
 			_group_key("F%d" % (event.keycode - KEY_F1 + 1), event.shift_pressed)
 		elif event.keycode == KEY_X and (mode == Mode.TACTICAL_PLANNING or session.plan.can_dispatch()):
@@ -142,8 +149,12 @@ func _input(event: InputEvent) -> void:
 				_refresh()
 			elif event.position.distance_to(_origin) <= 5 and get_viewport().gui_get_hovered_control() == null:
 				var actor := overlay.pick(event.position)
+				var contact := overlay.pick_contact(event.position)
 				if hud.timeline.target_id < 0 and actor >= 0:
 					_select(actor, _additive)
+				elif hud.timeline.target_id < 0 and contact > 0:
+					contact_id = contact
+					_sync_contacts()
 				else:
 					_move(event.position)
 		_drag_button = MOUSE_BUTTON_NONE
@@ -387,6 +398,21 @@ func _move(screen: Vector2) -> void:
 		_submitted(session.queue_move(selection, camera.ground_at(screen), _next))
 
 
+func _cycle_contact() -> void:
+	var count := overlay.contacts.size()
+	if count > 0:
+		contact_id = (contact_id % count) + 1
+		_sync_contacts()
+
+
+func _talk() -> void:
+	if hud.timeline.picking():
+		_refresh("Exit the current edit before talking.")
+		return
+	var live := mode == Mode.LIVE_COMMAND
+	_submitted(session.communicate(selection, contact_id, live, null if live else _next))
+
+
 func _queue(action: String) -> void:
 	if mode == Mode.LIVE_COMMAND:
 		_submitted(session.live_action(selection, action))
@@ -442,6 +468,7 @@ func _pause() -> void:
 
 func _reset() -> void:
 	session.reset()
+	contact_id = -1
 	_set_mode(Mode.TACTICAL_PLANNING)
 	_next = Order.Options.new()
 	camera.home()
@@ -465,6 +492,18 @@ func _process(delta: float) -> void:
 func _sync_units() -> void:
 	for i: int in range(session.positions.size()):
 		world.units[i].position = LabMap.world(session.positions[i])
+	_sync_contacts()
+
+
+func _sync_contacts() -> void:
+	var reports := session.contacts()
+	if contact_id <= 0 or contact_id > reports.size():
+		contact_id = -1 if reports.is_empty() else 1
+	overlay.contacts = reports
+	overlay.focused = contact_id
+	world.show_contacts(reports)
+	var conflict := session.talk_conflict(selection, contact_id, mode == Mode.LIVE_COMMAND)
+	hud.contact_panel.display(reports[contact_id - 1] if contact_id > 0 else null, reports.size(), conflict)
 	overlay.queue_redraw()
 
 

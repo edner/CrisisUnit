@@ -1,11 +1,27 @@
 extends Node3D
 ## Original primitive greybox. The footprints come from the same map as the pathfinder.
 const LabMap = preload("res://scripts/world/lab_map.gd")
+const Marker = preload("res://scripts/presentation/contact_marker.gd")
+const Report = preload("res://scripts/world/team_knowledge.gd").Report
 const CYAN := Color("#49e6f8")
 const STEEL := Color("#7d939d")
 const INK := Color("#132839")
 
 var units: Array[Node3D] = []
+var markers: Array[Marker] = []
+
+
+func show_contacts(reports: Array[Report]) -> void:
+	while markers.size() > reports.size():
+		var old: Marker = markers.pop_back()
+		remove_child(old)
+		old.queue_free()
+	for report: Report in reports:
+		if report.id > markers.size():
+			var marker := Marker.new()
+			add_child(marker)
+			markers.append(marker)
+		markers[report.id - 1].display(report)
 
 
 func _ready() -> void:

@@ -35,11 +35,15 @@ do
     run_checked "$dir/live.log" --resolution "$size" --quit-after 600 \
         --script res://tests/test_live_hud.gd -- "--capture-dir=$dir"
     grep -Fxq 'Live HUD: 0 failures' "$dir/live.log"
+    run_checked "$dir/contacts.log" --resolution "$size" --quit-after 600 \
+        --script res://tests/test_contact_hud.gd -- "--capture-dir=$dir"
+    grep -Fxq 'Contact HUD: 0 failures' "$dir/contacts.log"
     for frame in 01-links 02-reordered 03-shared-start 04-retarget 05-modifiers 06-history \
             07-picker 08-cycle 09-sync 10-running 11-finished 12-live-group 13-tactical-pause \
-            14-live-paused 15-sync-conflict
+            14-live-paused 15-sync-conflict 16-detected 17-observed 18-last-seen \
+            19-reacquired 20-communicating
     do
         test -s "$dir/$frame.png" || exit 1
     done
 done
-printf 'Review the 45 frames, pointer positions and actual sizes recorded in %s\n' "$output"
+printf 'Review the 60 frames, pointer positions and actual sizes recorded in %s\n' "$output"
