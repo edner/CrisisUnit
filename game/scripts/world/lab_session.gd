@@ -10,6 +10,8 @@ const Npc = preload("res://scripts/world/npc_state.gd")
 const Knowledge = preload("res://scripts/world/team_knowledge.gd")
 const TALK := &"Communicate"
 const FACE := &"Face"
+const COVER := &"Cover"
+const Layout = preload("res://scripts/world/cover_layout.gd")
 const TURN_SECONDS := 0.4
 const OFFSETS: Array[Vector2] = [
 	Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP,
@@ -23,6 +25,9 @@ var positions: Array[Vector2] = []
 var headings: Array[Vector2] = []
 var _initial_headings: Dictionary[int, Vector2] = {}
 var routes: Dictionary[int, MoveRoute] = {}
+var cover: Dictionary[int, Layout.Slot] = {}
+var _new_slots: Dictionary[int, Layout.Slot] = {}
+var _peeks: Dictionary[int, float] = {}
 # -1 means this actor was already at the requested endpoint.
 var last_submission: Dictionary[int, int] = {}
 var _targets: Dictionary[int, Vector2] = {}
@@ -53,6 +58,9 @@ func _on_clear() -> void:
 	_targets.clear()
 	groups.clear()
 	routes.clear()
+	cover.clear()
+	_new_slots.clear()
+	_peeks.clear()
 	positions = LabMap.SPAWNS.duplicate()
 	_initial_headings.clear()
 	var west := Vector2(-1, -2).normalized()
@@ -66,8 +74,24 @@ func contacts() -> Array[Knowledge.Report]:
 	return _knowledge.reports()
 
 
+func lean(actor: int) -> Vector2:
+	if not _peeks.has(actor) or not map.walls.has(cover[actor].wall):
+		return Vector2.ZERO
+	return cover[actor].lean * smoothstep(0.0, 0.4, plan.elapsed - _peeks[actor])
+
+
+func protected_from(actor: int, source: Vector2) -> bool:
+	if not cover.has(actor) or _peeks.has(actor) or not source.is_finite():
+		return false
+	var slot := cover[actor]
+	return slot.role != Layout.Role.SUPPORT and map.wall_between(slot.wall, positions[actor], source)
+
+
 func _perceive(observers: Array[int] = []) -> void:
-	_knowledge.sample(map, positions, headings, _people, plan.round_id, plan.elapsed, observers)
+	var eyes := positions if _peeks.is_empty() else positions.duplicate()
+	for actor: int in _peeks:
+		eyes[actor] += lean(actor)
+	_knowledge.sample(map, eyes, headings, _people, plan.round_id, plan.elapsed, observers)
 
 
 func _can_reach(actor: int, contact_id: int) -> bool:
@@ -101,6 +125,47 @@ func communicate(actors: Array[int], contact_id: int, live: bool, options: Order
 	var op := Edit.insert(actors[0], TALK, 1.2, options)
 	op.contact_id = contact_id
 	return _submit(actors, [op], live)
+
+
+func preview_cover(actors: Array[int], point: Vector2, live: bool, alternate := false) -> Layout:
+	var layout := Layout.new()
+	layout.error = live_conflict(actors, COVER) if live else _validate(actors, null)
+	if not layout.error.is_empty():
+		return layout
+	layout.arrange(map, actors, point, _origin(actors[0]), alternate)
+	if not layout.error.is_empty():
+		return layout
+	for actor: int in actors:
+		var goal := layout.slots[actor].point
+		if map.route(_origin(actor), goal).is_empty():
+			layout.error = "No route to cover for A%d." % (actor + 1)
+			break
+		var reserved: Array[Vector2] = []
+		for other: int in range(positions.size()):
+			if other != actor:
+				reserved.append(positions[other])
+		for id: int in routes:
+			if plan.orders[id].actor != actor:
+				reserved.append(routes[id].points[-1])
+		if not _available(goal, reserved):
+			layout.error = "A%d's cover position is occupied." % (actor + 1)
+			break
+	return layout
+
+
+func take_cover(actors: Array[int], point: Vector2, live: bool, alternate := false,
+		options: Order.Options = null) -> String:
+	var layout := preview_cover(actors, point, live, alternate)
+	if not layout.error.is_empty():
+		return layout.error
+	var changes: Array[Edit.Change] = []
+	for actor: int in actors:
+		var id := plan.orders.size() + changes.size()
+		var slot := layout.slots[actor]
+		_targets[id] = slot.point
+		_new_slots[id] = slot
+		changes.append(Edit.insert(actor, COVER, Layout.SETTLE, options))
+	return _submit(actors, changes, live)
 
 
 func _valid_face(origin: Vector2, point: Vector2) -> bool:
@@ -264,6 +329,7 @@ func _submit(actors: Array[int], changes: Array[Edit.Change], live := false) -> 
 	var first := plan.orders.size()
 	var ok := changes.is_empty() or (plan.dispatch_live(changes) if live else plan.apply_edits(changes))
 	_targets.clear()
+	_new_slots.clear()
 	if not ok:
 		return "Invalid plan or blocked route."
 	if plan.orders.size() < first + changes.size():
@@ -285,6 +351,8 @@ func skipped(actor: int) -> bool:
 
 func retarget_move(id: int, target: Vector2) -> bool:
 	if not plan.can_edit_timing(id) or not routes.has(id) or not map.walkable(target):
+		return false
+	if routes[id].slot:
 		return false
 	_targets[id] = target.snappedf(LabMap.CELL)
 	var ok := plan.apply_edits([Edit.replace_action(id, &"Move", routes[id].duration)])
@@ -317,7 +385,7 @@ func _prepare_edit(draft: Edit) -> bool:
 				if id >= plan.orders.size() and not _can_reach(actor, order.contact_id):
 					return false
 				reserved.append(order.contact_id)
-			if order.action != &"Move":
+			if order.action not in [&"Move", COVER]:
 				continue
 			if not _targets.has(id) and not routes.has(id):
 				return false
@@ -327,13 +395,17 @@ func _prepare_edit(draft: Edit) -> bool:
 				continue
 			var goal := _targets[id] if _targets.has(id) else routes[id].points[-1]
 			var path := map.route(origin, goal)
-			if path.size() < 2:
+			if path.is_empty():
 				return false
 			var route := MoveRoute.new(path)
-			if route.duration <= 0:
+			if order.action == COVER:
+				route.slot = _new_slots.get(id) if _targets.has(id) else routes[id].slot
+				if not route.slot or route.slot.point != goal or not map.walls.has(route.slot.wall):
+					return false
+			elif route.duration <= 0 or (routes.has(id) and routes[id].slot):
 				return false
 			staged[id] = route
-			order.duration = route.duration
+			order.duration = route.duration + (Layout.SETTLE if route.slot else 0.0)
 			origin = goal
 	for id: int in staged:
 		var actor := draft.orders[id].actor
@@ -384,6 +456,9 @@ func _sample_pose(order: Order, at: float) -> void:
 		var route := routes[order.id]
 		positions[actor] = route.remaining(seconds)[0]
 		headings[actor] = route.heading_at(seconds, start)
+		if route.slot and seconds >= route.duration:
+			headings[actor] = MoveRoute.turn(headings[actor], route.slot.heading,
+					(seconds - route.duration) / Layout.SETTLE)
 
 
 func _start_problem(order: Order) -> String:
@@ -391,7 +466,7 @@ func _start_problem(order: Order) -> String:
 		return "" if _valid_face(positions[order.actor], order.face_point) else "Invalid facing point"
 	if order.action == TALK:
 		return _execution_problem(order)
-	if order.action != &"Move":
+	if order.action not in [&"Move", COVER]:
 		return ""
 	if order.immediate:
 		# The live start and its full world validation share one transaction.
@@ -408,9 +483,12 @@ func _start_problem(order: Order) -> String:
 func _execution_problem(order: Order) -> String:
 	if order.action == TALK:
 		return "" if _can_reach(order.actor, order.contact_id) else "Contact unavailable"
-	if order.action != &"Move":
+	if order.action not in [&"Move", COVER]:
 		return ""
-	var goal := routes[order.id].points[-1]
+	var route := routes[order.id]
+	if route.slot and not map.walls.has(route.slot.wall):
+		return "Cover wall unavailable"
+	var goal := route.points[-1]
 	if not map.walkable(goal):
 		return "Destination blocked"
 	# An interrupted mover may have stopped on another agent's planned destination.
@@ -436,8 +514,14 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 			routes.erase(id)
 			continue
 		changed = true
-		if order.action == &"Observe" and order.state == Plan.State.DONE:
-			observers.append(order.actor)
+		if order.action == &"Observe":
+			if order.state == Plan.State.ACTIVE and cover.has(order.actor):
+				if not cover[order.actor].lean.is_zero_approx():
+					_peeks[order.actor] = order.since
+			elif order.state == Plan.State.DONE:
+				observers.append(order.actor)
+			else:
+				_peeks.erase(order.actor)
 		if order.action == TALK:
 			var npc := _people[_knowledge.subject(order.contact_id)]
 			match order.state:
@@ -448,14 +532,19 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 					order.result = npc.reaction(false)
 				Plan.State.FAILED, Plan.State.CANCELLED:
 					npc.interrupt()
-		if order.action in [&"Move", FACE]:
+		if order.action in [&"Move", COVER, FACE]:
 			if order.state == Plan.State.ACTIVE:
 				_initial_headings[id] = headings[order.actor]
+				if order.action != FACE:
+					cover.erase(order.actor)
 			elif _initial_headings.has(id):
 				# A redirect already replaced the old route at the current pose.
 				_sample_pose(order, order.finished_at)
 				if order.state == Plan.State.DONE and routes.has(id):
 					positions[order.actor] = routes[id].points[-1]
+					if routes[id].slot:
+						cover[order.actor] = routes[id].slot
+						order.result = routes[id].slot.label()
 				_initial_headings.erase(id)
 				routes.erase(id)
 	if not changed:
@@ -464,6 +553,13 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 	if observers.is_empty():
 		return
 	var reports := contacts()
+	# Identify from the exposed sample, then return to the protected viewpoint.
+	var returned := false
+	for actor: int in observers:
+		if _peeks.erase(actor):
+			returned = true
+	if returned:
+		_perceive()
 	for event: Plan.Event in batch:
 		var order := plan.orders[event.order_id]
 		if order.action != &"Observe" or order.state != Plan.State.DONE:

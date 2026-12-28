@@ -48,14 +48,27 @@ func ground_at(screen: Vector2) -> Vector2:
 	return Vector2(point.x, point.z)
 
 
-func hits_block(screen: Vector2) -> bool:
+func wall_point(screen: Vector2) -> Vector2:
 	var origin := project_ray_origin(screen)
 	var direction := project_ray_normal(screen)
+	var best := INF
+	var point := Vector2.INF
 	for block: Rect2 in LabMap.BLOCKS:
 		var box := AABB(LabMap.world(block.position), LabMap.world(block.size, LabMap.HEIGHT))
-		if box.intersects_ray(origin, direction) != null:
-			return true
-	return false
+		var hit: Variant = box.intersects_ray(origin, direction)
+		if hit != null and origin.distance_to(hit) < best:
+			best = origin.distance_to(hit)
+			point = Vector2(hit.x, hit.z)
+	return point
+
+
+func hits_block(screen: Vector2) -> bool:
+	return wall_point(screen).is_finite()
+
+
+func cover_point(screen: Vector2) -> Vector2:
+	var hit := wall_point(screen)
+	return (hit if hit.is_finite() else ground_at(screen)).snappedf(0.01)
 
 
 func zoom_at(screen: Vector2, factor: float) -> void:

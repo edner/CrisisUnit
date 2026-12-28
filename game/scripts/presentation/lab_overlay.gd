@@ -18,6 +18,8 @@ var contact_tags: Dictionary[int, Rect2] = {}
 var marquee := Rect2()
 var target_id := -1
 var target_cell := Vector2.ZERO
+var cover_preview: Session.Layout
+var cover_tags: Dictionary[Vector2, Rect2] = {}
 
 
 func _ready() -> void:
@@ -30,7 +32,38 @@ func _screen(point: Vector2, height: float = 0.0) -> Vector2:
 
 
 func _tag(point: Vector2) -> Rect2:
+	if cover_tags.has(point):
+		return cover_tags[point]
 	return Rect2((_screen(point, 1.05) - Vector2(16, 26)).round(), Vector2(32, 20))
+
+
+func _place_cover_tags() -> void:
+	cover_tags.clear()
+	if session.cover.is_empty():
+		return
+	var occupied: Array[Rect2] = []
+	for i: int in range(session.positions.size()):
+		var point := session.positions[i]
+		var head := _screen(point, 1.05)
+		occupied.append(Rect2(head - Vector2(11, 0), Vector2(22, 1)).expand(_screen(point)).grow(2))
+		if not session.cover.has(i):
+			occupied.append(_tag(point))
+	for i: int in range(session.positions.size()):
+		if not session.cover.has(i):
+			continue
+		var point := session.positions[i]
+		var tag := _tag(point)
+		for offset: Vector2 in [Vector2.ZERO, Vector2(27, 0), Vector2(-27, 0), Vector2(0, -24),
+				Vector2(-54, 0), Vector2(54, 0), Vector2(-27, -24), Vector2(27, -24),
+				Vector2(0, -48), Vector2(54, -24), Vector2(-54, -24)]:
+			var candidate := Rect2(tag.position + offset, tag.size)
+			var area := candidate.grow_side(SIDE_LEFT, 18).grow(1)
+			if area.position.y >= Ui.HEADER and not occupied.any(area.intersects):
+				cover_tags[point] = candidate
+				occupied.append(area)
+				if offset != Vector2.ZERO:
+					draw_line(_screen(point, 1.0), candidate.get_center(), Ui.MUTED, 1.5, true)
+				break
 
 
 func pick(screen: Vector2) -> int:
@@ -61,9 +94,12 @@ func _draw() -> void:
 	for id: int in session.routes:
 		var actor: int = session.plan.orders[id].actor
 		_draw_path(session.visible_path(id), actor)
+	_place_cover_tags()
 	for i: int in range(session.positions.size()):
 		_draw_agent(i, session.positions[i])
 	_draw_contacts()
+	if cover_preview:
+		_draw_cover_preview()
 	if target_id >= 0:
 		var center := _screen(target_cell)
 		var amber := Color("#ffcb78")
@@ -88,7 +124,10 @@ func _draw_contacts() -> void:
 	contact_tags.clear()
 	var occupied: Array[Rect2] = []
 	for point: Vector2 in session.positions:
-		occupied.append(_tag(point).expand(_screen(point)).grow(2))
+		var area := _tag(point)
+		if cover_tags.has(point):
+			area = area.grow_side(SIDE_LEFT, 18)
+		occupied.append(area.expand(_screen(point)).grow(2))
 	for item: Report in contacts:
 		var head := _screen(item.position, 1.04)
 		occupied.append(Rect2(head - Vector2(8, 0), Vector2(16, 1)).expand(_screen(item.position)))
@@ -147,6 +186,28 @@ func _draw_path(path: PackedVector2Array, actor: int) -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)
 
 
+func _draw_cover_preview() -> void:
+	var preview := cover_preview
+	if preview.slots.is_empty():
+		return
+	var valid := preview.error.is_empty()
+	var color := Ui.CYAN if valid else Ui.CORAL
+	var edge := preview.edge
+	var tangent := preview.normal.orthogonal() * 0.42
+	var start := _screen(edge - tangent, LabMap.HEIGHT)
+	var end := _screen(edge + tangent, LabMap.HEIGHT)
+	draw_line(start, end, INK, 7, true)
+	draw_line(start, end, color, 3, true)
+	for actor: int in preview.slots:
+		var slot := preview.slots[actor]
+		var center := _screen(slot.point)
+		var tint := color if slot.role != Session.Layout.Role.SUPPORT or not valid else Ui.MUTED
+		draw_circle(center, 12, INK)
+		draw_circle(center, 10, tint, false, 2, true)
+		draw_string(ThemeDB.fallback_font, center + Vector2(-9, 5), str(actor + 1) if valid else "×",
+				HORIZONTAL_ALIGNMENT_CENTER, 18, 14, tint)
+
+
 func _draw_agent(actor: int, point: Vector2) -> void:
 	var selected := selection.has(actor)
 	if selected:
@@ -166,6 +227,20 @@ func _draw_agent(actor: int, point: Vector2) -> void:
 	draw_polyline(arrow, INK, 5.5, true)
 	draw_polyline(arrow, CYAN if selected else Ui.TEXT, 2.5, true)
 	var tag := _tag(point)
+	if session.cover.has(actor):
+		var slot := session.cover[actor]
+		var at := tag.position + Vector2(-10, 10)
+		var color := Ui.GREEN if session.lean(actor).is_zero_approx() else Ui.AMBER
+		if slot.role == Session.Layout.Role.SUPPORT:
+			draw_circle(at, 6, INK)
+			draw_circle(at, 4, Ui.MUTED, false, 2, true)
+		else:
+			var shield := PackedVector2Array([at + Vector2(-6,-6), at + Vector2(6,-6),
+					at + Vector2(5,2), at + Vector2(0,7), at + Vector2(-5,2), at + Vector2(-6,-6)])
+			draw_colored_polygon(shield, INK)
+			draw_polyline(shield, color, 2.0, true)
+			if slot.role == Session.Layout.Role.LOW:
+				draw_line(at - Vector2(3,0), at + Vector2(3,0), color, 2, true)
 	draw_rect(tag, CYAN if selected else INK)
 	draw_string(ThemeDB.fallback_font, tag.position + Vector2(0, 15), "A%d" % (actor + 1),
 			HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 14, INK if selected else Color.WHITE)

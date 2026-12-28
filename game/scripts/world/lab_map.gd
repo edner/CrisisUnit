@@ -17,11 +17,14 @@ const BLOCKS: Array[Rect2] = [
 ]
 const SPAWNS: Array[Vector2] = [Vector2(-4, 2), Vector2(-2, 2), Vector2(0, 2), Vector2(2, 2)]
 
+var walls: Array[Rect2] = []
 var _grid := AStarGrid2D.new()
 var _occluders: Array[AABB] = []
 
 
 func _init(blocks: Array[Rect2] = BLOCKS) -> void:
+	walls = blocks.duplicate()
+	walls.make_read_only()
 	for block: Rect2 in blocks:
 		_occluders.append(AABB(world(block.position), world(block.size, HEIGHT)))
 	var region := Rect2i(Vector2i(FLOOR.position / CELL) + Vector2i.ONE,
@@ -57,6 +60,12 @@ func sight(origin: Vector2, heading: Vector2, point: Vector2) -> Sight:
 	if origin == point or alignment >= FRONT_DOT - EDGE_EPSILON:
 		return Sight.FRONT
 	return Sight.PERIPHERAL
+
+
+func wall_between(wall: Rect2, origin: Vector2, point: Vector2) -> bool:
+	var index := walls.find(wall)
+	return index >= 0 and _occluders[index].intersects_segment(world(origin, HEIGHT * 0.5),
+			world(point, HEIGHT * 0.5)) != null
 
 
 func has_line_of_sight(origin: Vector2, point: Vector2) -> bool:

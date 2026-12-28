@@ -1,5 +1,6 @@
 extends Node3D
 ## Original primitive greybox. The footprints come from the same map as the pathfinder.
+const Layout = preload("res://scripts/world/cover_layout.gd")
 const LabMap = preload("res://scripts/world/lab_map.gd")
 const Marker = preload("res://scripts/presentation/contact_marker.gd")
 const Report = preload("res://scripts/world/team_knowledge.gd").Report
@@ -8,6 +9,8 @@ const STEEL := Color("#7d939d")
 const INK := Color("#132839")
 
 var units: Array[Node3D] = []
+var _torsos: Array[Node3D] = []
+var _legs: Array[Node3D] = []
 var markers: Array[Marker] = []
 
 
@@ -88,15 +91,45 @@ func _pad(point: Vector2) -> void:
 func _agent() -> Node3D:
 	var unit := Node3D.new()
 	add_child(unit)
+	var torso := Node3D.new()
+	unit.add_child(torso)
+	_torsos.append(torso)
 	for side: int in [-1, 1]:
-		_box(unit, Vector3(0.12 * side, 0.19, 0), Vector3(0.18, 0.38, 0.26), INK)
-		_box(unit, Vector3(0.245 * side, 0.56, 0), Vector3(0.13, 0.29, 0.27), STEEL)
-	_box(unit, Vector3(0, 0.53, 0), Vector3(0.38, 0.42, 0.34), Color("#2d9bb9"))
-	_box(unit, Vector3(0, 0.89, 0), Vector3(0.37, 0.32, 0.35), Color("#44b3ce"))
-	_box(unit, Vector3(0, 0.88, 0.16), Vector3(0.38, 0.15, 0.08), INK)
-	_box(unit, Vector3(0, 0.53, -0.21), Vector3(0.3, 0.36, 0.13), INK)
-	_box(unit, Vector3(0, 0.59, -0.28), Vector3(0.22, 0.05, 0.02), CYAN)
+		var leg := Node3D.new()
+		unit.add_child(leg)
+		_legs.append(leg)
+		leg.position.x = 0.12 * side
+		_box(leg, Vector3(0, 0.095, 0), Vector3(0.18, 0.19, 0.26), INK)
+		_box(leg, Vector3(0, 0.285, 0), Vector3(0.18, 0.19, 0.26), INK)
+		_box(torso, Vector3(0.245 * side, 0.56, 0), Vector3(0.13, 0.29, 0.27), STEEL)
+	_box(torso, Vector3(0, 0.53, 0), Vector3(0.38, 0.42, 0.34), Color("#2d9bb9"))
+	_box(torso, Vector3(0, 0.89, 0), Vector3(0.37, 0.32, 0.35), Color("#44b3ce"))
+	_box(torso, Vector3(0, 0.88, 0.16), Vector3(0.38, 0.15, 0.08), INK)
+	_box(torso, Vector3(0, 0.53, -0.21), Vector3(0.3, 0.36, 0.13), INK)
+	_box(torso, Vector3(0, 0.59, -0.28), Vector3(0.22, 0.05, 0.02), CYAN)
 	return unit
+
+
+func pose(actor: int, slot: Layout.Slot, lean: Vector2) -> void:
+	var low := slot != null and slot.role == Layout.Role.LOW
+	var torso := _torsos[actor]
+	var offset := Vector2.ZERO
+	if slot and slot.role != Layout.Role.SUPPORT:
+		offset = -slot.normal * 0.13 + lean * 0.08
+	# Rotate the upper body around the hips, keeping the feet planted.
+	var local := units[actor].basis.inverse()
+	var base := local * LabMap.world(offset)
+	torso.basis = Basis.IDENTITY
+	if not lean.is_zero_approx():
+		var axis := Vector3.UP.cross(local * LabMap.world(lean.normalized()))
+		torso.basis = Basis(axis, minf(0.56, lean.length() * 0.8))
+	torso.position = base + Vector3.UP * (0.17 if low else 0.38) - torso.basis.y * 0.38
+	for i: int in range(2):
+		var leg := _legs[2 * actor + i]
+		var thigh := leg.get_child(1) as Node3D
+		leg.position = base + Vector3(0.12, 0, 0.09 if low else 0.0) * (-1 if i == 0 else 1)
+		thigh.rotation.x = PI * 0.5 if low else 0.0
+		thigh.position.y = 0.17 if low else 0.285
 
 
 func _box(parent: Node3D, at: Vector3, dimensions: Vector3, color: Color) -> void:

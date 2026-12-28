@@ -26,12 +26,23 @@ var _additive := false
 var _orders_changed := false
 var _next := Order.Options.new()
 var _target_error := ""
-var _face_armed := false:
+var _solo_low := false
+var _group_line := false
+var _alternate: bool:
+	get:
+		return _solo_low if selection.size() <= 1 else _group_line
+var _face_armed: bool:
+	get:
+		return _aim == Session.FACE
+var _aim: StringName = &"":
 	set(value):
-		# A release from a cancelled aim must never become a ground Move.
-		if _face_armed and not value and _drag_button == MOUSE_BUTTON_LEFT:
+		# A release from a cancelled pick must never become a ground Move.
+		if not _aim.is_empty() and value != _aim and _drag_button == MOUSE_BUTTON_LEFT:
 			_drag_button = MOUSE_BUTTON_NONE
-		_face_armed = value
+		if value != Session.COVER:
+			overlay.cover_preview = null
+			overlay.queue_redraw()
+		_aim = value
 
 
 func _ready() -> void:
@@ -44,6 +55,7 @@ func _ready() -> void:
 	overlay.session = session
 	layer.add_child(overlay)
 	camera.framing_changed.connect(overlay.queue_redraw)
+	camera.framing_changed.connect(_refresh_preview)
 	session.plan.started.connect(_on_order_changed)
 	session.plan.completed.connect(_on_order_changed)
 	session.plan.cancelled.connect(_on_order_changed)
@@ -53,6 +65,7 @@ func _ready() -> void:
 	hud.selected.connect(_select)
 	hud.select_all.connect(_all)
 	hud.action_requested.connect(_queue)
+	hud.layout_requested.connect(_toggle_layout)
 	hud.modifier_requested.connect(_planning_key)
 	hud.sync_requested.connect(_planning_key.bind(KEY_B))
 	hud.release_requested.connect(_release)
@@ -63,7 +76,7 @@ func _ready() -> void:
 	hud.timeline.remove_requested.connect(_remove_order)
 	hud.timeline.unsync_requested.connect(_unsync)
 	hud.timeline.target_changed.connect(_target_changed)
-	hud.timeline.pick_started.connect(_cancel_face)
+	hud.timeline.pick_started.connect(_cancel_aim)
 	hud.go.connect(_go)
 	hud.contact_panel.cycle.connect(_cycle_contact)
 	hud.contact_panel.talk.connect(_talk)
@@ -77,8 +90,8 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if _face_armed and event.keycode == KEY_ESCAPE:
-			_cancel_face()
+		if not _aim.is_empty() and event.keycode == KEY_ESCAPE:
+			_cancel_aim()
 			get_viewport().set_input_as_handled()
 			return
 		if _target_key(event) or hud.timeline.handle_key(event):
@@ -105,6 +118,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cycle_contact()
 		elif event.keycode == KEY_V:
 			_talk()
+		elif event.keycode == KEY_Z:
+			if event.shift_pressed:
+				_toggle_layout()
+			else:
+				_queue("Cover")
 		elif event.keycode == KEY_F:
 			_queue("Face")
 		elif event.keycode >= KEY_F1 and event.keycode <= KEY_F4:
@@ -130,8 +148,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_origin = event.position
 				_additive = event.shift_pressed or event.is_command_or_control_pressed()
 			MOUSE_BUTTON_RIGHT:
-				if _face_armed:
-					_face_at(event.position)
+				if not _aim.is_empty():
+					_aim_at(event.position)
 				else:
 					_move(event.position)
 
@@ -144,6 +162,8 @@ func _input(event: InputEvent) -> void:
 		if event.pressed and not event.echo:
 			_toggle_mode()
 		return
+	if _aim == Session.COVER and event is InputEventMouseMotion:
+		_preview_cover(event.position)
 	# Only capture drags started on the map, including releases over a HUD panel.
 	if _drag_button == MOUSE_BUTTON_NONE:
 		return
@@ -151,7 +171,7 @@ func _input(event: InputEvent) -> void:
 		if _drag_button == MOUSE_BUTTON_MIDDLE:
 			camera.drag(_origin, event.position)
 			_origin = event.position
-		elif not _face_armed and hud.timeline.target_id < 0 \
+		elif _aim.is_empty() and hud.timeline.target_id < 0 \
 				and (overlay.marquee.has_area() or event.position.distance_to(_origin) > 5):
 			overlay.marquee = Rect2(_origin, event.position - _origin).abs()
 			overlay.queue_redraw()
@@ -167,8 +187,8 @@ func _input(event: InputEvent) -> void:
 			elif event.position.distance_to(_origin) <= 5 and get_viewport().gui_get_hovered_control() == null:
 				var actor := overlay.pick(event.position)
 				var contact := overlay.pick_contact(event.position)
-				if _face_armed:
-					_face_at(event.position)
+				if not _aim.is_empty():
+					_aim_at(event.position)
 				elif hud.timeline.target_id < 0 and actor >= 0:
 					_select(actor, _additive)
 				elif hud.timeline.target_id < 0 and contact > 0:
@@ -183,7 +203,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _select(actor: int, toggle: bool) -> void:
-	_face_armed = false
+	_aim = &""
 	if not toggle:
 		selection.clear()
 	if selection.has(actor):
@@ -194,7 +214,7 @@ func _select(actor: int, toggle: bool) -> void:
 
 
 func _all() -> void:
-	_face_armed = false
+	_aim = &""
 	selection.assign(range(session.positions.size()))
 	_refresh()
 
@@ -215,7 +235,7 @@ func _group_key(slot: StringName, save: bool) -> void:
 	if members.is_empty():
 		_refresh("Empty group. Use Shift + %s to save a selection." % slot)
 		return
-	_face_armed = false
+	_aim = &""
 	selection.assign(members)
 	_refresh()
 
@@ -428,7 +448,7 @@ func _cycle_contact() -> void:
 
 
 func _talk() -> void:
-	_face_armed = false
+	_aim = &""
 	if hud.timeline.picking():
 		_refresh("Exit the current edit before talking.")
 		return
@@ -436,15 +456,35 @@ func _talk() -> void:
 	_submitted(session.communicate(selection, contact_id, live, null if live else _next))
 
 
-func _cancel_face() -> void:
-	if _face_armed:
-		_face_armed = false
+func _preview_cover(screen: Vector2) -> void:
+	overlay.cover_preview = session.preview_cover(selection, camera.cover_point(screen),
+			mode == Mode.LIVE_COMMAND, _alternate)
+	overlay.queue_redraw()
+
+
+func _refresh_preview() -> void:
+	if _aim == Session.COVER:
+		_preview_cover(get_viewport().get_mouse_position())
+
+
+func _toggle_layout() -> void:
+	if selection.size() <= 1:
+		_solo_low = not _solo_low
+	else:
+		_group_line = not _group_line
+	_refresh_preview()
+	_refresh()
+
+
+func _cancel_aim() -> void:
+	if not _aim.is_empty():
+		_aim = &""
 		_refresh()
 
 
-func _toggle_face() -> void:
-	if _face_armed:
-		_cancel_face()
+func _toggle_aim(action: StringName) -> void:
+	if _aim == action:
+		_cancel_aim()
 		return
 	if hud.timeline.picking() or _drag_button != MOUSE_BUTTON_NONE:
 		_refresh("Finish the current edit before aiming.")
@@ -453,29 +493,40 @@ func _toggle_face() -> void:
 		_refresh("Select an agent first.")
 		return
 	if mode == Mode.LIVE_COMMAND:
-		var conflict := session.live_conflict(selection, Session.FACE)
+		var conflict := session.live_conflict(selection, action)
 		if not conflict.is_empty():
 			_refresh(conflict)
 			return
-	_face_armed = true
+	_aim = action
+	if action == Session.COVER:
+		_preview_cover(get_viewport().get_mouse_position())
 	_refresh()
 
 
-func _face_at(screen: Vector2) -> void:
+func _aim_at(screen: Vector2) -> void:
+	var live := mode == Mode.LIVE_COMMAND
+	if _aim == Session.COVER:
+		var problem := session.take_cover(selection, camera.cover_point(screen), live, _alternate, null if live else _next)
+		if problem.is_empty():
+			_aim = &""
+		else:
+			_preview_cover(screen)
+		_submitted(problem)
+		return
 	var id := overlay.pick_contact(screen)
 	# Keep the point shown in the inspector stable across viewport scaling.
 	var point := overlay.contacts[id - 1].position if id > 0 else camera.ground_at(screen).snappedf(0.01)
-	var live := mode == Mode.LIVE_COMMAND
 	var error := session.face(selection, point, live, null if live else _next)
-	_face_armed = not error.is_empty()
+	if error.is_empty():
+		_aim = &""
 	_submitted(error)
 
 
 func _queue(action: String) -> void:
-	if action == "Face":
-		_toggle_face()
+	if action in ["Face", "Cover"]:
+		_toggle_aim(action)
 		return
-	_face_armed = false
+	_aim = &""
 	if mode == Mode.LIVE_COMMAND:
 		_submitted(session.live_action(selection, action))
 	else:
@@ -505,7 +556,7 @@ func _go() -> void:
 
 
 func _set_mode(next: Mode) -> void:
-	_face_armed = false
+	_aim = &""
 	mode = next
 	# A button release from the previous mode is never a new command.
 	_drag_button = MOUSE_BUTTON_NONE
@@ -531,6 +582,8 @@ func _pause() -> void:
 
 func _reset() -> void:
 	session.reset()
+	_solo_low = false
+	_group_line = false
 	contact_id = -1
 	_set_mode(Mode.TACTICAL_PLANNING)
 	_next = Order.Options.new()
@@ -557,6 +610,7 @@ func _sync_units() -> void:
 		world.units[i].position = LabMap.world(session.positions[i])
 		var heading := session.headings[i]
 		world.units[i].rotation.y = atan2(heading.x, heading.y)
+		world.pose(i, session.cover.get(i), session.lean(i))
 	_sync_contacts()
 
 
@@ -585,4 +639,4 @@ func _refresh(message: String = "") -> void:
 			message = "Join cleared • A prerequisite failed or was cancelled."
 	if live and message.is_empty():
 		message = session.live_conflict(selection)
-	hud.refresh(session.plan, selection, message, _next, live, _face_armed)
+	hud.refresh(session.plan, selection, message, _next, live, _aim, _alternate, session.cover)

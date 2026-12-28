@@ -3,6 +3,7 @@ extends CanvasLayer
 signal selected(actor: int, toggle: bool)
 signal select_all
 signal action_requested(action: String)
+signal layout_requested
 signal modifier_requested(key: Key)
 signal sync_requested
 signal release_requested
@@ -16,6 +17,7 @@ signal zoom(factor: float)
 const Plan = preload("res://scripts/command_plan.gd")
 const Order = preload("res://scripts/commands/command_order.gd")
 const LabMap = preload("res://scripts/world/lab_map.gd")
+const Layout = preload("res://scripts/world/cover_layout.gd")
 const Ui = preload("res://scripts/presentation/lab_ui.gd")
 const OrderText = preload("res://scripts/presentation/order_text.gd")
 const Timeline = preload("res://scripts/presentation/order_timeline.gd")
@@ -36,6 +38,7 @@ var _sync: Button
 var _release: Button
 var _roster: Array[Button] = []
 var _actions: Array[Button] = []
+var _layout_button: Button
 var _next_delay: Button
 var _next_gate: Button
 var _next_join: Button
@@ -98,12 +101,12 @@ func _commands() -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var column := VBoxContainer.new()
 	panel.add_child(column)
-	column.add_theme_constant_override("separation", 3)
+	column.add_theme_constant_override("separation", 1)
 	var row := HBoxContainer.new()
 	column.add_child(row)
-	Ui.button(row, "−", zoom.emit.bind(1.0 / 1.15), "Zoom out")
-	Ui.button(row, "+", zoom.emit.bind(1.15), "Zoom in")
-	Ui.button(row, "Center", home.emit, "Home   Restore camera")
+	Ui.button(row, "−", zoom.emit.bind(1.0 / 1.15), "Zoom out", true)
+	Ui.button(row, "+", zoom.emit.bind(1.15), "Zoom in", true)
+	Ui.button(row, "Center", home.emit, "Home   Restore camera", true)
 	column.add_child(HSeparator.new())
 	_action_label = Ui.label(column, "QUEUE ACTION", 13, Ui.MUTED)
 	_action_label.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -118,6 +121,14 @@ func _commands() -> void:
 	_actions[0].tooltip_text = "Move to training pads. Click open ground for a custom destination."
 	_actions[1].tooltip_text = "O   Identify contacts in front of the observing agents"
 	_actions[3].tooltip_text = "F   Click the map or a visible contact label to turn in place"
+	var cover_row := HBoxContainer.new()
+	column.add_child(cover_row)
+	var cover := _shortcut(cover_row, "Cover", "Z", action_requested.emit.bind("Cover"))
+	cover.custom_minimum_size.x = 82
+	cover.tooltip_text = "Z   Pick a wall. Observe at a corner to peek."
+	_actions.append(cover)
+	_layout_button = Ui.button(cover_row, "Stand", layout_requested.emit, "", true)
+	_layout_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(HSeparator.new())
 	_sync = _shortcut(column, "Sync", "B", sync_requested.emit)
 	_sync.tooltip_text = "Start selected agents' last editable orders together"
@@ -126,6 +137,7 @@ func _commands() -> void:
 	column.add_child(HSeparator.new())
 	_mods = VBoxContainer.new()
 	column.add_child(_mods)
+	_mods.add_theme_constant_override("separation", 1)
 	Ui.label(_mods, "NEXT ORDER", 13, Ui.MUTED)
 	_next_delay = Ui.button(_mods, "", modifier_requested.emit.bind(KEY_T), "T   Delay from GO", true)
 	_next_gate = Ui.button(_mods, "", modifier_requested.emit.bind(KEY_C), "C   Wait for G (10 s timeout)", true)
@@ -162,7 +174,7 @@ func _set_armed(button: Button, armed: bool) -> void:
 	button.add_theme_color_override("font_disabled_color", color)
 
 
-func _shortcut(column: VBoxContainer, title: String, key: String, callback: Callable) -> Button:
+func _shortcut(column: BoxContainer, title: String, key: String, callback: Callable) -> Button:
 	var button := Ui.button(column, title, callback, "", true)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var hint := Ui.label(button, key, 13, Ui.MUTED)
@@ -216,16 +228,24 @@ func _update_status(plan: Plan) -> void:
 
 
 func refresh(plan: Plan, selection: Array[int], message: String, options: Order.Options,
-		live := false, facing := false) -> void:
+		live: bool, aim: StringName, alternate: bool, slots: Dictionary[int, Layout.Slot]) -> void:
 	_live = live
 	_mode.text = "LIVE COMMAND    [Tab]" if live else "TACTICAL PLANNING    [Tab]"
 	_mode.add_theme_color_override("font_color", Ui.GREEN if live else Ui.CYAN)
 	_action_label.text = "LIVE ACTION" if live else "QUEUE ACTION"
-	if facing:
+	var solo := selection.size() <= 1
+	_layout_button.text = ("Low" if alternate else "Stand") if solo else ("Line" if alternate else "Pair")
+	_layout_button.tooltip_text = ("Shift + Z   Stand or crouch" if solo else
+			"Shift + Z   Pair with support or line along one wall")
+	if aim == &"Cover":
+		_action_label.text = "COVER  •  PICK WALL"
+		if message.is_empty():
+			message = "Cover    •    Pick a wall    •    Shift + Z changes layout    •    Esc to exit"
+	elif aim == &"Face":
 		_action_label.text = "FACE  •  CLICK MAP"
 		if message.is_empty():
 			message = "Face    •    Click the map or a contact label    •    Esc to exit"
-	_action_label.add_theme_color_override("font_color", Ui.AMBER if facing else Ui.MUTED)
+	_action_label.add_theme_color_override("font_color", Ui.MUTED if aim.is_empty() else Ui.AMBER)
 	_action_label.mouse_filter = Control.MOUSE_FILTER_IGNORE if live else Control.MOUSE_FILTER_STOP
 	_mods.visible = not live
 	_live_help.visible = live
@@ -237,6 +257,8 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 		var chosen := selection.has(i)
 		var id := plan.first_pending(i)
 		var status: String = "Idle" if id < 0 else Plan.State.keys()[plan.orders[id].state].capitalize()
+		if id < 0 and slots.has(i):
+			status = slots[i].label()
 		_roster[i].text = ("[x]  " if chosen else "[  ]  ") + "A%d   %s" % [i + 1, status]
 		_roster[i].set_pressed_no_signal(chosen)
 	for button: Button in _actions:
@@ -247,7 +269,13 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 					button.disabled = true
 					break
 	if live:
-		_live_help.text = "Click to turn in place.\n\nEsc   Exit Face" if facing else _live_hint(plan, selection)
+		_live_help.text = _live_hint(plan, selection)
+		if aim == &"Face":
+			_live_help.text = "Click to turn in place.\n\nEsc   Exit Face"
+		elif aim == &"Cover":
+			_live_help.text = "Click a wall.\nShift + Z   Layout\nEsc   Exit Cover"
+		elif selection.size() == 1 and slots.has(selection[0]) and not slots[selection[0]].lean.is_zero_approx() and plan.can_dispatch():
+			_live_help.text = "O   Peek at corner\nMove to leave cover."
 	_go.disabled = not plan.can_execute()
 	_pause.disabled = not plan.running
 	_pause.text = "Resume" if plan.paused else "Pause"
