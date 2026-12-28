@@ -9,6 +9,8 @@ const TEAM: Array[int] = [0, 1, 2, 3]
 func _initialize() -> void:
 	_solo()
 	_layouts()
+	_shared_corner()
+	_interrupted_join()
 	_conflicts()
 	_replan_cover()
 	var reference := _trace_cover(2)
@@ -73,8 +75,9 @@ func _layouts() -> void:
 			"Roles match the selection order")
 	for actor: int in TEAM:
 		var goal := s.positions[actor]
-		check(goal == preview.slots[actor].point and s.map.walkable(goal) and s.positions.count(goal) == 1,
-				"Unique walkable destination agrees with preview")
+		var count := 2 if actor < 2 else 1
+		check(goal == preview.slots[actor].point and s.map.walkable(goal) and s.positions.count(goal) == count,
+				"Only the complementary front pair shares the previewed point")
 	check(not s.protected_from(2, BEHIND_WALL), "Support never inherits the front pair's protection")
 	s.reset()
 	check(s.take_cover(TEAM, Vector2(-1, 1), false, true).is_empty(), "Line fits a longer wall")
@@ -86,6 +89,107 @@ func _layouts() -> void:
 	s.take_cover([0], CORNER, true, true)
 	s.advance(4)
 	check(s.cover[0].role == Role.LOW, "A lone agent can crouch")
+
+
+func _shared_corner() -> void:
+	var s := Session.new()
+	var p := s.plan
+	var at := p.elapsed
+	var count := p.events.size()
+	check(s.switch_posture([0]).is_empty() and s.low[0] and s.switch_posture([0]).is_empty()
+			and not s.low[0] and p.elapsed == at and p.events.size() == count, "Posture toggles twice without a tick")
+	s.take_cover([0], CORNER, true, true)
+	s.advance(3)
+	check(s.cover[0].role == Role.LOW and s.low[0], "First arrival crouches")
+	var revision := p.revision
+	check(not s.take_cover([1], CORNER, true, true).is_empty() and not s.live_move([1], CORNER).is_empty()
+			and p.revision == revision, "Same posture and ordinary Move cannot stack")
+	var preview := s.preview_cover([1], CORNER, true)
+	check(preview.joining == 0 and preview.error.is_empty() and p.revision == revision,
+			"Read-only preview offers the standing place")
+	check(s.take_cover([1], CORNER, true).is_empty(), "Independent standing agent can join")
+	check(not s.switch_posture([0]).is_empty() and s.low[0], "Preserve the incoming reservation")
+	s.advance(3)
+	check(s.positions[0] == CORNER and s.positions[1] == CORNER and s.partner_of(1) == 0
+			and s.cover[1].role == Role.STAND, "Two separate orders share exactly one cell")
+	check(not s.take_cover([2], CORNER, true).is_empty() and not s.take_cover([2], CORNER, true, true).is_empty(),
+			"Both heights reserved, never allow a third agent")
+	check(not s.switch_posture([1]).is_empty() and not s.low[1], "Cannot duplicate the occupied height")
+	var frozen := s.positions.duplicate()
+	check(s.switch_posture([0, 1]).is_empty() and not s.low[0] and s.low[1] and s.positions == frozen
+			and s.cover[0].role == Role.STAND and s.cover[1].role == Role.LOW, "Immediate paired swap stays in place")
+	s.live_move([0], Board.SPAWNS[0])
+	s.advance(3)
+	check(s.partner_of(1) < 0 and s.cover[1].role == Role.LOW and s.take_cover([2], CORNER, true).is_empty(),
+			"Only departing member releases a place")
+	s.advance(4)
+	check(s.partner_of(1) == 2, "Replacement member joins")
+	s.reset()
+	s.live_move([0], CORNER)
+	s.advance(3)
+	s.switch_posture([0])
+	check(s.take_cover([1], CORNER, true).is_empty(), "Standing member can join an idle crouched agent")
+	s.advance(3)
+	check(s.partner_of(1) == 0 and not s.protected_from(0, BEHIND_WALL), "No protection granted by proximity")
+	s.reset()
+	s.take_cover([0], CORNER, false, true)
+	check(s.take_cover([1], CORNER, false).is_empty() and not s.take_cover([2], CORNER, false).is_empty(),
+			"Two separate draft orders reserve one height each")
+	check(p.edit_timing(1, 2.0, &""), "Retain compatibility after editing")
+	p.execute()
+	s.advance(1)
+	p.paused = true
+	check(not s.switch_posture([0]).is_empty() and s.low[0] and p.edit_timing(1, 2.5, &""),
+			"Paused edits keep the first occupant and the reserved height")
+	p.paused = false
+	s.advance(5)
+	check(s.partner_of(1) == 0 and p.orders[1].state == State.DONE, "Delayed arrival remains valid")
+	s.reset()
+	s.take_cover([0, 1], CORNER, true, false, null, true)
+	s.advance(0.1)
+	p.cancel(1)
+	s.advance(4)
+	check(s.cover.size() == 1 and s.low[0] and s.partner_of(0) < 0 and s.routes.is_empty(),
+			"Cancelled partner frees the other posture")
+	s.reset()
+	s.take_cover([0, 1], Vector2(-2, 1), true)
+	s.advance(4)
+	check(s.positions[0] != s.positions[1], "Pair stays separate away from a corner")
+	s.reset()
+	s.take_cover([0, 1], CORNER, true, true)
+	s.advance(4)
+	check(s.positions[0] != s.positions[1], "Line keeps distinct destinations")
+	var second_end := s.positions[1]
+	check(s.low[1] and s.take_cover([2], second_end, true).is_empty(),
+			"An independent standing agent can join the low member at the other end of a line")
+	s.advance(5)
+	check(s.partner_of(1) == 2 and s.positions[0] != second_end, "Keep the first member in place")
+	s.reset()
+	s.take_cover([0], Vector2(-2, 1), true, true)
+	s.advance(4)
+	check(not s.take_cover([1], s.positions[0], true).is_empty(), "No sharing in the middle of a wall")
+
+
+func _interrupted_join() -> void:
+	var s := Session.new()
+	s.take_cover([0], CORNER, true)
+	s.advance(3)
+	s.take_cover([1], CORNER, true, true)
+	s.advance(s.routes[1].duration + 0.1)
+	check(s.low[1] and not s.cover.has(1), "Adopt the reserved height before settling")
+	s.plan.cancel(1)
+	check(s.positions[0] == s.positions[1] and s.partner_of(0) == 1 and not s.cover.has(1)
+			and not s.take_cover([2], CORNER, true, true).is_empty(),
+			"Interrupted settling keeps complementary heights without awarding cover")
+	s.reset()
+	s.take_cover([0], CORNER, true, true)
+	s.advance(3)
+	s.take_cover([1], CORNER, true)
+	s.advance(0.1)
+	s.plan.cancel(1)
+	check(s.switch_posture([0]).is_empty() and s.take_cover([2], CORNER, true, true).is_empty(),
+			"An interrupted approach releases the height reservation immediately")
+	check(not s.switch_posture([3, 2]).is_empty() and not s.low[3], "Mixed availability rejects the whole switch")
 
 
 func _conflicts() -> void:
@@ -152,6 +256,10 @@ func _trace_cover(step: float) -> Array:
 	s.plan.execute()
 	_drain(s, step)
 	var trace := [s.positions.duplicate(), s.headings.duplicate(), _public(s.contacts()), s.cover[0].role]
+	s.take_cover([1], CORNER, true, true)
+	_drain(s, step)
+	check(s.partner_of(0) == 1 and s.switch_posture([0, 1]).is_empty(), "Independent arrivals and swap")
+	trace.append([s.positions.duplicate(), s.headings.duplicate(), s.low.duplicate(), _public(s.contacts())])
 	for event: Session.Plan.Event in s.plan.events:
 		trace.append([event.time, event.kind, event.order_id])
 	return trace

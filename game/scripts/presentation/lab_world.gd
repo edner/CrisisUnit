@@ -110,8 +110,7 @@ func _agent() -> Node3D:
 	return unit
 
 
-func pose(actor: int, slot: Layout.Slot, lean: Vector2) -> void:
-	var low := slot != null and slot.role == Layout.Role.LOW
+func pose(actor: int, slot: Layout.Slot, lean: Vector2, low: bool) -> void:
 	var torso := _torsos[actor]
 	var offset := Vector2.ZERO
 	if slot and slot.role != Layout.Role.SUPPORT:

@@ -4,6 +4,7 @@ signal selected(actor: int, toggle: bool)
 signal select_all
 signal action_requested(action: String)
 signal layout_requested
+signal posture_requested
 signal modifier_requested(key: Key)
 signal sync_requested
 signal release_requested
@@ -39,6 +40,7 @@ var _release: Button
 var _roster: Array[Button] = []
 var _actions: Array[Button] = []
 var _layout_button: Button
+var _posture: Button
 var _next_delay: Button
 var _next_gate: Button
 var _next_join: Button
@@ -127,13 +129,17 @@ func _commands() -> void:
 	cover.custom_minimum_size.x = 82
 	cover.tooltip_text = "Z   Pick a wall. Observe at a corner to peek."
 	_actions.append(cover)
-	_layout_button = Ui.button(cover_row, "Stand", layout_requested.emit, "", true)
+	_layout_button = Ui.button(cover_row, "Pair", layout_requested.emit, "Y   Switch Pair / Line", true)
 	_layout_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_posture = Ui.button(column, "", posture_requested.emit, "", true)
 	column.add_child(HSeparator.new())
-	_sync = _shortcut(column, "Sync", "B", sync_requested.emit)
-	_sync.tooltip_text = "Start selected agents' last editable orders together"
-	_release = _shortcut(column, "Release", "G", release_requested.emit)
-	_release.tooltip_text = "Release all manual gates this round"
+	var batch := HBoxContainer.new()
+	column.add_child(batch)
+	_sync = Ui.button(batch, "Sync  B", sync_requested.emit, "Start selected orders together", true)
+	_release = Ui.button(batch, "Release  G", release_requested.emit, "Release all manual gates this round", true)
+	for button: Button in [_sync, _release]:
+		button.add_theme_font_size_override("font_size", 13)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(HSeparator.new())
 	_mods = VBoxContainer.new()
 	column.add_child(_mods)
@@ -228,19 +234,26 @@ func _update_status(plan: Plan) -> void:
 
 
 func refresh(plan: Plan, selection: Array[int], message: String, options: Order.Options,
-		live: bool, aim: StringName, alternate: bool, slots: Dictionary[int, Layout.Slot]) -> void:
+		live: bool, aim: StringName, line: bool, first_low: bool,
+		slots: Dictionary[int, Layout.Slot], low: Array[bool]) -> void:
 	_live = live
 	_mode.text = "LIVE COMMAND    [Tab]" if live else "TACTICAL PLANNING    [Tab]"
 	_mode.add_theme_color_override("font_color", Ui.GREEN if live else Ui.CYAN)
 	_action_label.text = "LIVE ACTION" if live else "QUEUE ACTION"
-	var solo := selection.size() <= 1
-	_layout_button.text = ("Low" if alternate else "Stand") if solo else ("Line" if alternate else "Pair")
-	_layout_button.tooltip_text = ("Shift + Z   Stand or crouch" if solo else
-			"Shift + Z   Pair with support or line along one wall")
+	_layout_button.text = "Line" if line else "Pair"
+	_layout_button.disabled = selection.size() < 2
+	_layout_button.visible = selection.size() > 1
+	_actions[4].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var stance := "Low" if first_low else "Stand"
+	var member := "A%d  " % (selection[0] + 1) if selection.size() > 1 else ""
+	_posture.text = "%s%s   ⇧ Z" % [member, stance]
+	_posture.disabled = selection.is_empty()
+	_posture.tooltip_text = ("Shift + Z   Swap standing and low positions in the preview" if aim == &"Cover"
+			else "Shift + Z   Toggle posture now. Select both agents at a shared corner.")
 	if aim == &"Cover":
 		_action_label.text = "COVER  •  PICK WALL"
 		if message.is_empty():
-			message = "Cover    •    Pick a wall    •    Shift + Z changes layout    •    Esc to exit"
+			message = "Cover    •    Pick a wall    •    Shift + Z posture    •    Y formation    •    Esc to exit"
 	elif aim == &"Face":
 		_action_label.text = "FACE  •  CLICK MAP"
 		if message.is_empty():
@@ -259,6 +272,8 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 		var status: String = "Idle" if id < 0 else Plan.State.keys()[plan.orders[id].state].capitalize()
 		if id < 0 and slots.has(i):
 			status = slots[i].label()
+		elif id < 0 and low[i]:
+			status = "Low"
 		_roster[i].text = ("[x]  " if chosen else "[  ]  ") + "A%d   %s" % [i + 1, status]
 		_roster[i].set_pressed_no_signal(chosen)
 	for button: Button in _actions:
@@ -273,7 +288,7 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 		if aim == &"Face":
 			_live_help.text = "Click to turn in place.\n\nEsc   Exit Face"
 		elif aim == &"Cover":
-			_live_help.text = "Click a wall.\nShift + Z   Layout\nEsc   Exit Cover"
+			_live_help.text = "Click a wall.\nShift + Z   Posture\nY   Pair / Line"
 		elif selection.size() == 1 and slots.has(selection[0]) and not slots[selection[0]].lean.is_zero_approx() and plan.can_dispatch():
 			_live_help.text = "O   Peek at corner\nMove to leave cover."
 	_go.disabled = not plan.can_execute()

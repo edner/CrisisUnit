@@ -20,6 +20,7 @@ func _run() -> void:
 		await _layout()
 		await _solo_cover()
 		await _group_cover()
+		await _join_corner()
 		print("Cover HUD window ", root.size)
 	print("Cover HUD: %d failures" % failures)
 	quit(1 if failures else 0)
@@ -83,7 +84,7 @@ func _group_cover() -> void:
 		_key(key, true)
 	_key(KEY_T)
 	_key(KEY_Z)
-	_key(KEY_Z, true)
+	_key(KEY_Y)
 	var wall := _screen(Vector2(-5.5, 0.5), 0.4)
 	var before := _snapshot()
 	_click(wall)
@@ -95,7 +96,20 @@ func _group_cover() -> void:
 	var preview := lab.overlay.cover_preview
 	check(preview.error.is_empty() and preview.slots.size() == 4 and hud._layout_button.text == "Pair"
 			and _snapshot() == before, "Pair preview is read-only")
+	check(preview.slots[0].point == preview.slots[1].point, "One logical cell in Pair preview")
+	_key(KEY_Z, true)
+	_motion(wall)
+	check(hud._layout_button.text == "Pair" and lab.world._torsos[0].position.y < 0
+			and lab.overlay.cover_preview.slots[0].role == Lab.Session.Layout.Role.LOW and _snapshot() == before,
+			"Shift + Z flips the preview without changing formation or simulation")
+	_key(KEY_Z, true)
+	_motion(wall)
 	await _capture("27-cover-preview")
+	if DisplayServer.get_name() != "headless":
+		for actor: int in preview.slots:
+			var marker := lab.overlay._marker_center(actor)
+			for member: int in lab.selection:
+				check(not lab.overlay._tag(member).grow(12).has_point(marker), "Preview leaves agent IDs readable")
 	_click(wall)
 	_key(KEY_J)
 	await _layout()
@@ -119,11 +133,59 @@ func _group_cover() -> void:
 	if DisplayServer.get_name() != "headless":
 		var labels := lab.overlay.cover_tags
 		check(labels.size() == 4, "Each member has a projected tag")
-		for point: Vector2 in labels:
-			var tag: Rect2 = labels[point]
-			check(lab.overlay.pick(tag.get_center()) == lab.session.positions.find(point), "Moved tag stays clickable")
-			for other: Vector2 in labels:
-				if point != other:
+		for actor: int in labels:
+			var tag: Rect2 = labels[actor]
+			check(lab.overlay.pick(tag.get_center()) == actor, "Moved tag stays clickable")
+			for other: int in labels:
+				if actor != other:
 					check(not tag.grow_side(SIDE_LEFT, 18).intersects(labels[other]), "Tags and shields stay separate")
+	_press(hud._posture)
+	check(lab.world._torsos[0].position.y < 0 and lab.world._torsos[1].position.y == 0
+			and lab.session.positions[0] == lab.session.positions[1], "Group posture changes immediately")
 	_key(KEY_R, true)
 	check(lab.session.cover.is_empty() and lab.world._torsos[1].position == Vector3.ZERO, "Reset clears poses")
+
+
+func _join_corner() -> void:
+	await _start_clean()
+	var hud := lab.hud
+	_press(hud._posture)
+	check(lab.session.low[0] and lab.world._torsos[0].position.y < 0, "Single click lowers A1 immediately")
+	_key(KEY_Z, true)
+	check(not lab.session.low[0] and lab.world._torsos[0].position.y == 0, "Stand without a simulation tick")
+	_key(KEY_TAB)
+	var corner := Vector2(-5.5, 1)
+	lab.camera.zoom_at(_screen(corner), 1.7)
+	await _layout()
+	_key(KEY_Z)
+	_click(_screen(corner))
+	lab._process(4)
+	_key(KEY_Z, true)
+	check(lab.session.low[0] and lab.world._torsos[0].position.y < 0, "Lower settled agent in place")
+	_key(KEY_2)
+	_key(KEY_Z)
+	_motion(_screen(corner))
+	check(lab.overlay.cover_preview.joining == 0 and hud._notice.text.contains("Join A1"),
+			"A2 can see the available standing place")
+	await _capture("29-corner-join")
+	var before := _snapshot()
+	_key(KEY_Z, true)
+	_click(_screen(corner))
+	check(_snapshot() == before and not lab.session.low[1] and hud._notice.text.contains("standing"),
+			"Two low agents are rejected without consuming the pick or changing the plan")
+	_key(KEY_Z, true)
+	_click(_screen(corner))
+	lab._process(4)
+	check(lab.session.positions[0] == lab.session.positions[1] and lab.session.partner_of(0) == 1
+			and lab.world.units[0].position != lab.world.units[1].position, "Same cell, separate silhouettes")
+	_key(KEY_Z, true)
+	check(not lab.session.low[1] and hud._notice.text.contains("both"), "Explain why one member cannot switch alone")
+	_key(KEY_1, true)
+	_key(KEY_Z, true)
+	check(lab.world._torsos[0].position.y == 0 and lab.world._torsos[1].position.y < 0,
+			"Switch at the corner without a second wall click")
+	await _capture("30-corner-swap")
+	if DisplayServer.get_name() != "headless":
+		for actor: int in [0, 1]:
+			_click(lab.overlay.cover_tags[actor].get_center())
+			check(lab.selection == [actor], "Each corner tag selects its own member")

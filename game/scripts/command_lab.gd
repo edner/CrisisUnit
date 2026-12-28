@@ -26,11 +26,14 @@ var _additive := false
 var _orders_changed := false
 var _next := Order.Options.new()
 var _target_error := ""
-var _solo_low := false
+var _pick_low := false
 var _group_line := false
+var _first_low: bool:
+	get:
+		return _pick_low if _aim == Session.COVER else not selection.is_empty() and session.low[selection[0]]
 var _alternate: bool:
 	get:
-		return _solo_low if selection.size() <= 1 else _group_line
+		return _first_low if selection.size() <= 1 else _group_line
 var _face_armed: bool:
 	get:
 		return _aim == Session.FACE
@@ -66,6 +69,7 @@ func _ready() -> void:
 	hud.select_all.connect(_all)
 	hud.action_requested.connect(_queue)
 	hud.layout_requested.connect(_toggle_layout)
+	hud.posture_requested.connect(_toggle_posture)
 	hud.modifier_requested.connect(_planning_key)
 	hud.sync_requested.connect(_planning_key.bind(KEY_B))
 	hud.release_requested.connect(_release)
@@ -118,9 +122,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cycle_contact()
 		elif event.keycode == KEY_V:
 			_talk()
+		elif event.keycode == KEY_Y:
+			_toggle_layout()
 		elif event.keycode == KEY_Z:
 			if event.shift_pressed:
-				_toggle_layout()
+				_toggle_posture()
 			else:
 				_queue("Cover")
 		elif event.keycode == KEY_F:
@@ -456,9 +462,25 @@ func _talk() -> void:
 	_submitted(session.communicate(selection, contact_id, live, null if live else _next))
 
 
+func _cover_point(screen: Vector2) -> Vector2:
+	var actor := overlay.pick(screen)
+	if actor >= 0 and (session.low[actor] or session.cover.has(actor)):
+		return session.positions[actor]
+	return camera.cover_point(screen)
+
+
 func _preview_cover(screen: Vector2) -> void:
-	overlay.cover_preview = session.preview_cover(selection, camera.cover_point(screen),
-			mode == Mode.LIVE_COMMAND, _alternate)
+	overlay.cover_preview = session.preview_cover(selection, _cover_point(screen),
+			mode == Mode.LIVE_COMMAND, _alternate, _first_low)
+	var preview := overlay.cover_preview
+	var message := "Cover    •    Pick a wall    •    Shift + Z posture    •    Y formation    •    Esc to exit"
+	if not preview.error.is_empty():
+		message = preview.error + "    •    Shift + Z posture    •    Esc to exit"
+	elif preview.joining >= 0:
+		var slot := preview.slots[selection[0]]
+		message = "Join A%d    •    A%d %s    •    Click to share the corner" % [
+				preview.joining + 1, selection[0] + 1, slot.label()]
+	hud.show_notice(session.plan, selection, message, _next)
 	overlay.queue_redraw()
 
 
@@ -467,13 +489,21 @@ func _refresh_preview() -> void:
 		_preview_cover(get_viewport().get_mouse_position())
 
 
+func _toggle_posture() -> void:
+	if _aim == Session.COVER:
+		_pick_low = not _pick_low
+		_refresh()
+		_refresh_preview()
+	else:
+		_refresh(session.switch_posture(selection))
+
+
 func _toggle_layout() -> void:
 	if selection.size() <= 1:
-		_solo_low = not _solo_low
-	else:
-		_group_line = not _group_line
-	_refresh_preview()
+		return
+	_group_line = not _group_line
 	_refresh()
+	_refresh_preview()
 
 
 func _cancel_aim() -> void:
@@ -497,6 +527,7 @@ func _toggle_aim(action: StringName) -> void:
 		if not conflict.is_empty():
 			_refresh(conflict)
 			return
+	_pick_low = session.low[selection[0]]
 	_aim = action
 	if action == Session.COVER:
 		_preview_cover(get_viewport().get_mouse_position())
@@ -506,7 +537,8 @@ func _toggle_aim(action: StringName) -> void:
 func _aim_at(screen: Vector2) -> void:
 	var live := mode == Mode.LIVE_COMMAND
 	if _aim == Session.COVER:
-		var problem := session.take_cover(selection, camera.cover_point(screen), live, _alternate, null if live else _next)
+		var problem := session.take_cover(selection, _cover_point(screen), live,
+				_alternate, null if live else _next, _first_low)
 		if problem.is_empty():
 			_aim = &""
 		else:
@@ -582,7 +614,7 @@ func _pause() -> void:
 
 func _reset() -> void:
 	session.reset()
-	_solo_low = false
+	_pick_low = false
 	_group_line = false
 	contact_id = -1
 	_set_mode(Mode.TACTICAL_PLANNING)
@@ -607,10 +639,15 @@ func _process(delta: float) -> void:
 
 func _sync_units() -> void:
 	for i: int in range(session.positions.size()):
-		world.units[i].position = LabMap.world(session.positions[i])
+		world.units[i].position = LabMap.world(overlay.display_point(i))
 		var heading := session.headings[i]
 		world.units[i].rotation.y = atan2(heading.x, heading.y)
-		world.pose(i, session.cover.get(i), session.lean(i))
+		var low := session.low[i]
+		if _aim == Session.COVER and selection.has(i):
+			var rank := selection.find(i)
+			if selection.size() == 1 or _group_line or rank < 2:
+				low = (rank % 2 == 1) != _pick_low
+		world.pose(i, session.cover.get(i), session.lean(i), low)
 	_sync_contacts()
 
 
@@ -639,4 +676,4 @@ func _refresh(message: String = "") -> void:
 			message = "Join cleared • A prerequisite failed or was cancelled."
 	if live and message.is_empty():
 		message = session.live_conflict(selection)
-	hud.refresh(session.plan, selection, message, _next, live, _aim, _alternate, session.cover)
+	hud.refresh(session.plan, selection, message, _next, live, _aim, _group_line, _first_low, session.cover, session.low)

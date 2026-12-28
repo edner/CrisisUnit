@@ -48,9 +48,9 @@ do
             07-picker 08-cycle 09-sync 10-running 11-finished 12-live-group 13-tactical-pause \
             14-live-paused 15-sync-conflict 16-detected 17-observed 18-last-seen \
             19-reacquired 20-communicating 21-turn-paused 22-face-pick 23-a2-c1 24-peripheral \
-            25-cover 26-peek 27-cover-preview 28-cover-pair
+            25-cover 26-peek 27-cover-preview 28-cover-pair 29-corner-join 30-corner-swap
     do
         test -s "$dir/$frame.png" || exit 1
     done
 done
-printf 'Review the 84 frames, pointer positions and actual sizes recorded in %s\n' "$output"
+printf 'Review the 90 frames, pointer positions and actual sizes recorded in %s\n' "$output"
