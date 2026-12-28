@@ -8,9 +8,9 @@
 | CU-004 | P0 | HUD planning | Per-agent lanes with editing, GO/pause/resume, status reasons, keyboard access; no clipped UI |
 | CU-004R | P0 | Replan through HUD | Link and unlink waiting orders, reorder a lane, remove without cascading, retarget a pending Move, reject invalid edits atomically, preserve active movement and resume shared starts. Verify keyboard, pointer and [rendered layouts](TESTING.md#cu-004r-visual-review) |
 | CU-004L | P0 | [Live Command Mode](decisions/0005-live-command.md) | Tab into Planning freezes the simulation and preserves the round. GO and Resume explicitly confirm execution. Click to move or redirect one or more free agents while other lanes execute. Protect queued and synchronized work atomically. Show mode, clock and conflicts separately. Verify [replays and three layouts](TESTING.md#cu-004l-live-commands) |
-| CU-005 | P0 | Observation and NPC state | Hidden data not shown; observations update; seeded run reproduces state; communication resolution |
+| CU-005 | P0 | [Observation and NPC state](AI_SYSTEM.md) | Hidden data not shown; observations update; seeded run reproduces state; communication resolution |
 | CU-006 | P0 | Mission outcome | One fictional scenario, objective and report, success without force; restart clears state |
-| CU-007 | P0 | UX and visual pass | Original greybox upgraded; three human playtests; prioritize readability and controls |
+| CU-007 | P0 | UX and visual pass | Original greybox upgraded; three human playtests; prioritize readability and controls. Evaluate a collapsible command history that preserves order IDs and events |
 | CU-008 | P0 | Distribution | Build on macOS/Windows using 4.8 templates; verify clean launch, record test hardware/issues |
 | CU-009 | P1 | RTS/FPS handoff | Check lane ownership, transfer exclusive control of one actor, let the others continue and reconcile the position and queue on return |
 | CU-010 | P1 | Abstract recon equipment | Configurable camera/drone sensor and observation record; resource and visibility tests |

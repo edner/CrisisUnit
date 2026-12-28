@@ -10,6 +10,11 @@ Godot 4.8 standard + typed GDScript; Compatibility renderer for early performanc
 - `presentation/order_timeline.gd` owns the inspected order ID, lane controls and mutually exclusive prerequisite and destination pickers. The controller routes destination changes through `LabSession.retarget_move` and pauses keyboard camera movement while the overlay shows the candidate cell. `order_text.gd` derives captions and reasons from the plan. `lab_ui.gd` shares styles and framing measurements with the camera. The controller routes edits through the plan API. See [ADR 0004](decisions/0004-planning-timeline.md).
 
 [Tests](TESTING.md) cover the scheduler, the scene-independent world and viewport input separately.
+
+## Proposed CU-005 boundary
+
+[ADR 0006](decisions/0006-observation-and-npcs.md) proposes keeping private NPC states in the simulation and projecting public contact reports through a shared team record. Only reports reach the HUD and map. See the [worked example](AI_SYSTEM.md#exemplo-no-laboratório) and proposed behavior before implementing this change.
+
 ## Target modules
 - Domain: typed Order, ActorState, MissionState, Plan, simulation clock, events; no scene/UI dependencies.
 - Command scheduler: validation, graph, shared barriers, cancellation, deterministic event log.
