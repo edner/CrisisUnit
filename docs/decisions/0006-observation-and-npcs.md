@@ -33,6 +33,10 @@ Cada relatório contém ID público, posição observada, fonte, rodada, instant
 5. Uma observação válida sem descobertas termina em `DONE`. Uma observação interrompida não revela nada. Revalidar a comunicação na partida e nos instantes de simulação. Se o agente perder o contato, encerrar com `FAILED` e causa pública `Contact unavailable`. Manter as regras de cascata e liberar a interação sem atribuir sucesso.
 6. Reset limpa relatórios, reservas, IDs públicos e registros da partida. A mesma semente e as mesmas entradas restauram o mesmo cenário. Tab, GO e Resume conservam os registros prévios.
 
+## Atualização na CU-005R
+
+A [ADR 0007](0007-agent-facing.md) substitui a consulta circular original por visão frontal e periférica sem limite de distância no laboratório. O texto abaixo registra a decisão inicial.
+
 ## Consequências e escopo
 
 Como ainda não há direção de olhar, usamos uma área circular de 4,5 unidades e interseção com os blocos do mapa. A consulta baseada no tabuleiro permite testes headless e uma apresentação independente da câmera. O custo inicial é manter duas representações pequenas, o mundo e as informações disponíveis à equipe. O [desenho de comportamento](../AI_SYSTEM.md) descreve a cena de verificação e os estados. A CU-006 tratará objetivos, saída e relatório. A CU-007 avaliará a legibilidade da timeline e o histórico recolhível. Controle manual continua em CU-009.

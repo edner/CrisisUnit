@@ -50,7 +50,7 @@ func _memory(headless: bool) -> void:
 	_click(_screen(Vector2(-4, -2)))
 	lab._process(3)
 	await _fit()
-	check(lab.world.markers.size() == 3 and lab.selection == [1], "Discovered two contacts without Observe")
+	check(lab.world.markers.size() == 4 and lab.selection == [1], "Long sightline adds three contacts without Observe")
 	var before := _snapshot()
 	_key(KEY_N)
 	check(lab.contact_id == 2 and _snapshot() == before and panel.title.text.contains("Unknown"),
@@ -59,15 +59,16 @@ func _memory(headless: bool) -> void:
 	if not headless:
 		RenderingServer.force_draw(false)
 		var tags := lab.overlay.contact_tags
-		check(tags.size() == 3 and not tags[2].intersects(tags[3]), "Contact labels remain distinct")
+		check(tags.size() == 4 and not tags[2].intersects(tags[3]), "Contact labels remain distinct")
 		_click(tags[3].get_center())
 		check(lab.contact_id == 3 and _snapshot() == before, "Clicking a visible label only changes focus")
 		_click(tags[2].get_center())
 	_key(KEY_O)
 	lab._process(1.3)
 	# This path clears the line of sight to the western suspect first.
-	check(panel.title.text.contains("Suspect") and lab.overlay.contacts[2].role == "Civilian"
-			and lab.hud.timeline._reason.text.contains("C2"), "Observe identifies only the acting agent's contacts")
+	check(panel.title.text.contains("Suspect") and lab.overlay.contacts[2].role.is_empty()
+			and lab.overlay.contacts[3].role.is_empty()
+			and lab.hud.timeline._reason.text.contains("C2"), "Observe identifies only frontal contacts")
 	await _capture("17-observed")
 	var model := lab.world.markers[1]
 	_click(_screen(LabMap.SPAWNS[1]))
@@ -97,6 +98,12 @@ func _memory(headless: bool) -> void:
 	_click(_screen(Vector2(-4, -2)))
 	lab._process(3)
 	await _fit()
+	check(model.position == LabMap.world(npc.position) and lab.overlay.contacts[1].visible
+			and panel.speak.disabled and panel.details.text.contains("Peripheral"),
+			"Reacquisition at the edge restores presence before reaction")
+	_key(KEY_F)
+	_click(_screen(npc.position))
+	lab._process(1)
 	check(lab.world.markers[1] == model and model.position == LabMap.world(npc.position)
 			and model._coat.albedo_color.a == 1 and lab.overlay.contacts[1].sources == [0]
 			and not panel.speak.disabled and panel.details.text == "Talk again",

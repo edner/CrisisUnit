@@ -38,12 +38,22 @@ do
     run_checked "$dir/contacts.log" --resolution "$size" --quit-after 600 \
         --script res://tests/test_contact_hud.gd -- "--capture-dir=$dir"
     grep -Fxq 'Contact HUD: 0 failures' "$dir/contacts.log"
+    run_checked "$dir/facing.log" --resolution "$size" --quit-after 600 \
+        --script res://tests/test_facing_hud.gd -- "--capture-dir=$dir"
+    grep -Fxq 'Facing HUD: 0 failures' "$dir/facing.log"
+    run_checked "$dir/cover.log" --resolution "$size" --quit-after 600 \
+        --script res://tests/test_cover_hud.gd -- "--capture-dir=$dir"
+    grep -Fxq 'Cover HUD: 0 failures' "$dir/cover.log"
+    run_checked "$dir/reliability.log" --resolution "$size" --quit-after 600 \
+        --script res://tests/test_cover_reliability.gd
+    grep -Fxq 'Cover reliability: 0 failures' "$dir/reliability.log"
     for frame in 01-links 02-reordered 03-shared-start 04-retarget 05-modifiers 06-history \
             07-picker 08-cycle 09-sync 10-running 11-finished 12-live-group 13-tactical-pause \
             14-live-paused 15-sync-conflict 16-detected 17-observed 18-last-seen \
-            19-reacquired 20-communicating
+            19-reacquired 20-communicating 21-turn-paused 22-face-pick 23-a2-c1 24-peripheral \
+            25-cover 26-peek 27-cover-preview 28-cover-pair 29-corner-join 30-corner-swap 31-held-peek
     do
         test -s "$dir/$frame.png" || exit 1
     done
 done
-printf 'Review the 60 frames, pointer positions and actual sizes recorded in %s\n' "$output"
+printf 'Review the 93 frames, pointer positions and actual sizes recorded in %s\n' "$output"

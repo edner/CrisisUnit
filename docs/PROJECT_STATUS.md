@@ -1,4 +1,46 @@
-# Shared status — 2026-12-28
+# Shared status — 2026-12-29
+
+## CU-005CR — Contextual Cover Reliability
+
+**Ready for review in [PR #12](https://github.com/edner/CrisisUnit/pull/12).** The owner authorized publication to `feature/cu-005c-context-cover`. The [independent review by Claude](reviews/CU-005C_TECHNICAL_REVIEW.md) records a CONDITIONAL GO on `3d7149015b04d3217d52efed10726c609842ad3b`, before these fixes. The branch retains that history followed by `044c3da` (implementation and regression tests) and `ee52c75` (documentation). The review and refreshed screenshots are documentation only. The validated `game/` tree is `1d5e80f556a42b098d15ebe147c881e386b01d79`.
+
+**Behavior.** Pair checks the height actually occupied before entry. A delayed or interrupted partner cannot promise a free place. A conflicting approach stops at the last safe sample. A queued or interrupted exit keeps the height until actual movement. Corner and straight-wall arrivals commit posture together with position. Protection still requires 0.25 s of settlement. Render samples cannot change occupancy or perception. The camera, meshes, sight and navigation share the session map. Focus loss at press time retracts Peek, cancellation refreshes the preview under a stationary pointer and the stance button follows actual availability. See [ADR 0008](decisions/0008-context-cover.md) and [ADR 0002](decisions/0002-lab-navigation.md).
+
+**Files.** Under `game/scripts/`, the change covers `world/lab_session.gd`, `world/lab_map.gd`, `world/move_route.gd`, `command_plan.gd`, `command_lab.gd` and presentation scripts for the camera, world, overlay, HUD and timeline. Both runners in `game/tests/` include `test_cover_reliability.gd`. [Testing](TESTING.md#cu-005cr-contextual-cover-reliability) records the seven initial failures, their corrected results and additional cases. The temporary independent cover script was unavailable. The 19 pre-existing suites and published audit scripts are unchanged.
+
+**Automation.** Godot 4.8.stable.official.6b1d9928d Standard on macOS, Apple M4. `sh game/tests/run_headless.sh` passed import, all 20 suites and the ten-frame startup both in the worktree and in a clean archive of `044c3da`. The 400-seed replay at four steps produced identical event traces and zero violations. Pair replay passed 70 combinations of initial height, interruption and frame size. No engine errors or warnings in the final logs.
+
+**Graphical checks.** `sh game/tests/run_hud_review.sh` passed seven suites at each of 1152×720, 1920×1080 and 2560×1080 with Compatibility. All six native pointer placements were stable. Verified dimensions for 93 PNGs and inspected the 21 Cover frames. Checked preview labels, shared silhouettes, paused and held Peek, and disabled posture controls. The final 21 cover frames matched the inspected images byte for byte.
+
+**Limits and next action.** Human trackpad playtesting, timing and label readability remain pending. Replacing the single-level board can invalidate an entire route, even if a shorter path becomes available. T-06 performance profiling and T-08 incremental modularization are [backlog items](BACKLOG.md#follow-up-from-cu-005cr). Fractured Trust is context only for CU-006. Review the fixes against the original findings before any merge. No mission implementation.
+
+## CU-005C — Contextual cover prototype
+
+**Separate evaluation branch.** The owner approved CU-005R, already committed at `6cf60cb` and `d284bbb` in [PR #11](https://github.com/edner/CrisisUnit/pull/11). The cover prototype starts from that head on `feature/cu-005c-context-cover`. No merge. Commit `3b9ca08` adds explicit wall selection, separate solo and team choices, numbered previews and a temporary observation at a corner. See [ADR 0008](decisions/0008-context-cover.md) and [controls](HUD_SPECIFICATION.md#cover).
+
+**Cover and Peek in `34c3b30`.** The [Cover preview](screenshots/cu-005c-cover-preview.png) lists arrival poses without changing any bodies. In Live, the [Peek button or O](screenshots/cu-005c-held-peek.png) starts observation at a corner. Tap for 1.2 s or hold to control the return. At least 1.2 s is required to identify a frontal contact on release. The 0.25 s tap threshold uses the simulation clock. A paused release waits for Resume. The original order references remain valid across selection changes and are discarded on Reset.
+
+**Shared corner.** Commit `c70d471` lets a standing agent [join a crouched member](screenshots/cu-005c-corner-join.png) at the same corner, including separate orders. Select both and press Shift + Z to [swap heights in place](screenshots/cu-005c-corner-swap.png). Shift + Z also switches an idle selection immediately. During a Cover pick it changes the preview. Y selects Pair or Line. The two silhouettes are separated only for display and picking.
+
+**Files.** Under `game/scripts/world/`, `cover_layout.gd`, `lab_map.gd`, `move_route.gd` and `lab_session.gd` handle placement, geometry, route reservations and sampling. `command_lab.gd` and the camera, HUD, overlay and world scripts handle the pick and presentation. `game/tests/test_cover.gd` and `test_cover_hud.gd` join the standard runners. Commit `e23effc` updates the capture helper in `test_planning_hud.gd` and the cover viewport test to check the preview rendered after layout. The held gesture uses `command_plan.gd`, `commands/command_order.gd` and `commands/plan_edit.gd` for release within the original live batch. The session owns the tap and identification rules. `presentation/order_text.gd` and `order_timeline.gd` display Held in place of a countdown. The HUD review runner includes the new frame.
+
+**Verification.** Standard Godot 4.8.stable.official.6b1d9928d on a MacBook Air M4. `sh game/tests/run_headless.sh` passed import, 19 suites and the ten-frame launch, including a clean archive of `34c3b30`. The scheduler audit reported zero violations and identical traces over 400 seeds × four steps. [Cover regressions](TESTING.md#cu-005c-cover) reproduce the previous posture and mouse issues. Six replay steps cover simultaneous release, contact memory and independent execution. Tests also cover key repeat, cancellation, a paused release, a signal callback and simulated loss of focus.
+
+**Graphical review.** `sh game/tests/run_hud_review.sh` passed six suites at 1152×720, 1920×1080 and 2560×1080. Window placement skipped the inside pointer check at 1152×720. A separate graphical run of `test_hud_feedback.gd` at that size confirmed both positions. All six pointer placements were stable across these runs. Captured 93 frames, inspected the 21 cover frames and included seven examples. No engine warnings or errors in the final logs.
+
+**Limits and next action.** Human trackpad playtest of the tap threshold, labels and spacing remains pending. The direct switch requires idle agents and an unpaused simulation. Only Cover can join an occupied corner. A third agent, duplicate height or ordinary Move to the occupied cell is rejected. The lab checks directional protection by geometry, without gunfire or damage. Review the [door inspection proposal](GAME_DESIGN.md#proposta-para-portas) before adding functional doors. CU-006 remains the next scheduled mission milestone.
+
+## CU-005R — Agent facing and indoor sight
+
+**Ready for review.** Branch `feature/cu-005r-agent-facing` starts at `5ac5d24` from [PR #10](https://github.com/edner/CrisisUnit/pull/10). Commit `6cf60cb` implements the [facing decision](decisions/0007-agent-facing.md). In the reported case, A2 can [recover C1](screenshots/cu-005r-a2-c1.png) by turning in place across 5.70 unobstructed units. The lab no longer has a distance cutoff. Walls and heading still matter.
+
+**Implementation.** Under `game/scripts/world/`, `lab_map.gd`, `lab_session.gd`, `move_route.gd` and `team_knowledge.gd` sample headings and distinguish frontal and peripheral sources. `commands/command_order.gd` and `commands/plan_edit.gd` keep fixed Face points across edits. `command_lab.gd` and the presentation scripts for the HUD, contact panel, overlay, world, order text and timeline implement [F or Face](HUD_SPECIFICATION.md#facing). The scheduler and camera are unchanged.
+
+**Automated checks.** Godot 4.8.stable.official.6b1d9928d standard on a MacBook Air M4. The baseline passed 15 suites. `sh game/tests/run_headless.sh` passed import, 17 suites and the ten-frame smoke in both the working tree and a clean archive of the committed game. Zero scheduler violations and identical traces across 400 seeds × four steps. The [new suites](TESTING.md#cu-005r-agent-facing) check the reported sightline, six replay steps, personal vision, group validation, redirects, interruption, pause and input ownership. Contact tests retain the eight-seed replay at five steps.
+
+**Graphical checks.** `sh game/tests/run_hud_review.sh` passed five suites at 1152×720, 1920×1080 and 2560×1080. All six pointer checks were stable. No engine errors in the final runs. Generated 72 frames, inspected the 12 new facing frames and included four examples. The first graphical pass showed a movement hint during Face. The corrected panel and notice both describe turning.
+
+**Limits and next step.** A human trackpad playtest is pending. Review the 120° frontal arc, 30° on each side and 0.4 s manual turn before integration. The current lab has fixed NPCs, no sight overlay and no outdoor distance model or specialist units. CU-006 retains mission objectives, departure and reporting.
 
 ## CU-005 — Hybrid perception and NPC communication
 
@@ -10,7 +52,7 @@
 
 **Graphical review.** `sh game/tests/run_hud_review.sh` passed four viewport suites at 1152×720, 1920×1080 and 2560×1080 using Compatibility. All six native pointer placements were stable. Generated 60 PNGs and inspected the 15 new contact frames. The panel fits between Team and the timeline. The ghost, disabled Talk and restored public ID are visible. [Five examples](TESTING.md#cu-004r-visual-review) are included.
 
-**Limits and next step.** A human playtest is pending. The lab uses circular sight within 4.5 units and fixed, non-blocking NPCs. Tests move one NPC while hidden to verify the memory boundary. Review the hybrid behavior before integration. CU-006 covers mission objectives, departure and reporting. CU-007 retains the timeline follow-up.
+**Limits and next step.** A human playtest is pending. The original CU-005 used circular sight within 4.5 units, superseded by CU-005R. NPCs remain fixed and non-blocking. Tests move one NPC while hidden to verify the memory boundary. Review the hybrid behavior before integration. CU-006 covers mission objectives, departure and reporting. CU-007 retains the timeline follow-up.
 
 ## CU-004L — Live Command Mode (integrated)
 

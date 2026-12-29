@@ -7,6 +7,7 @@ signal reorder_requested(id: int, direction: int)
 signal remove_requested(id: int)
 signal unsync_requested(id: int)
 signal target_changed(id: int)
+signal pick_started
 
 const Ui = preload("res://scripts/presentation/lab_ui.gd")
 const Plan = preload("res://scripts/command_plan.gd")
@@ -200,6 +201,7 @@ func _pick_target() -> void:
 	if target_id >= 0:
 		stop_targeting()
 	else:
+		pick_started.emit()
 		target_id = inspected
 		target_changed.emit(target_id)
 		_show_inspector()
@@ -229,6 +231,7 @@ func _pick_link() -> void:
 	if _link.disabled:
 		return
 	if _link_from < 0:
+		pick_started.emit()
 		_link_from = inspected
 		_show_inspector()
 	else:
@@ -363,7 +366,7 @@ func _render_card(order: Order) -> void:
 	card.text = caption
 	Ui.semantic_text(card, color)
 	var progress := _bars[order.id]
-	progress.visible = order.state == State.ACTIVE
+	progress.visible = order.state == State.ACTIVE and not order.held and order.duration > 0.0
 	if progress.visible:
 		_progress[order.id] = progress
 
@@ -407,7 +410,7 @@ func _show_inspector() -> void:
 		if not _picker.rejection(inspected).is_empty():
 			_link.text = "Blocked"
 	if order:
-		_heading.text = "#%d    A%d  /  %s    %.1f s" % [inspected + 1, order.actor + 1, OrderText.action_name(order), order.duration]
+		_heading.text = "#%d    A%d  /  %s    %s" % [inspected + 1, order.actor + 1, OrderText.action_name(order), OrderText.duration_text(order)]
 		_details.text = OrderText.details(order)
 	else:
 		_heading.text = "ORDER DETAILS"

@@ -41,13 +41,16 @@ func display(item: Report, count: int, conflict: String) -> void:
 		return
 	var names := PackedStringArray()
 	for actor: int in item.sources:
-		names.append("A%d" % (actor + 1))
+		names.append("A%d" % (actor + 1) + ("" if item.frontal_sources.has(actor) else "*"))
+	sources.tooltip_text = "*   Peripheral view. Press F and click the contact label to face it."
 	var role := "Unknown" if item.role.is_empty() else item.role
 	title.text = "C%d   %s" % [item.id, role]
 	if item.confidence != Report.Confidence.LAST_SEEN:
 		title.add_theme_color_override("font_color", Ui.GREEN if item.reaction == "Resolved" else Ui.AMBER)
 		sources.text = " ".join(names)
 		details.text = item.reaction if not item.reaction.is_empty() else "O   Observe"
+		if item.frontal_sources.is_empty():
+			details.text = "Peripheral  •  F"
 	else:
 		sources.text = "Last seen   R%d" % item.round_id
 		details.text = "%.2f s" % item.seen_at

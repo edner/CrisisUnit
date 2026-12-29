@@ -1,12 +1,36 @@
 # Sistema de comandos
 
+## CU-005C — Cover
+
+`session.preview_cover(actors, point, live, alternate, low_first)` devolve os destinos, os papéis e o eventual parceiro (`joining`) ou um impedimento. `session.take_cover(actors, point, live, alternate, options, low_first)` recalcula a distribuição e submete o lote. Para um agente, `alternate` escolhe Low. Para um grupo, escolhe Line e `low_first` inverte as alturas da frente em qualquer formação. Live exige todos livres. No planejamento, tempo, dependências, B, GO e pausa seguem o contrato existente. Para mudar a parede de uma ordem pendente, remova-a e escolha a nova posição.
+
+Na quina, a mesma célula admite uma vaga Stand e uma Low, juntas em Pair ou em ordens independentes. A validação considera ocupação e reservas por altura na prévia, no envio, nas edições e na execução. A chegada ocupa a altura antes da conclusão da ordem. Só a conclusão concede cobertura. Move continua a exigir destino livre.
+
+Em Pair, uma mudança planejada de altura não libera a vaga. Ao atingir a distância de segurança, quem tenta entrar em uma vaga ainda ocupada recebe `Destination occupied` e para na última posição segura. Nenhuma dependência é criada. A saída só libera a altura com deslocamento efetivo. Interromper a acomodação na quina ou em parede reta mantém a postura alcançada sem conceder proteção.
+
+`session.switch_posture(actors)` inverte as posturas de todos os agentes livres da seleção sem alterar relógio, ordens ou eventos. Com a simulação pausada, uma fila pendente na seleção, uma vaga já reservada ou apenas metade da dupla selecionada, a operação falha por inteiro. O histórico conserva a postura na conclusão da ordem. A postura atual fica em `session.low`.
+
+A postura permanece após a conclusão. Um Move posterior encerra a cobertura na partida. Observe em uma quina compatível usa o ponto temporário de visão e retorna no fim ou no cancelamento. A [ADR 0008](decisions/0008-context-cover.md) explica proteção direcional, reservas e a diferença entre posição e observação.
+
+### Observação contínua em Live
+
+`session.live_action(actors, &"Observe", true)` inicia uma única ordem por integrante. Só os que já estão em uma quina compatível recebem `held`. A ordem continua ativa na própria fila até a liberação. As demais filas e a percepção continuam avançando no mesmo relógio. No planejamento e na chamada padrão de `live_action`, Observe dura 1,2 s.
+
+`session.release_peek(pressed)` recebe as referências originais das ordens. Um toque de menos de 0,25 s de simulação preserva a duração padrão. A partir de 0,25 s, soltar encerra a exposição com a duração efetiva. O agente identifica na conclusão se observou por pelo menos 1,2 s. Uma liberação anterior preserva somente as detecções. A perda de foco encerra o gesto sem convertê-lo em toque, inclusive no instante do pressionamento. Na pausa, a conclusão aguarda a retomada. A liberação respeita a fila de solicitações durante sinais e ignora ordens já canceladas ou anteriores ao Reset.
+
+## CU-005R — Orientação
+
+`session.face(actors, point, live, options)` registra uma ordem Face por agente. O giro leva 0,4 s. Em Live, exige todos os agentes livres. No planejamento aceita atraso, condição, sincronização e dependências. Como Move, só começa após GO ou Resume. A ordem não interrompe um deslocamento. Move posterior volta a orientar o corpo pela rota.
+
+O campo `face_point` mantém o ponto X/Z no histórico e nas edições. Um clique no rótulo visível registra a posição pública naquele instante. Nenhum alvo móvel fica vinculado. O ponto precisa estar dentro do mapa e a pelo menos 0,1 unidade da origem prevista de cada agente. A validação considera inclusive reordenações e mudanças das rotas anteriores. Uma falha rejeita o lote inteiro. A [ADR 0007](decisions/0007-agent-facing.md) detalha a amostragem e os limites angulares.
+
 ## CU-005 — Percepção e comunicação
 
-A visibilidade é automática e compartilhada. `session.contacts()` devolve cópias dos relatos da equipe. O ID público começa em 1 na primeira descoberta e persiste entre rodadas. Observe conserva sua duração de 1,2 s. Somente a conclusão revela perfil e reação dos contatos visíveis ao próprio agente. O resultado do inspetor registra os IDs identificados ou `No contacts`.
+A visibilidade é automática e compartilhada. `session.contacts()` devolve cópias dos relatos da equipe. O ID público começa em 1 na primeira descoberta e persiste entre rodadas. Observe exige pelo menos 1,2 s. Somente a conclusão após esse intervalo revela perfil e reação dos contatos na visão frontal do próprio agente. O inspetor mostra os IDs identificados, `Peripheral only` ou `No contacts`.
 
-`session.communicate(actors, contact_id, live, options)` cria a ação `Communicate` de 1,2 s para um agente. A HUD usa o rótulo Talk. O alvo precisa estar à vista desse agente, sem resolução nem reserva anterior. Não é necessário conhecer seu perfil. A consulta `talk_conflict` explica impedimentos. A inserção no planejamento aceita os mesmos modificadores das outras ações. Em Live a submissão exige um agente livre e não consome os modificadores.
+`session.communicate(actors, contact_id, live, options)` cria a ação `Communicate` de 1,2 s para um agente. A HUD usa o rótulo Talk. O alvo precisa estar na visão frontal desse agente, sem resolução nem reserva anterior. Não é necessário conhecer seu perfil. A consulta `talk_conflict` explica impedimentos. A inserção no planejamento aceita os mesmos modificadores das outras ações. Em Live a submissão exige um agente livre e não consome os modificadores.
 
-A ordem mantém o ID público nas edições e no histórico. As filas pendentes reservam o contato uma vez. Antes da partida e durante a execução, a perda de visão do agente causa `Contact unavailable`, mesmo se outro agente ainda enxergar o alvo. Remover, cancelar, falhar ou concluir libera a reserva. A interrupção preserva o progresso anterior da conversa. `Talk again` significa que a ordem terminou e que o personagem aguarda outra conversa. `Resolved` encerra a interação. Ver [estados](AI_SYSTEM.md#comunicação) e [ADR 0006](decisions/0006-observation-and-npcs.md).
+A ordem mantém o ID público nas edições e no histórico. As filas pendentes reservam o contato uma vez. Antes da partida e durante a execução, a perda de visão frontal do agente causa `Contact unavailable`, mesmo se outro agente ainda enxergar o alvo. Remover, cancelar, falhar ou concluir libera a reserva. A interrupção preserva o progresso anterior da conversa. `Talk again` significa que a ordem terminou e que o personagem aguarda outra conversa. `Resolved` encerra a interação. Ver [estados](AI_SYSTEM.md#comunicação) e [ADR 0006](decisions/0006-observation-and-npcs.md).
 
 ## CU-004L — Comandos imediatos
 

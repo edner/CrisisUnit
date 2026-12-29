@@ -12,16 +12,38 @@ States must use icons/text in addition to color. HUD must not reveal unobserved 
 
 ## Interaction modes
 
-The header shows the interaction mode on its own button, separate from the clock. Press **Tab** or click that button to switch. Holding Tab toggles once. Switching clears an unfinished drag, link picker or destination pick. Selection, inspected card, submitted orders, routes, progress, dependencies and history remain intact.
+The header shows the interaction mode on its own button, separate from the clock. Press **Tab** or click that button to switch. Holding Tab toggles once. Switching clears an unfinished drag, link picker, destination pick or Face input. Selection, inspected card, submitted orders, routes, progress, dependencies and history remain intact.
 
 - **TACTICAL PLANNING** is the initial and Reset mode. Entering it during execution freezes the clock immediately. Queue actions, link orders and edit drafts or waiting orders on the existing timeline. [Paused planning](screenshots/cu-004l-tactical-pause.png) keeps active routes visible.
 - **LIVE COMMAND** shows Live Action and the available shortcuts. A [ground click](screenshots/cu-004l-live-group.png) issues a Move immediately. Another click redirects a free live Move from its current position. Cards mark these orders with Live. The old ID moves to History with the reason Redirected by operator.
 - **Tab never confirms a plan.** Ready accepts immediate actions. Draft requires GO or Enter. [Paused in Live](screenshots/cu-004l-live-paused.png) requires Resume or Space. Until confirmation the timeline is read-only in Live and a click explains the required action. Tab returns to editing. GO and Resume enter Live. Finishing a round leaves the mode unchanged.
-- **Conflicts** name the [protected agent and order](screenshots/cu-004l-sync-conflict.png). A planned order, synchronization, dependent, queued successor or ongoing Hold or Observe blocks replacement for the entire selection. Select free agents to act alongside the running plan. Cancel is an explicit, separate action.
+- **Conflicts** name the [protected agent and order](screenshots/cu-004l-sync-conflict.png). A planned order, synchronization, dependent, queued successor or ongoing Face, Hold, Talk or Observe blocks replacement for the entire selection. Select free agents to act alongside the running plan. Cancel is an explicit, separate action.
+
+## Cover
+
+Select agents, press **Z** or **Cover** and point at a wall or the ground next to it. The highlighted edge and numbered positions preview each destination. A red cross indicates an invalid placement. Click to commit. Esc or Z exits the pick. Ordinary ground clicks still move.
+
+**Shift + Z** changes posture immediately for idle agents outside a Cover pick. The button names its action, **Crouch**, **Stand up** or **Swap stances** for mixed heights. The button is disabled when the domain rejects the immediate change. Its tooltip explains the conflict. A shared height becomes free when the partner actually moves.
+
+**Cover** previews destinations. Opening, hovering, swapping or cancelling the pick leaves the agents and roster in their current poses. The notice lists the roles on arrival. Changes to reservations refresh the preview under a stationary pointer. The planned stance stays editable during pause. The numbered markers underline the low member. **Shift + Z** now changes only the planned posture, with **Swap preview** for a group and **Plan Low** or **Plan Stand** for one agent. Click the wall to submit. In Planning the order still requires GO or Resume.
+
+**Y** or the Pair / Line button changes the group formation independently. Pair puts the front two on the same corner in opposite postures and spaces the remaining agents behind them. Away from a corner the front positions are separate. Line requires space along one edge. The roster shows each settled role. A shield marks the wall position, a bar marks Low and a hollow circle marks Support. Protection depends on the direction of the simulated event.
+
+To join a crouched A1, select a standing A2, press **Z** and point at A1 or the same corner. Confirm when **Join A1** appears. The same height and a third arrival are blocked. Select both and press **Shift + Z** to swap heights. Each label remains individually selectable. The two silhouettes are offset visually within one logical cell.
+
+In Live, **Observe** becomes **Peek** at an eligible corner. Use the button or **O**. A tap shorter than 0.25 s runs the regular 1.2 s observation. A longer press keeps the agent leaning until release, even beyond 1.2 s. The shield turns amber while exposed. The button reads **Peeking** and the timeline reads **Held**. Release returns the original agents, even after changing selection or dragging off the button. Releasing during pause takes effect on resume. Losing focus releases the gesture. Planning and agents away from corners keep timed Observe.
+
+A held peek needs at least 1.2 s to identify frontal contacts on release. A shorter hold can detect a contact and leave a ghost without revealing the profile. On return the last sighting remains if nobody has current sight. Use **F** to turn in place or move to leave. See [examples and desktop checks](TESTING.md#cu-005c-cover).
+
+## Facing
+
+A small chevron by the feet points along the agent’s projected heading. Cyan matches the selected ring. Other agents have white chevrons. The visor is on the front and the pack is on the back. There is no sight overlay. Agents turn while moving and keep their last heading when they stop.
+
+Press **F** or click **Face**, then click a point on the map or a visible contact label. One or more agents turn in place toward that fixed point. Live requires free agents. In Planning, Face uses the same queue, modifiers and synchronization as other actions. The inspector shows the point. Esc or F cancels the pending click. A selection change, mode change or timeline picker also ends it. After a valid submission the next ground click moves as usual.
 
 ## Contacts
 
-The Contacts panel below Team inspects one public contact at a time. A solid amber C label indicates detection, and the focused contact has a ring. Unknown means the team sees a person but has not yet identified the profile. Agent IDs beneath the profile show current sources. Green and Resolved mark a peaceful outcome.
+The Contacts panel below Team inspects one public contact at a time. A solid amber C label indicates detection, and the focused contact has a ring. Unknown means the team sees a person but has not yet identified the profile. Agent IDs beneath the profile show current sources. An asterisk indicates peripheral sight for that agent. When all sources are peripheral, the panel shows Peripheral and F. Face the contact before using Observe or Talk. Green and Resolved mark a peaceful outcome.
 
 When the last agent loses sight, the same silhouette remains translucent at its last visible pose and position. The label gains a question mark, the ring becomes dashed on focus and Last seen shows the round and time. A ghost cannot be clicked as a contact or addressed with Talk. N can inspect the stored report. A new sighting by any agent replaces it immediately, keeping the public ID and previous identification. No marker exists before first detection.
 
@@ -36,10 +58,14 @@ When the last agent loses sight, the same silhouette remains translucent at its 
 | Zoom / recenter | Wheel at cursor or + and − buttons / Center or Home |
 | Switch mode | Tab or the mode button. Planning pauses execution |
 | Move | Left or right click open ground. Move or M targets each agent's training pad. Immediate in Live, queued in Planning |
-| Other actions | Observe or O, Hold or H. Immediate for free agents in Live, queued in Planning |
+| Turn in place | F or Face, then click the map or a visible contact label. Esc to exit |
+| Cover | Z or Cover, then click a wall. Y switches Pair and Line. Esc exits the preview |
+| Posture | Shift + Z or the stance button changes idle postures. While picking Cover it changes only the preview |
+| Observe | Tap O or Observe for 1.2 s. At a corner in Live, hold O or Peek until release |
+| Hold | H or Hold. Immediate for free agents in Live, queued in Planning |
 | Inspect contacts | Click a visible C label, press N or click Contacts to cycle known reports. Team selection stays separate |
-| Identify | O or Observe identifies all contacts visible to each acting agent on completion |
-| Communicate | V or Talk addresses the focused contact using one selected agent who sees it. The inspector shows the target and result |
+| Identify | Observe identifies contacts in front of each acting agent on completion after at least 1.2 s |
+| Communicate | V or Talk addresses the focused contact using one selected agent with frontal sight. The inspector shows the target and result |
 | Inspect | Click a card or use the inspector arrows. Q and E follow visible cards left to right, including history, then continue to the next lane and wrap |
 | Edit delay / gate | Delay or Shift + T cycles 0, 1, 3 and 5 seconds from GO. Gate or Shift + C toggles the wait for G. Available for drafts and paused waiting orders |
 | Add or detach a prerequisite | Inspect the dependent order. Click Link and a card in another lane, or use L, Q/E, L. Choose an existing prerequisite to detach it. Esc exits the picker |
@@ -49,7 +75,7 @@ When the last agent loses sight, the same silhouette remains translucent at its 
 | Change a Move destination | Retarget or P starts at the saved endpoint. Arrows move the amber cross one cell and Enter confirms it. A click on open ground chooses and confirms the clicked cell. Esc or Exit pick abandons the edit |
 | Cancel the inspected order | Cancel order, Delete or Backspace. Dependents and unreleased synchronized peers are affected |
 | Execute / pause | GO or Enter starts drafts. Pause or Space enters Planning during execution. Resume or Space explicitly continues a paused round |
-| Reset or Shift + R | Restore the initial view, selection and positions. Clear commands, groups and conditions |
+| Reset or Shift + R | Restore the initial view, selection, positions and headings. Clear commands, groups and conditions |
 | Save / recall a subgroup | Shift + F1–F4 saves the selection. An empty selection clears that slot. F1–F4 recalls the saved agents |
 | Delay the next submission | T cycles through 0, 1, 3 and 5 seconds from GO |
 | Set / release a condition | C toggles the next submission's wait for G. G sets the round's release signal. The waiting limit is 10 simulation seconds |
