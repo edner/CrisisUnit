@@ -15,7 +15,7 @@ The planning HUD suite drives real viewport events. It checks keyboard and point
 
 ## CU-005CR contextual cover reliability
 
-[Independent regression suite](../game/tests/test_cover_reliability.gd) runs after the 19 existing suites and in the graphical runner at each resolution. It uses the original lab scene, viewport events and a controlled clock. The local independent review of PR #12 supplied the scenarios. The original temporary `audit_cu005c_independent.gd` was unavailable. The following measurements come from our own reproduction before editing production code and from the extended regression suite.
+[Independent regression suite](../game/tests/test_cover_reliability.gd) runs after the 19 existing suites and in the graphical runner at each resolution. It uses the original lab scene, viewport events and a controlled clock. The [independent review of PR #12](reviews/CU-005C_TECHNICAL_REVIEW.md) supplied the scenarios. The original temporary `audit_cu005c_independent.gd` was unavailable. The following measurements come from our own reproduction before editing production code and from the extended regression suite.
 
 | Check | PR #12 at `3d71490` | CU-005CR at `044c3da` |
 |---|---|---|
@@ -137,12 +137,12 @@ This [capture runner](../game/tests/run_hud_review.sh) requests three window siz
 | [23-a2-c1](screenshots/cu-005r-a2-c1.png) | A2 turned in place. C1 is visible again across a clear line. |
 | [24-peripheral](screenshots/cu-005r-peripheral.png) | `A2*` detects C3. The panel shows Peripheral, Talk is disabled and the notice suggests F. |
 | [25-cover](screenshots/cu-005c-cover.png) | A1 has arrived near the end of the wall. The shield and corner hint are visible. |
-| [26-peek](screenshots/cu-005c-peek.png) | A1 observes from the same position. The shield is amber and C2 is visible. |
+| [26-peek](screenshots/cu-005c-peek.png) | A1 observes from the same position. The shield is amber, C2 is visible and the posture button is disabled during pause. |
 | [27-cover-preview](screenshots/cu-005c-cover-preview.png) | Pair shows two heights at the corner and two support points. The delay remains armed until the click. |
 | [28-cover-pair](screenshots/cu-005c-cover-pair.png) | Compare the paired silhouettes and separate support labels with the preview. |
 | [29-corner-join](screenshots/cu-005c-corner-join.png) | A1 crouches. A2 sees Join A1 and the standing place. |
 | [30-corner-swap](screenshots/cu-005c-corner-swap.png) | A1 stands and A2 crouches after a single swap. The timeline retains each arrival. |
-| [31-held-peek](screenshots/cu-005c-held-peek.png) | At 2.5 s A1 is still peeking. C2 is visible, the shield is amber and the card reads Held. |
+| [31-held-peek](screenshots/cu-005c-held-peek.png) | At 2.5 s A1 is still peeking. C2 is visible, the shield is amber, the card reads Held and the posture button is disabled. |
 
 **Human verification remains separate.** On a Mac, repeat UX-001 using a trackpad. Rest a finger on it after the arrow, move lightly over the HUD and beyond the floor, then confirm with Enter. Repeat with a deliberate ground click and an invalid click followed by Enter. Record the cross, stored destination and arrival. Repeat UX-002 and UX-004, including a reordered removal. Check legibility, hover and the difference between inspection and team selection.
 

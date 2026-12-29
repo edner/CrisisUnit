@@ -2,7 +2,7 @@
 
 ## CU-005CR — Contextual Cover Reliability
 
-**Local review.** Branch `fix/cu-005cr-context-cover-reliability` starts at [PR #12](https://github.com/edner/CrisisUnit/pull/12) commit `3d7149015b04d3217d52efed10726c609842ad3b`. Local implementation and regressions are in `044c3da`. The PR remains at the reviewed commit pending owner approval. Claude's review and local audit files remain in their original checkouts.
+**Ready for review in [PR #12](https://github.com/edner/CrisisUnit/pull/12).** The owner authorized publication to `feature/cu-005c-context-cover`. The [independent review by Claude](reviews/CU-005C_TECHNICAL_REVIEW.md) records a CONDITIONAL GO on `3d7149015b04d3217d52efed10726c609842ad3b`, before these fixes. The branch retains that history followed by `044c3da` (implementation and regression tests) and `ee52c75` (documentation). The review and refreshed screenshots are documentation only. The validated `game/` tree is `1d5e80f556a42b098d15ebe147c881e386b01d79`.
 
 **Behavior.** Pair checks the height actually occupied before entry. A delayed or interrupted partner cannot promise a free place. A conflicting approach stops at the last safe sample. A queued or interrupted exit keeps the height until actual movement. Corner and straight-wall arrivals commit posture together with position. Protection still requires 0.25 s of settlement. Render samples cannot change occupancy or perception. The camera, meshes, sight and navigation share the session map. Focus loss at press time retracts Peek, cancellation refreshes the preview under a stationary pointer and the stance button follows actual availability. See [ADR 0008](decisions/0008-context-cover.md) and [ADR 0002](decisions/0002-lab-navigation.md).
 
@@ -12,7 +12,7 @@
 
 **Graphical checks.** `sh game/tests/run_hud_review.sh` passed seven suites at each of 1152×720, 1920×1080 and 2560×1080 with Compatibility. All six native pointer placements were stable. Verified dimensions for 93 PNGs and inspected the 21 Cover frames. Checked preview labels, shared silhouettes, paused and held Peek, and disabled posture controls. The final 21 cover frames matched the inspected images byte for byte.
 
-**Limits and next action.** Human trackpad playtesting, timing and label readability remain pending. Replacing the single-level board can invalidate an entire route, even if a shorter path becomes available. T-06 performance profiling and T-08 incremental modularization are [backlog items](BACKLOG.md#follow-up-from-cu-005cr). Fractured Trust is context only for CU-006. Await owner approval before updating PR #12. No merge or mission implementation.
+**Limits and next action.** Human trackpad playtesting, timing and label readability remain pending. Replacing the single-level board can invalidate an entire route, even if a shorter path becomes available. T-06 performance profiling and T-08 incremental modularization are [backlog items](BACKLOG.md#follow-up-from-cu-005cr). Fractured Trust is context only for CU-006. Review the fixes against the original findings before any merge. No mission implementation.
 
 ## CU-005C — Contextual cover prototype
 
