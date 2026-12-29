@@ -334,7 +334,8 @@ func _next_boundary() -> float:
 		for order: Order in node.members:
 			if order.state == State.ACTIVE:
 				moving = true
-				boundary = minf(boundary, order.since + order.duration)
+				if not order.held:
+					boundary = minf(boundary, order.since + order.duration)
 			elif order.state == State.WAITING:
 				if order.delay > elapsed:
 					boundary = minf(boundary, order.delay)
@@ -365,7 +366,7 @@ func _settle() -> void:
 				var reason: String = execution_check.call(order) if execution_check.is_valid() else ""
 				if not reason.is_empty():
 					_abort(order.id, State.FAILED, reason)
-				elif elapsed >= order.since + order.duration:
+				elif not order.held and elapsed >= order.since + order.duration:
 					_finish(order, State.DONE, "")
 		_flush()
 		if not running or paused or _dirty:
@@ -433,6 +434,36 @@ func _activate(order: Order) -> void:
 	_notify(&"active", order.id)
 
 
+func release_held(pressed: Array[Order], tap_window: float) -> void:
+	if not running or tap_window < 0.0 or not is_finite(tap_window):
+		return
+	if _dispatching:
+		_requests.append(_apply_release.bind(pressed.duplicate(), tap_window))
+		return
+	if _busy:
+		return
+	_busy = true
+	_apply_release(pressed, tap_window)
+	if _dirty and not paused:
+		_settle()
+	_busy = false
+
+
+func _apply_release(pressed: Array[Order], tap_window: float) -> void:
+	# Release the original live batch, even if selection changed. Object identity
+	# prevents a delayed release from matching reused IDs after Reset.
+	for order: Order in pressed:
+		if not order or not order.held or not order.immediate or order.state != State.ACTIVE \
+				or not _valid_id(order.id) or orders[order.id] != order:
+			continue
+		order.held = false
+		var age := elapsed - order.since
+		if age + TIME_EPSILON < tap_window and age < order.duration:
+			continue
+		order.duration = maxf(age, TIME_EPSILON)
+		_dirty = true
+
+
 func cancel(id: int, reason: String = "Cancelled by operator") -> bool:
 	return _request_abort(id, State.CANCELLED, reason)
 
@@ -495,6 +526,7 @@ func _abort(id: int, outcome: Order.State, reason: String) -> void:
 
 
 func _finish(order: Order, outcome: Order.State, reason: String) -> void:
+	order.held = false
 	order.state = outcome
 	order.finished_at = elapsed if running else 0.0
 	order.failure_reason = reason

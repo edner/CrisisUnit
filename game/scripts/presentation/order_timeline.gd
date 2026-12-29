@@ -366,7 +366,7 @@ func _render_card(order: Order) -> void:
 	card.text = caption
 	Ui.semantic_text(card, color)
 	var progress := _bars[order.id]
-	progress.visible = order.state == State.ACTIVE
+	progress.visible = order.state == State.ACTIVE and not order.held
 	if progress.visible:
 		_progress[order.id] = progress
 
@@ -410,7 +410,7 @@ func _show_inspector() -> void:
 		if not _picker.rejection(inspected).is_empty():
 			_link.text = "Blocked"
 	if order:
-		_heading.text = "#%d    A%d  /  %s    %.1f s" % [inspected + 1, order.actor + 1, OrderText.action_name(order), order.duration]
+		_heading.text = "#%d    A%d  /  %s    %s" % [inspected + 1, order.actor + 1, OrderText.action_name(order), OrderText.duration_text(order)]
 		_details.text = OrderText.details(order)
 	else:
 		_heading.text = "ORDER DETAILS"

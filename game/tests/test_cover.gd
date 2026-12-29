@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_interrupted_join()
 	_conflicts()
 	_replan_cover()
+	_held_peek()
 	var reference := _trace_cover(2)
 	for step: float in [0.01, 0.03, 0.25, 0.5, 1]:
 		check(_trace_cover(step) == reference, "Same cover, reports and events at step %s" % step)
@@ -192,6 +193,75 @@ func _interrupted_join() -> void:
 	check(not s.switch_posture([3, 2]).is_empty() and not s.low[3], "Mixed availability rejects the whole switch")
 
 
+func _held_peek() -> void:
+	var s := Session.new()
+	var p := s.plan
+	s.take_cover([0], CORNER, true)
+	s.advance(4)
+	s.live_action([0], &"Observe", true)
+	var first := p.orders.back() as Session.Order
+	s.advance(0.6)
+	check(first.held and s.contacts()[1].visible and s.contacts()[1].role.is_empty(),
+			"Only public detection is available during a partial peek")
+	s.release_peek([first])
+	check(not p.running and first.state == State.DONE and first.result.contains("before identification")
+			and s.lean(0).is_zero_approx() and s.contacts()[1].role.is_empty()
+			and not s.contacts()[1].visible and s.protected_from(0, BEHIND_WALL),
+			"Early release retracts without granting identification")
+	s.live_action([0], &"Observe", true)
+	var tap := p.orders.back() as Session.Order
+	s.advance(0.24)
+	s.release_peek([tap])
+	s.advance(2)
+	check(tap.finished_at == Session.OBSERVE_SECONDS and s.contacts()[1].role == "Suspect",
+			"A brief tap keeps Observe timing and identification")
+	s.live_action([0], &"Observe", true)
+	var threshold := p.orders.back() as Session.Order
+	s.advance(0.25)
+	s.release_peek([threshold])
+	check(threshold.finished_at == 0.25, "The hold threshold is inclusive")
+	s.reset()
+	s.take_cover([0, 1], CORNER, true)
+	s.advance(4)
+	s.live_action([0, 1], &"Observe", true)
+	var stale := p.orders[3]
+	s.reset()
+	s.take_cover([0, 1], CORNER, true)
+	s.advance(4)
+	s.live_action([0, 1, 2], &"Observe", true)
+	var pair: Array[Session.Order] = [p.orders[2], p.orders[3]]
+	s.advance(3)
+	check(pair[0].held and pair[1].held and p.orders[4].state == State.DONE
+			and not s.lean(0).is_zero_approx() and not s.lean(1).is_zero_approx()
+			and not s.live_move([0], Board.SPAWNS[0]).is_empty(),
+			"Only the two corner members keep their lanes while the third finishes normally")
+	p.cancel(pair[0].id)
+	s.release_peek([stale])
+	check(s.lean(0).is_zero_approx() and not s.lean(1).is_zero_approx() and pair[1].held,
+			"Cancellation is selective and a stale ID cannot release another order")
+	p.paused = true
+	s.queue_action([1], "Hold")
+	s.release_peek(pair)
+	check(p.paused and pair[1].state == State.ACTIVE and p.orders[5].state == State.WAITING,
+			"Releasing does not unpause or start the next order")
+	p.paused = false
+	s.advance(0.1)
+	check(pair[0].state == State.CANCELLED and pair[1].state == State.DONE and pair[1].finished_at == 3
+			and p.orders[5].since == 3 and s.lean(1).is_zero_approx(), "Resume publishes return before the successor")
+	s.reset()
+	s.take_cover([0], CORNER, true)
+	s.advance(4)
+	s.live_action([0], &"Observe", true)
+	var held := p.orders[1]
+	s.live_action([1], &"Hold")
+	p.completed.connect(func(id: int) -> void:
+		if id == 2:
+			s.release_peek([held])
+	, CONNECT_ONE_SHOT)
+	s.advance(3)
+	check(not p.running and held.finished_at == 1.2, "Release requested from a completion signal is retained")
+
+
 func _conflicts() -> void:
 	var s := Session.new()
 	var p := s.plan
@@ -260,6 +330,18 @@ func _trace_cover(step: float) -> Array:
 	_drain(s, step)
 	check(s.partner_of(0) == 1 and s.switch_posture([0, 1]).is_empty(), "Independent arrivals and swap")
 	trace.append([s.positions.duplicate(), s.headings.duplicate(), s.low.duplicate(), _public(s.contacts())])
+	s.live_action([0, 1], &"Observe", true)
+	var held: Array[Session.Order] = [s.plan.orders[s.plan.first_pending(0)], s.plan.orders[s.plan.first_pending(1)]]
+	s.live_action([2], &"Hold")
+	for i: int in range(300):
+		if s.plan.elapsed >= 2.5 - Session.Plan.TIME_EPSILON:
+			break
+		s.advance(minf(2.5 - s.plan.elapsed, step))
+	trace.append([s.lean(0), s.lean(1), _public(s.contacts())])
+	s.release_peek(held)
+	check(not s.plan.running and held[0].finished_at == held[1].finished_at
+			and is_equal_approx(held[0].finished_at, 2.5), "Release a pair in one batch")
+	trace.append([s.lean(0), s.lean(1), _public(s.contacts())])
 	for event: Session.Plan.Event in s.plan.events:
 		trace.append([event.time, event.kind, event.order_id])
 	return trace

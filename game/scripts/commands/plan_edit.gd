@@ -13,6 +13,7 @@ class Change:
 	var contact_id := -1
 	var face_point := Vector2.INF
 	var duration: float
+	var hold_open := false
 	var options: Order.Options
 	var members: Array[int] = []
 
@@ -129,6 +130,7 @@ func stage_live(op: Change) -> bool:
 	if not _apply_one(op):
 		return false
 	orders.back().immediate = true
+	orders.back().held = op.hold_open
 	return true
 
 

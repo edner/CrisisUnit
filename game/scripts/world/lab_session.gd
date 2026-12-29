@@ -13,6 +13,8 @@ const FACE := &"Face"
 const COVER := &"Cover"
 const Layout = preload("res://scripts/world/cover_layout.gd")
 const TURN_SECONDS := 0.4
+const OBSERVE_SECONDS := 1.2
+const PEEK_TAP_SECONDS := 0.25
 const OFFSETS: Array[Vector2] = [
 	Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP,
 	Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1),
@@ -258,14 +260,25 @@ func queue_action(actors: Array[int], action: String, options: Order.Options = n
 	return _action(actors, action, options, false)
 
 
-func _action(actors: Array[int], action: StringName, options: Order.Options, live: bool) -> String:
+func can_peek(actor: int) -> bool:
+	return cover.has(actor) and cover[actor].corner and map.walls.has(cover[actor].wall)
+
+
+func release_peek(pressed: Array[Order], allow_tap := true) -> void:
+	plan.release_held(pressed, PEEK_TAP_SECONDS if allow_tap else 0.0)
+
+
+func _action(actors: Array[int], action: StringName, options: Order.Options, live: bool,
+		hold_peek := false) -> String:
 	if action == &"Move":
 		return _plan_moves(actors, Vector2.ZERO, true, options, live)
 	if action not in [&"Observe", &"Hold"]:
 		return "Unknown action."
 	var changes: Array[Edit.Change] = []
 	for actor: int in actors:
-		changes.append(Edit.insert(actor, action, 1.2, options))
+		var op := Edit.insert(actor, action, OBSERVE_SECONDS if action == &"Observe" else 1.2, options)
+		op.hold_open = live and hold_peek and action == &"Observe" and can_peek(actor)
+		changes.append(op)
 	return _submit(actors, changes, live)
 
 
@@ -310,11 +323,11 @@ func live_move(actors: Array[int], target: Vector2) -> String:
 	return _plan_moves(actors, target.snappedf(LabMap.CELL), false, null, true)
 
 
-func live_action(actors: Array[int], action: StringName) -> String:
+func live_action(actors: Array[int], action: StringName, hold_peek := false) -> String:
 	var conflict := live_conflict(actors, action)
 	if not conflict.is_empty():
 		return conflict
-	return _action(actors, action, null, true)
+	return _action(actors, action, null, true, hold_peek)
 
 
 func _validate(actors: Array[int], options: Order.Options) -> String:
@@ -544,6 +557,8 @@ func _sample_pose(order: Order, at: float) -> void:
 
 
 func _start_problem(order: Order) -> String:
+	if order.held and (order.action != &"Observe" or not can_peek(order.actor)):
+		return "Only a corner peek can be held."
 	if order.action == FACE:
 		return "" if _valid_face(positions[order.actor], order.face_point) else "Invalid facing point"
 	if order.action == TALK:
@@ -612,11 +627,14 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 			continue
 		changed = true
 		if order.action == &"Observe":
-			if order.state == Plan.State.ACTIVE and cover.has(order.actor):
-				if not cover[order.actor].lean.is_zero_approx():
-					_peeks[order.actor] = order.since
+			if order.state == Plan.State.ACTIVE and can_peek(order.actor):
+				_peeks[order.actor] = order.since
 			elif order.state == Plan.State.DONE:
-				observers.append(order.actor)
+				if order.immediate and order.duration + Plan.TIME_EPSILON < OBSERVE_SECONDS:
+					_peeks.erase(order.actor)
+					order.result = "Returned before identification"
+				else:
+					observers.append(order.actor)
 			else:
 				_peeks.erase(order.actor)
 		if order.action == TALK:
@@ -662,7 +680,7 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 		_perceive()
 	for event: Plan.Event in batch:
 		var order := plan.orders[event.order_id]
-		if order.action != &"Observe" or order.state != Plan.State.DONE:
+		if order.action != &"Observe" or order.state != Plan.State.DONE or not observers.has(order.actor):
 			continue
 		var found := PackedStringArray()
 		var peripheral := false

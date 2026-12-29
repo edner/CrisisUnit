@@ -39,13 +39,18 @@ func _capture(label: String, hover := Vector2.INF) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	await _layout()
-	# The native window may receive motion during layout. Reapply a scripted
-	# hover in this same frame, without moving the user's physical pointer.
+	# Inject through the real viewport, then isolate the drawing interval
+	# from unrelated window motion. Never warp the physical pointer.
+	var input_enabled := lab.is_processing_input()
 	if hover.is_finite():
 		_motion(hover)
+		lab.set_process_input(false)
+		await _layout()
 	# Window managers can suspend automatic drawing of an occluded window.
 	# Request this frame explicitly before reading the real viewport.
 	RenderingServer.force_draw(false)
+	if hover.is_finite():
+		lab.set_process_input(input_enabled)
 	if _capture_dir.is_empty():
 		return
 	var frame := root.get_texture().get_image()

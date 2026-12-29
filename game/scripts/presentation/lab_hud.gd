@@ -24,6 +24,8 @@ const OrderText = preload("res://scripts/presentation/order_text.gd")
 const Timeline = preload("res://scripts/presentation/order_timeline.gd")
 const ContactPanel = preload("res://scripts/presentation/contact_panel.gd")
 
+enum ObserveMode { NORMAL, PEEK, HELD }
+
 var timeline := Timeline.new()
 var contact_panel := ContactPanel.new()
 var _live := false
@@ -121,7 +123,6 @@ func _commands() -> void:
 	for action: String in ["Move", "Observe", "Hold", "Face"]:
 		_actions.append(_shortcut(column, action, action[0], action_requested.emit.bind(action)))
 	_actions[0].tooltip_text = "Move to training pads. Click open ground for a custom destination."
-	_actions[1].tooltip_text = "O   Identify contacts in front of the observing agents"
 	_actions[3].tooltip_text = "F   Click the map or a visible contact label to turn in place"
 	var cover_row := HBoxContainer.new()
 	column.add_child(cover_row)
@@ -235,7 +236,7 @@ func _update_status(plan: Plan) -> void:
 
 func refresh(plan: Plan, selection: Array[int], message: String, options: Order.Options,
 		live: bool, aim: StringName, line: bool, first_low: bool,
-		slots: Dictionary[int, Layout.Slot], low: Array[bool]) -> void:
+		slots: Dictionary[int, Layout.Slot], low: Array[bool], observe_mode: ObserveMode) -> void:
 	_live = live
 	_mode.text = "LIVE COMMAND    [Tab]" if live else "TACTICAL PLANNING    [Tab]"
 	_mode.add_theme_color_override("font_color", Ui.GREEN if live else Ui.CYAN)
@@ -244,16 +245,27 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 	_layout_button.disabled = selection.size() < 2
 	_layout_button.visible = selection.size() > 1
 	_actions[4].size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var stance := "Low" if first_low else "Stand"
-	var member := "A%d  " % (selection[0] + 1) if selection.size() > 1 else ""
-	_posture.text = "%s%s   ⇧ Z" % [member, stance]
+	var peeking := observe_mode == ObserveMode.HELD
+	var peek := observe_mode != ObserveMode.NORMAL
+	var observe := _actions[1]
+	observe.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS if peek else BaseButton.ACTION_MODE_BUTTON_RELEASE
+	observe.text = "Peeking" if peeking else ("Peek" if peek else "Observe")
+	observe.tooltip_text = ("O   Tap for 1.2 s or hold to peek until release" if peek
+			else "O   Identify contacts in front of the observing agents")
+	var mixed := selection.any(func(actor: int) -> bool: return low[actor] != first_low)
+	var stance := "Swap stances" if mixed else ("Stand up" if first_low else "Crouch")
 	_posture.disabled = selection.is_empty()
-	_posture.tooltip_text = ("Shift + Z   Swap standing and low positions in the preview" if aim == &"Cover"
-			else "Shift + Z   Toggle posture now. Select both agents at a shared corner.")
+	_posture.tooltip_text = "Shift + Z   Switch now. Select both agents at a shared corner."
+	_actions[4].add_theme_color_override("font_color", Ui.AMBER if aim == &"Cover" else Ui.TEXT)
+	_actions[4].add_theme_color_override("font_hover_color", Ui.AMBER if aim == &"Cover" else Ui.TEXT)
+	if aim == &"Cover":
+		stance = "Swap preview" if selection.size() > 1 else ("Plan Stand" if first_low else "Plan Low")
+		_posture.tooltip_text = "Shift + Z   Change arrival posture in the preview only"
+	_posture.text = "%s   ⇧ Z" % stance
 	if aim == &"Cover":
 		_action_label.text = "COVER  •  PICK WALL"
 		if message.is_empty():
-			message = "Cover    •    Pick a wall    •    Shift + Z posture    •    Y formation    •    Esc to exit"
+			message = "Cover preview    •    Pick a wall    •    Esc to exit"
 	elif aim == &"Face":
 		_action_label.text = "FACE  •  CLICK MAP"
 		if message.is_empty():
@@ -279,8 +291,9 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 	for button: Button in _actions:
 		button.disabled = selection.is_empty() or (not live and not plan.can_plan())
 		if live:
+			var action := "Observe" if button == observe else button.text
 			for actor: int in selection:
-				if not plan.accepts_live(actor, button.text):
+				if not plan.accepts_live(actor, action):
 					button.disabled = true
 					break
 	if live:
@@ -288,9 +301,11 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 		if aim == &"Face":
 			_live_help.text = "Click to turn in place.\n\nEsc   Exit Face"
 		elif aim == &"Cover":
-			_live_help.text = "Click a wall.\nShift + Z   Posture\nY   Pair / Line"
-		elif selection.size() == 1 and slots.has(selection[0]) and not slots[selection[0]].lean.is_zero_approx() and plan.can_dispatch():
-			_live_help.text = "O   Peek at corner\nMove to leave cover."
+			_live_help.text = "Preview only.\nClick wall to confirm.\nEsc   Exit Cover"
+		elif peeking and not plan.paused:
+			_live_help.text = "Peeking at corner.\nRelease to return."
+		elif peek and not observe.disabled:
+			_live_help.text = "O   Peek at corner\nTap for 1.2 s or hold\nuntil release."
 	_go.disabled = not plan.can_execute()
 	_pause.disabled = not plan.running
 	_pause.text = "Resume" if plan.paused else "Pause"
