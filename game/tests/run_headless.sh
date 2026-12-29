@@ -31,6 +31,23 @@ run_suite() {
 
 run_godot --editor --import --quit
 run_suite test_command_plan 'Command plan'
+run_suite test_command_graph 'Command graph'
 run_suite test_lab_session 'Lab session'
 run_suite test_command_lab 'Command lab'
+run_suite test_planning_hud 'Planning HUD'
+run_suite test_hud_feedback 'HUD feedback'
+run_suite test_replanning 'Replanning'
+run_suite audit/test_cu003_audit 'CU-003 audit'
+run_suite audit/probe_reentrant_clear 'Reentrant clear'
+run_suite audit/test_cu003r_independent 'Independent scheduler'
+run_suite audit/probe_cu004_pause_links 'Paused links'
+run_suite test_live_commands 'Live commands'
+run_suite test_live_hud 'Live HUD'
+run_suite test_contacts 'Contacts'
+run_suite test_contact_hud 'Contact HUD'
+run_suite test_facing 'Facing'
+run_suite test_facing_hud 'Facing HUD'
+run_suite test_cover 'Cover'
+run_suite test_cover_hud 'Cover HUD'
+run_suite test_cover_reliability 'Cover reliability'
 run_godot --quit-after 10

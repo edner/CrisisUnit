@@ -39,9 +39,10 @@ func _click(position: Vector2, shift := false) -> void:
 	_mouse(position, MOUSE_BUTTON_LEFT, false, shift)
 
 
-func _key(code: Key) -> void:
+func _key(code: Key, shift := false) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
+	event.shift_pressed = shift
 	event.pressed = true
 	root.push_input(event, true)
 	event.pressed = false
@@ -60,6 +61,8 @@ func _run() -> void:
 	_camera()
 	_selection()
 	_orders()
+	_graph_controls()
+	_skipped_move()
 	print("Command lab: %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -69,10 +72,15 @@ func _camera() -> void:
 	var initial_size := camera.size
 	var anchor := Vector2(2, -2)
 	var cursor := _screen(anchor)
+	# A 2560×1080 window rounds the logical width to 1706. Test the projection
+	# in pixels and measure zoom drift from the actual point under the cursor.
+	var before_zoom := camera.ground_at(cursor)
 	check(camera.projection == Camera3D.PROJECTION_ORTHOGONAL, "Orthographic projection")
+	check(_screen(before_zoom).distance_to(cursor) < 0.5, "Cursor projection within half a pixel")
 	_mouse(cursor, MOUSE_BUTTON_WHEEL_UP, true)
+	_mouse(cursor, MOUSE_BUTTON_WHEEL_UP, false)
 	check(camera.size < initial_size, "Wheel zoom")
-	check(camera.ground_at(cursor).distance_to(anchor) < 0.001, "Zoom stays under cursor")
+	check(camera.ground_at(cursor).distance_to(before_zoom) < 0.001, "Zoom stays under cursor")
 	_mouse(cursor, MOUSE_BUTTON_MIDDLE, true)
 	_motion(cursor + Vector2(40, 30))
 	_mouse(cursor + Vector2(40, 30), MOUSE_BUTTON_MIDDLE, false)
@@ -138,3 +146,74 @@ func _orders() -> void:
 	check(not plan.paused and lab.world.units[1].position == LabMap.world(LabMap.pad(1)), "Resume")
 	lab._reset()
 	check(plan.orders.is_empty() and lab.selection == [0], "Reset lab")
+
+
+func _graph_controls() -> void:
+	var plan := lab.session.plan
+	_key(KEY_2, true)
+	_key(KEY_F1, true)
+	_key(KEY_3)
+	_key(KEY_F1)
+	check(lab.selection == [0, 1], "Recall a saved subgroup")
+	_click(lab.hud._actions[2].get_global_rect().get_center())
+	_click(lab.hud._actions[0].get_global_rect().get_center())
+	_key(KEY_X, true)
+	check(plan.queue_for(0) == [0] and plan.queue_for(1) == [1] and lab.session.routes.is_empty(),
+			"Cancel the final draft while preserving earlier orders")
+	lab._reset()
+	_key(KEY_2, true)
+	_key(KEY_T)
+	_key(KEY_C)
+	_click(lab.hud._actions[0].get_global_rect().get_center())
+	_key(KEY_B)
+	_key(KEY_J)
+	_key(KEY_3)
+	_click(lab.hud._actions[2].get_global_rect().get_center())
+	check(plan.orders[2].dependencies == [0, 1] and plan.orders[2].delay == 0, "Join applies to next order")
+	check(lab.hud.timeline._cards[0].text.contains("Sync") and lab.hud.timeline._details.text.contains("After #1 #2"),
+			"Queue displays barrier and prerequisites")
+	_click(lab.hud._go.get_global_rect().get_center())
+	lab._process(1.5)
+	check(lab.session.positions == LabMap.SPAWNS, "Conditional move waits for signal")
+	_key(KEY_G)
+	lab._process(0.1)
+	check(plan.orders[0].since == 1.5 and plan.orders[1].since == 1.5, "Release via keyboard")
+	_key(KEY_1)
+	_key(KEY_X)
+	check(lab.hud.timeline._cards[0].text.contains("Cancelled") and lab.session.routes.keys() == [1],
+			"Selective cancellation updates the queue and previews")
+	lab._process(5)
+	check(lab.session.positions[1] == LabMap.pad(1) and not plan.running, "Peer finishes independently")
+	lab._reset()
+
+
+func _skipped_move() -> void:
+	var plan := lab.session.plan
+	_click(lab.hud._actions[0].get_global_rect().get_center())
+	_click(lab.hud._go.get_global_rect().get_center())
+	lab._process(10)
+	_key(KEY_TAB) # Start planning the next round after live execution.
+	check(lab.mode == Lab.Mode.TACTICAL_PLANNING, "Return to planning after completion")
+	_key(KEY_2, true)
+	_click(lab.hud._actions[1].get_global_rect().get_center())
+	_click(lab.hud._actions[0].get_global_rect().get_center())
+	check(lab.hud._notice.text.contains("A1") and lab.session.skipped(0),
+			"Partial group Move warns the skipped actor")
+	_key(KEY_B)
+	_key(KEY_J)
+	check(plan.orders[1].sync_id == -1 and plan.orders[3].sync_id == -1
+			and lab._next.dependencies.is_empty() and lab.hud._notice.text.contains("A1"),
+			"F-09 sync and join must not pick an old Observe")
+	_click(lab.hud._actions[2].get_global_rect().get_center())
+	_key(KEY_B)
+	check(plan.orders[4].sync_id == 4 and plan.orders[5].sync_id == 4,
+			"A fresh submission restores both link targets")
+	_click(lab.hud._go.get_global_rect().get_center())
+	_key(KEY_SPACE)
+	_click(lab.hud._actions[1].get_global_rect().get_center())
+	check(plan.paused and plan.orders.size() == 8 and plan.orders[6].state == Lab.Order.State.WAITING,
+			"An existing action can be submitted during pause")
+	_key(KEY_SPACE)
+	lab._process(20)
+	check(plan.orders[7].state == Lab.Order.State.DONE and not plan.running, "Paused additions drain")
+	lab._reset()
