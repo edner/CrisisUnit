@@ -23,13 +23,17 @@ The header shows the interaction mode on its own button, separate from the clock
 
 Select agents, press **Z** or **Cover** and point at a wall or the ground next to it. The highlighted edge and numbered positions preview each destination. A red cross indicates an invalid placement. Click to commit. Esc or Z exits the pick. Ordinary ground clicks still move.
 
-**Shift + Z** or the Stand / Low button flips each selected idle agent’s posture immediately. A pending order or a paused simulation blocks the change. During a Cover pick, the shortcut changes the preview only. The first selected agent sets the starting height. An underline marks the low member’s number. Esc restores the current poses.
+**Shift + Z** changes posture immediately for idle agents outside a Cover pick. The button names its action, **Crouch**, **Stand up** or **Swap stances** for mixed heights. A pending order or a paused simulation blocks the change.
+
+**Cover** previews destinations. Opening, hovering, swapping or cancelling the pick leaves the agents and roster in their current poses. The notice lists the roles on arrival. The numbered markers underline the low member. **Shift + Z** now changes only the planned posture, with **Swap preview** for a group and **Plan Low** or **Plan Stand** for one agent. Click the wall to submit. In Planning the order still requires GO or Resume.
 
 **Y** or the Pair / Line button changes the group formation independently. Pair puts the front two on the same corner in opposite postures and spaces the remaining agents behind them. Away from a corner the front positions are separate. Line requires space along one edge. The roster shows each settled role. A shield marks the wall position, a bar marks Low and a hollow circle marks Support. Protection depends on the direction of the simulated event.
 
 To join a crouched A1, select a standing A2, press **Z** and point at A1 or the same corner. Confirm when **Join A1** appears. The same height and a third arrival are blocked. Select both and press **Shift + Z** to swap heights. Each label remains individually selectable. The two silhouettes are offset visually within one logical cell.
 
-At an eligible corner, **O** uses Observe to peek. The shield turns amber while exposed. On return the last sighting remains if nobody has current sight. Use **F** to turn in place or move to leave. See [examples and desktop checks](TESTING.md#cu-005c-cover).
+In Live, **Observe** becomes **Peek** at an eligible corner. Use the button or **O**. A tap shorter than 0.25 s runs the regular 1.2 s observation. A longer press keeps the agent leaning until release, even beyond 1.2 s. The shield turns amber while exposed. The button reads **Peeking** and the timeline reads **Held**. Release returns the original agents, even after changing selection or dragging off the button. Releasing during pause takes effect on resume. Losing focus releases the gesture. Planning and agents away from corners keep timed Observe.
+
+A held peek needs at least 1.2 s to identify frontal contacts on release. A shorter hold can detect a contact and leave a ghost without revealing the profile. On return the last sighting remains if nobody has current sight. Use **F** to turn in place or move to leave. See [examples and desktop checks](TESTING.md#cu-005c-cover).
 
 ## Facing
 
@@ -55,9 +59,12 @@ When the last agent loses sight, the same silhouette remains translucent at its 
 | Switch mode | Tab or the mode button. Planning pauses execution |
 | Move | Left or right click open ground. Move or M targets each agent's training pad. Immediate in Live, queued in Planning |
 | Turn in place | F or Face, then click the map or a visible contact label. Esc to exit |
-| Other actions | Observe or O, Hold or H. Immediate for free agents in Live, queued in Planning |
+| Cover | Z or Cover, then click a wall. Y switches Pair and Line. Esc exits the preview |
+| Posture | Shift + Z or the stance button changes idle postures. While picking Cover it changes only the preview |
+| Observe | Tap O or Observe for 1.2 s. At a corner in Live, hold O or Peek until release |
+| Hold | H or Hold. Immediate for free agents in Live, queued in Planning |
 | Inspect contacts | Click a visible C label, press N or click Contacts to cycle known reports. Team selection stays separate |
-| Identify | O or Observe identifies contacts in front of each acting agent on completion |
+| Identify | Observe identifies contacts in front of each acting agent on completion after at least 1.2 s |
 | Communicate | V or Talk addresses the focused contact using one selected agent with frontal sight. The inspector shows the target and result |
 | Inspect | Click a card or use the inspector arrows. Q and E follow visible cards left to right, including history, then continue to the next lane and wrap |
 | Edit delay / gate | Delay or Shift + T cycles 0, 1, 3 and 5 seconds from GO. Gate or Shift + C toggles the wait for G. Available for drafts and paused waiting orders |

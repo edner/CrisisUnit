@@ -13,7 +13,9 @@ Godot 4.8 standard + typed GDScript; Compatibility renderer for early performanc
 
 ## CU-005C cover
 
-[ADR 0008](decisions/0008-context-cover.md) keeps wall selection and layout in `world/cover_layout.gd`. The current map supplies the wall footprints. The camera projects the pointer. The session validates the candidate against routes and reservations. Each Cover uses a MoveRoute with a slot, including the case where the agent starts at that slot. Cover, Move and Face share one simulation clock. Only confirmed arrivals establish persistent cover. Observe can sample a temporary eye position while physical occupancy stays fixed. The session tracks corner occupancy by cell and height separately from protection. The overlay offsets shared silhouettes and hit targets along the wall while routes and sight retain the exact cell.
+[ADR 0008](decisions/0008-context-cover.md) keeps wall selection and layout in `world/cover_layout.gd`. The current map supplies the wall footprints. The camera projects the pointer. The session validates the candidate against routes and reservations. Each Cover uses a MoveRoute with a slot, including the case where the agent starts at that slot. Cover, Move and Face share one simulation clock. Only confirmed arrivals establish persistent cover. Observe can sample a temporary eye position while physical occupancy stays fixed. The session tracks corner occupancy by cell and height separately from protection. The overlay offsets shared silhouettes and hit targets along the wall while routes and sight retain the exact cell. Only the markers and notice display proposed stances.
+
+The controller tracks keyboard and mouse presses by order reference. The session decides which agents can peek, the tap threshold and the minimum observation time. A held live order retains its normal queue ownership and simulation sampling. The scheduler skips automatic completion until release. A batch release follows the same notification and pause rules as other transitions. No UI timers advance the world.
 
 ## CU-005 perception boundary
 

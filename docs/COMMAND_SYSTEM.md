@@ -10,6 +10,12 @@ Na quina, a mesma célula admite uma vaga Stand e uma Low, juntas em Pair ou em 
 
 A postura permanece após a conclusão. Um Move posterior encerra a cobertura na partida. Observe em uma quina compatível usa o ponto temporário de visão e retorna no fim ou no cancelamento. A [ADR 0008](decisions/0008-context-cover.md) explica proteção direcional, reservas e a diferença entre posição e observação.
 
+### Observação contínua em Live
+
+`session.live_action(actors, &"Observe", true)` inicia uma única ordem por integrante. Só os que já estão em uma quina compatível recebem `held`. A ordem continua ativa na própria fila até a liberação. As demais filas e a percepção continuam avançando no mesmo relógio. No planejamento e na chamada padrão de `live_action`, Observe dura 1,2 s.
+
+`session.release_peek(pressed)` recebe as referências originais das ordens. Um toque de menos de 0,25 s de simulação preserva a duração padrão. A partir de 0,25 s, soltar encerra a exposição com a duração efetiva. O agente identifica na conclusão se observou por pelo menos 1,2 s. Uma liberação anterior preserva somente as detecções. A perda de foco encerra o gesto sem convertê-lo em toque. Na pausa, a conclusão aguarda a retomada. A liberação respeita a fila de solicitações durante sinais e ignora ordens já canceladas ou anteriores ao Reset.
+
 ## CU-005R — Orientação
 
 `session.face(actors, point, live, options)` registra uma ordem Face por agente. O giro leva 0,4 s. Em Live, exige todos os agentes livres. No planejamento aceita atraso, condição, sincronização e dependências. Como Move, só começa após GO ou Resume. A ordem não interrompe um deslocamento. Move posterior volta a orientar o corpo pela rota.
@@ -18,7 +24,7 @@ O campo `face_point` mantém o ponto X/Z no histórico e nas edições. Um cliqu
 
 ## CU-005 — Percepção e comunicação
 
-A visibilidade é automática e compartilhada. `session.contacts()` devolve cópias dos relatos da equipe. O ID público começa em 1 na primeira descoberta e persiste entre rodadas. Observe conserva sua duração de 1,2 s. Somente a conclusão revela perfil e reação dos contatos na visão frontal do próprio agente. O inspetor mostra os IDs identificados, `Peripheral only` ou `No contacts`.
+A visibilidade é automática e compartilhada. `session.contacts()` devolve cópias dos relatos da equipe. O ID público começa em 1 na primeira descoberta e persiste entre rodadas. Observe exige pelo menos 1,2 s. Somente a conclusão após esse intervalo revela perfil e reação dos contatos na visão frontal do próprio agente. O inspetor mostra os IDs identificados, `Peripheral only` ou `No contacts`.
 
 `session.communicate(actors, contact_id, live, options)` cria a ação `Communicate` de 1,2 s para um agente. A HUD usa o rótulo Talk. O alvo precisa estar na visão frontal desse agente, sem resolução nem reserva anterior. Não é necessário conhecer seu perfil. A consulta `talk_conflict` explica impedimentos. A inserção no planejamento aceita os mesmos modificadores das outras ações. Em Live a submissão exige um agente livre e não consome os modificadores.
 

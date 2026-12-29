@@ -1,5 +1,7 @@
 # Changelog
 ## Prototype — CU-005C
+- Opening Cover leaves agents in their current poses. Numbered markers and an arrival summary show the proposed formation.
+- At a corner in Live, tap Peek or O for a timed observation, or hold until release. Planning keeps its timed Observe.
 - A standing and a crouched agent can share one corner, together or on separate orders. Two individually selectable labels share one logical destination.
 - Shift + Z changes idle postures immediately or swaps the preview during Cover. Y changes the group formation.
 - Added Cover in both modes with a numbered position preview, standing and low poses, and two group layouts.
