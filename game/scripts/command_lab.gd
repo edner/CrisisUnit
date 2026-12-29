@@ -26,6 +26,7 @@ var _additive := false
 var _orders_changed := false
 var _next := Order.Options.new()
 var _target_error := ""
+var _preview_screen := Vector2.ZERO
 var _pick_low := false
 var _group_line := false
 var _key_peeks: Array[Order] = []
@@ -92,6 +93,13 @@ func _ready() -> void:
 	hud.reset.connect(_reset)
 	hud.home.connect(camera.home)
 	hud.zoom.connect(_zoom)
+	session.map_changed.connect(_set_map)
+	_set_map(session.map)
+
+
+func _set_map(board: LabMap) -> void:
+	camera.map = board
+	world.set_map(board)
 	_refresh()
 
 
@@ -487,11 +495,12 @@ func _talk() -> void:
 func _cover_point(screen: Vector2) -> Vector2:
 	var actor := overlay.pick(screen)
 	if actor >= 0 and (session.low[actor] or session.cover.has(actor)):
-		return session.positions[actor]
+		return session.committed_position(actor)
 	return camera.cover_point(screen)
 
 
-func _preview_cover(screen: Vector2) -> void:
+func _preview_cover(screen: Vector2, show_message := true) -> void:
+	_preview_screen = screen
 	overlay.cover_preview = session.preview_cover(selection, _cover_point(screen),
 			mode == Mode.LIVE_COMMAND, _alternate, _first_low)
 	var preview := overlay.cover_preview
@@ -505,20 +514,20 @@ func _preview_cover(screen: Vector2) -> void:
 		var slot := preview.slots[selection[0]]
 		message = "Join A%d    •    A%d %s    •    Click to share the corner" % [
 				preview.joining + 1, selection[0] + 1, slot.label()]
-	hud.show_notice(session.plan, selection, message, _next)
+	if show_message:
+		hud.show_notice(session.plan, selection, message, _next)
 	overlay.queue_redraw()
 
 
 func _refresh_preview() -> void:
 	if _aim == Session.COVER:
-		_preview_cover(get_viewport().get_mouse_position())
+		_preview_cover(_preview_screen)
 
 
 func _toggle_posture() -> void:
 	if _aim == Session.COVER:
 		_pick_low = not _pick_low
 		_refresh()
-		_refresh_preview()
 	else:
 		_refresh(session.switch_posture(selection))
 
@@ -528,7 +537,6 @@ func _toggle_layout() -> void:
 		return
 	_group_line = not _group_line
 	_refresh()
-	_refresh_preview()
 
 
 func _cancel_aim() -> void:
@@ -555,7 +563,7 @@ func _toggle_aim(action: StringName) -> void:
 	_pick_low = session.low[selection[0]]
 	_aim = action
 	if action == Session.COVER:
-		_preview_cover(get_viewport().get_mouse_position())
+		_preview_screen = get_viewport().get_mouse_position()
 	_refresh()
 
 
@@ -567,7 +575,7 @@ func _aim_at(screen: Vector2) -> void:
 		if problem.is_empty():
 			_aim = &""
 		else:
-			_preview_cover(screen)
+			_preview_screen = screen
 		_submitted(problem)
 		return
 	var id := overlay.pick_contact(screen)
@@ -679,6 +687,9 @@ func _sync_units() -> void:
 		world.units[i].rotation.y = atan2(heading.x, heading.y)
 		# A Cover pick previews future destinations only. Bodies show actual poses.
 		world.pose(i, session.cover.get(i), session.lean(i), session.low[i])
+	# A departing partner can free a height before its Move finishes.
+	if _aim != Session.COVER:
+		hud.update_posture(session.posture_conflict(selection))
 	_sync_contacts()
 
 
@@ -720,3 +731,5 @@ func _refresh(message: String = "") -> void:
 			message = session.live_conflict(selection)
 	hud.refresh(session.plan, selection, message, _next, live, _aim, _group_line, _first_low,
 			session.cover, session.low, observe)
+	if _aim == Session.COVER:
+		_preview_cover(_preview_screen, message.is_empty())

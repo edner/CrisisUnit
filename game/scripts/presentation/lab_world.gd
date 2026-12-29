@@ -8,6 +8,7 @@ const CYAN := Color("#49e6f8")
 const STEEL := Color("#7d939d")
 const INK := Color("#132839")
 
+var obstacles := Node3D.new()
 var units: Array[Node3D] = []
 var _torsos: Array[Node3D] = []
 var _legs: Array[Node3D] = []
@@ -44,8 +45,7 @@ func _ready() -> void:
 	light.directional_shadow_max_distance = 60
 	add_child(light)
 	_floor()
-	for block: Rect2 in LabMap.BLOCKS:
-		_obstacle(block)
+	add_child(obstacles)
 	for i: int in range(LabMap.SPAWNS.size()):
 		_pad(LabMap.pad(i))
 		units.append(_agent())
@@ -67,15 +67,23 @@ func _floor() -> void:
 			_box(self, Vector3(6.92 * corner, 0.01, 4.5 * side), Vector3(0.1, 0.02, 0.9), CYAN)
 
 
+func set_map(board: LabMap) -> void:
+	for old: Node in obstacles.get_children():
+		obstacles.remove_child(old)
+		old.queue_free()
+	for block: Rect2 in board.walls:
+		_obstacle(block)
+
+
 func _obstacle(rect: Rect2) -> void:
 	var center := rect.get_center()
 	var h := LabMap.HEIGHT
-	_box(self, LabMap.world(center, (h - 0.19) / 2), LabMap.world(rect.size, h - 0.19), Color("#263b4b"))
-	_box(self, LabMap.world(center, h - 0.095), LabMap.world(rect.size, 0.19), STEEL)
-	_box(self, LabMap.world(center, h), LabMap.world(rect.size - Vector2.ONE * 0.13, 0.01), Color("#566c77"))
+	_box(obstacles, LabMap.world(center, (h - 0.19) / 2), LabMap.world(rect.size, h - 0.19), Color("#263b4b"))
+	_box(obstacles, LabMap.world(center, h - 0.095), LabMap.world(rect.size, 0.19), STEEL)
+	_box(obstacles, LabMap.world(center, h), LabMap.world(rect.size - Vector2.ONE * 0.13, 0.01), Color("#566c77"))
 	for side: int in [-1, 1]:
 		var corner := center + (rect.size / 2 - Vector2.ONE * 0.14) * side
-		_box(self, LabMap.world(corner, h + 0.01), Vector3(0.2, 0.02, 0.1), Color("#ffbc56"))
+		_box(obstacles, LabMap.world(corner, h + 0.01), Vector3(0.2, 0.02, 0.1), Color("#ffbc56"))
 
 
 func _pad(point: Vector2) -> void:

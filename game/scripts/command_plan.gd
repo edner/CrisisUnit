@@ -460,7 +460,8 @@ func _apply_release(pressed: Array[Order], tap_window: float) -> void:
 		var age := elapsed - order.since
 		if age + TIME_EPSILON < tap_window and age < order.duration:
 			continue
-		order.duration = maxf(age, TIME_EPSILON)
+		# A forced release in the press batch has genuinely zero elapsed time.
+		order.duration = age
 		_dirty = true
 
 

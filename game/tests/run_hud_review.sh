@@ -44,6 +44,9 @@ do
     run_checked "$dir/cover.log" --resolution "$size" --quit-after 600 \
         --script res://tests/test_cover_hud.gd -- "--capture-dir=$dir"
     grep -Fxq 'Cover HUD: 0 failures' "$dir/cover.log"
+    run_checked "$dir/reliability.log" --resolution "$size" --quit-after 600 \
+        --script res://tests/test_cover_reliability.gd
+    grep -Fxq 'Cover reliability: 0 failures' "$dir/reliability.log"
     for frame in 01-links 02-reordered 03-shared-start 04-retarget 05-modifiers 06-history \
             07-picker 08-cycle 09-sync 10-running 11-finished 12-live-group 13-tactical-pause \
             14-live-paused 15-sync-conflict 16-detected 17-observed 18-last-seen \

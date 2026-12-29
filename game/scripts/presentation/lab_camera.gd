@@ -7,6 +7,7 @@ const Ui = preload("res://scripts/presentation/lab_ui.gd")
 const GROUND := Plane(Vector3.UP, 0)
 const OFFSET := Vector3(20, 20, 20)
 
+var map: LabMap
 var focus := Vector2.ZERO
 var _zoom := 1.0
 
@@ -49,17 +50,8 @@ func ground_at(screen: Vector2) -> Vector2:
 
 
 func wall_point(screen: Vector2) -> Vector2:
-	var origin := project_ray_origin(screen)
-	var direction := project_ray_normal(screen)
-	var best := INF
-	var point := Vector2.INF
-	for block: Rect2 in LabMap.BLOCKS:
-		var box := AABB(LabMap.world(block.position), LabMap.world(block.size, LabMap.HEIGHT))
-		var hit: Variant = box.intersects_ray(origin, direction)
-		if hit != null and origin.distance_to(hit) < best:
-			best = origin.distance_to(hit)
-			point = Vector2(hit.x, hit.z)
-	return point
+	var hit := map.wall_hit(project_ray_origin(screen), project_ray_normal(screen))
+	return Vector2(hit.x, hit.z)
 
 
 func hits_block(screen: Vector2) -> bool:

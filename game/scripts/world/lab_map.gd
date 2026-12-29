@@ -1,5 +1,5 @@
 extends RefCounted
-## Static greybox geometry in X/Z. All walkable positions are cell centers.
+## Immutable session geometry in X/Z. All walkable positions are cell centers.
 const FLOOR := Rect2(-7, -5, 14, 10)
 const CELL := 0.5
 const RADIUS := 0.34
@@ -60,6 +60,18 @@ func sight(origin: Vector2, heading: Vector2, point: Vector2) -> Sight:
 	if origin == point or alignment >= FRONT_DOT - EDGE_EPSILON:
 		return Sight.FRONT
 	return Sight.PERIPHERAL
+
+
+func wall_hit(origin: Vector3, direction: Vector3) -> Vector3:
+	# Picking and sight intersect the same volumes, without navigation clearance.
+	var nearest := Vector3.INF
+	var distance := INF
+	for wall: AABB in _occluders:
+		var hit: Variant = wall.intersects_ray(origin, direction)
+		if hit != null and origin.distance_squared_to(hit) < distance:
+			nearest = hit
+			distance = origin.distance_squared_to(hit)
+	return nearest
 
 
 func wall_between(wall: Rect2, origin: Vector2, point: Vector2) -> bool:

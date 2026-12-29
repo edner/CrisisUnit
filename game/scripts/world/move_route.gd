@@ -2,6 +2,8 @@ extends RefCounted
 ## Sample the same polyline for simulation and drawing, including across long frames.
 const SPEED := 4.0
 const Layout = preload("res://scripts/world/cover_layout.gd")
+# A replacement board can invalidate a confirmed polyline mid-command.
+var path_valid := true
 var slot: Layout.Slot
 var points: PackedVector2Array
 var duration: float = 0.0

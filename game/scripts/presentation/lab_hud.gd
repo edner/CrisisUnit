@@ -234,6 +234,11 @@ func _update_status(plan: Plan) -> void:
 	_status.text = "%s   %s     %05.1f s" % [icon, state, plan.elapsed]
 
 
+func update_posture(conflict: String) -> void:
+	_posture.disabled = not conflict.is_empty()
+	_posture.tooltip_text = conflict if _posture.disabled else "Shift + Z   Switch now"
+
+
 func refresh(plan: Plan, selection: Array[int], message: String, options: Order.Options,
 		live: bool, aim: StringName, line: bool, first_low: bool,
 		slots: Dictionary[int, Layout.Slot], low: Array[bool], observe_mode: ObserveMode) -> void:
@@ -254,12 +259,11 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 			else "O   Identify contacts in front of the observing agents")
 	var mixed := selection.any(func(actor: int) -> bool: return low[actor] != first_low)
 	var stance := "Swap stances" if mixed else ("Stand up" if first_low else "Crouch")
-	_posture.disabled = selection.is_empty()
-	_posture.tooltip_text = "Shift + Z   Switch now. Select both agents at a shared corner."
 	_actions[4].add_theme_color_override("font_color", Ui.AMBER if aim == &"Cover" else Ui.TEXT)
 	_actions[4].add_theme_color_override("font_hover_color", Ui.AMBER if aim == &"Cover" else Ui.TEXT)
 	if aim == &"Cover":
 		stance = "Swap preview" if selection.size() > 1 else ("Plan Stand" if first_low else "Plan Low")
+		_posture.disabled = selection.is_empty()
 		_posture.tooltip_text = "Shift + Z   Change arrival posture in the preview only"
 	_posture.text = "%s   ⇧ Z" % stance
 	if aim == &"Cover":

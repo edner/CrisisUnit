@@ -49,4 +49,5 @@ run_suite test_facing 'Facing'
 run_suite test_facing_hud 'Facing HUD'
 run_suite test_cover 'Cover'
 run_suite test_cover_hud 'Cover HUD'
+run_suite test_cover_reliability 'Cover reliability'
 run_godot --quit-after 10

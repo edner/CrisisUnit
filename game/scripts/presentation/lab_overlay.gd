@@ -175,6 +175,8 @@ func _draw_contacts() -> void:
 
 
 func _draw_path(path: PackedVector2Array, actor: int, slot: Session.Layout.Slot) -> void:
+	if path.is_empty():
+		return
 	var line := PackedVector2Array()
 	for point: Vector2 in path:
 		line.append(_screen(point))

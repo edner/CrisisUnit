@@ -366,7 +366,7 @@ func _render_card(order: Order) -> void:
 	card.text = caption
 	Ui.semantic_text(card, color)
 	var progress := _bars[order.id]
-	progress.visible = order.state == State.ACTIVE and not order.held
+	progress.visible = order.state == State.ACTIVE and not order.held and order.duration > 0.0
 	if progress.visible:
 		_progress[order.id] = progress
 

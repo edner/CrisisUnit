@@ -20,11 +20,37 @@ const OFFSETS: Array[Vector2] = [
 	Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1),
 ]
 
+signal map_changed(board: LabMap)
+
 var plan := Plan.new()
 var groups := Groups.new(LabMap.SPAWNS.size())
-var map := LabMap.new()
+var map := LabMap.new():
+	set(value):
+		if not value or map == value:
+			return
+		map = value
+		# Revalidate once per replacement. Never reroute a confirmed action.
+		for id: int in routes:
+			if plan.orders[id].state == Plan.State.ACTIVE:
+				var path := routes[id].points
+				routes[id].path_valid = path == map.route(path[0], path[-1])
+		for actor: int in cover.keys():
+			if not map.walls.has(cover[actor].wall):
+				cover.erase(actor)
+		# A shared pair still occupies two heights until someone leaves.
+		for actor: int in _corners.keys():
+			if not map.walls.has(_corners[actor].wall) and partner_of(actor) < 0:
+				_corners.erase(actor)
+		_present()
+		_perceive()
+		map_changed.emit(map)
+
+# Public render snapshots keep the continuous Move/Face API. Simulation, picking
+# a shared cell and perception use only the committed pose below.
 var positions: Array[Vector2] = []
 var headings: Array[Vector2] = []
+var _positions: Array[Vector2] = []
+var _headings: Array[Vector2] = []
 var _initial_headings: Dictionary[int, Vector2] = {}
 var routes: Dictionary[int, MoveRoute] = {}
 var cover: Dictionary[int, Layout.Slot] = {}
@@ -67,15 +93,20 @@ func _on_clear() -> void:
 	_corners.clear()
 	_new_slots.clear()
 	_peeks.clear()
-	positions = LabMap.SPAWNS.duplicate()
-	low.resize(positions.size())
+	_positions = LabMap.SPAWNS.duplicate()
+	low.resize(_positions.size())
 	low.fill(false)
 	_initial_headings.clear()
 	var west := Vector2(-1, -2).normalized()
-	headings = [west, west, Vector2.RIGHT, Vector2.RIGHT]
+	_headings = [west, west, Vector2.RIGHT, Vector2.RIGHT]
 	_people = Npc.scenario(_seed)
 	_knowledge = Knowledge.new()
+	_present()
 	_perceive()
+
+
+func committed_position(actor: int) -> Vector2:
+	return _positions[actor]
 
 
 func contacts() -> Array[Knowledge.Report]:
@@ -83,7 +114,7 @@ func contacts() -> Array[Knowledge.Report]:
 
 
 func lean(actor: int) -> Vector2:
-	if not _peeks.has(actor) or not map.walls.has(cover[actor].wall):
+	if not _peeks.has(actor) or not can_peek(actor):
 		return Vector2.ZERO
 	return cover[actor].lean * smoothstep(0.0, 0.4, plan.elapsed - _peeks[actor])
 
@@ -92,14 +123,14 @@ func protected_from(actor: int, source: Vector2) -> bool:
 	if not cover.has(actor) or _peeks.has(actor) or not source.is_finite():
 		return false
 	var slot := cover[actor]
-	return slot.role != Layout.Role.SUPPORT and map.wall_between(slot.wall, positions[actor], source)
+	return slot.role != Layout.Role.SUPPORT and map.wall_between(slot.wall, _positions[actor], source)
 
 
 func _perceive(observers: Array[int] = []) -> void:
-	var eyes := positions if _peeks.is_empty() else positions.duplicate()
+	var eyes := _positions if _peeks.is_empty() else _positions.duplicate()
 	for actor: int in _peeks:
 		eyes[actor] += lean(actor)
-	_knowledge.sample(map, eyes, headings, _people, plan.round_id, plan.elapsed, observers)
+	_knowledge.sample(map, eyes, _headings, _people, plan.round_id, plan.elapsed, observers)
 
 
 func _can_reach(actor: int, contact_id: int) -> bool:
@@ -107,7 +138,7 @@ func _can_reach(actor: int, contact_id: int) -> bool:
 		return false
 	var npc := _people[_knowledge.subject(contact_id)]
 	return npc.state != Npc.State.RESOLVED and map.sight(
-			positions[actor], headings[actor], npc.position) == LabMap.Sight.FRONT
+			_positions[actor], _headings[actor], npc.position) == LabMap.Sight.FRONT
 
 
 func talk_conflict(actors: Array[int], contact_id: int, live: bool) -> String:
@@ -150,14 +181,16 @@ func preview_cover(actors: Array[int], point: Vector2, live: bool, alternate := 
 		if map.route(_origin(actor), goal).is_empty():
 			layout.error = "No route to cover for A%d." % (actor + 1)
 			break
-		for other: int in range(positions.size()):
-			if other == actor or positions[other].distance_to(goal) >= LabMap.RADIUS * 2:
+		for other: int in range(_positions.size()):
+			if other == actor or _positions[other].distance_to(goal) >= LabMap.RADIUS * 2:
 				continue
 			if _fits_occupant(slot, other):
 				if actors.size() == 1:
 					layout.joining = other
 				continue
-			if slot.partner == other and positions[other] == goal:
+			# Pair may propose a new height for the occupant. This is only a
+			# reservation. Two occupants already here must use the atomic swap.
+			if slot.partner == other and _positions[other] == goal and _positions[actor] != goal:
 				continue
 			layout.error = "Corner needs one standing and one low agent." if slot.corner else "Cover position occupied."
 			return layout
@@ -186,19 +219,19 @@ func take_cover(actors: Array[int], point: Vector2, live: bool, alternate := fal
 
 
 func _fits_occupant(slot: Layout.Slot, actor: int) -> bool:
-	if not slot or not slot.corner or slot.point != positions[actor]:
+	if not slot or not slot.corner or slot.point != _positions[actor]:
+		return false
+	if low[actor] == (slot.role == Layout.Role.LOW):
 		return false
 	if _corners.has(actor):
 		return slot.shares(_corners[actor])
-	if cover.has(actor):
-		return false
-	# An idle agent may already be crouched at the exact corner after an
-	# ordinary Move. Sharing never grants that agent a wall protection bonus.
-	return not routes.has(plan.first_pending(actor)) and low[actor] != (slot.role == Layout.Role.LOW)
+	# A Move can leave a crouched occupant without wall protection. A queued
+	# departure does not free that height until the body actually moves.
+	return not cover.has(actor)
 
 
 func partner_of(actor: int) -> int:
-	for peer: int in range(positions.size()):
+	for peer: int in range(_positions.size()):
 		if peer != actor and (_fits_occupant(_corners.get(actor), peer) or _fits_occupant(_corners.get(peer), actor)):
 			return peer
 	return -1
@@ -211,7 +244,7 @@ func shared_normal(actor: int) -> Vector2:
 	return _corners[actor].normal if _corners.has(actor) else _corners[peer].normal
 
 
-func switch_posture(actors: Array[int]) -> String:
+func posture_conflict(actors: Array[int]) -> String:
 	# Stance is an instantaneous setting for idle agents, independent of route time.
 	if actors.is_empty() or not groups.valid_members(actors):
 		return "Select agents first."
@@ -226,6 +259,13 @@ func switch_posture(actors: Array[int]) -> String:
 		for id: int in routes:
 			if _fits_occupant(routes[id].slot, actor):
 				return "Wait for the other agent to arrive before swapping."
+	return ""
+
+
+func switch_posture(actors: Array[int]) -> String:
+	var conflict := posture_conflict(actors)
+	if not conflict.is_empty():
+		return conflict
 	for actor: int in actors:
 		low[actor] = not low[actor]
 		var slot: Layout.Slot = cover.get(actor, _corners.get(actor))
@@ -244,7 +284,7 @@ func face(actors: Array[int], point: Vector2, live: bool, options: Order.Options
 		return conflict
 	var changes: Array[Edit.Change] = []
 	for actor: int in actors:
-		var origin := positions[actor] if live else _origin(actor)
+		var origin := _positions[actor] if live else _origin(actor)
 		if not _valid_face(origin, point):
 			return "Choose a point on the map away from A%d." % (actor + 1)
 		var op := Edit.insert(actor, FACE, TURN_SECONDS, options)
@@ -347,7 +387,7 @@ func _origin(actor: int) -> Vector2:
 	for i: int in range(queue.size() - 1, -1, -1):
 		if routes.has(queue[i]):
 			return routes[queue[i]].points[-1]
-	return positions[actor]
+	return _positions[actor]
 
 
 func _available(candidate: Vector2, reserved: Array[Vector2]) -> bool:
@@ -355,6 +395,15 @@ func _available(candidate: Vector2, reserved: Array[Vector2]) -> bool:
 		if point.distance_to(candidate) < LabMap.RADIUS * 2.0:
 			return false
 	return true
+
+
+func _move_origin(actor: int) -> Vector2:
+	# Only a redirectable live Move can be replaced mid-segment.
+	var id := plan.first_pending(actor)
+	if routes.has(id) and plan.orders[id].state == Plan.State.ACTIVE and routes[id].path_valid \
+			and not routes[id].slot:
+		return routes[id].remaining(plan.elapsed - plan.orders[id].since)[0]
+	return _positions[actor]
 
 
 func _plan_moves(actors: Array[int], target: Vector2, use_pads: bool, options: Order.Options,
@@ -365,14 +414,14 @@ func _plan_moves(actors: Array[int], target: Vector2, use_pads: bool, options: O
 	for actor: int in actors:
 		var reserved := assigned.duplicate()
 		# There is no dependency on other agents vacating a cell in this run.
-		for other: int in range(positions.size()):
+		for other: int in range(_positions.size()):
 			if other != actor:
-				reserved.append(positions[other])
+				reserved.append(_positions[other])
 		for id: int in routes:
 			var owner := plan.orders[id].actor
 			if owner != actor and not (live and actors.has(owner)):
 				reserved.append(routes[id].points[-1])
-		var origin := positions[actor] if live else _origin(actor)
+		var origin := _move_origin(actor) if live else _origin(actor)
 		var goal := LabMap.pad(actor) if use_pads else target
 		var exact := use_pads or actor == actors[0]
 		for offset: Vector2 in OFFSETS:
@@ -444,9 +493,9 @@ func _prepare_edit(draft: Edit) -> bool:
 	# Pending orders are the reservation ledger, including paused insertions.
 	var reserved: Array[int] = []
 	for actor: int in draft.queues:
-		if actor >= positions.size():
+		if actor >= _positions.size():
 			return false
-		var origin := positions[actor]
+		var origin := _move_origin(actor) if draft.live else _positions[actor]
 		for id: int in draft.queues[actor]:
 			var order := draft.orders[id]
 			if order.action == FACE:
@@ -490,12 +539,13 @@ func _prepare_edit(draft: Edit) -> bool:
 			continue
 		var goal := staged[id].points[-1]
 		var slot := staged[id].slot
-		for other: int in range(positions.size()):
-			if other == actor or goal.distance_to(positions[other]) >= LabMap.RADIUS * 2:
+		for other: int in range(_positions.size()):
+			if other == actor or goal.distance_to(_positions[other]) >= LabMap.RADIUS * 2:
 				continue
 			if _fits_occupant(slot, other):
 				continue
-			if slot and slot.partner == other and positions[other] == goal and _paired_route(slot, staged, draft):
+			if slot and slot.partner == other and _positions[other] == goal and _positions[actor] != goal \
+					and _paired_route(slot, staged, draft):
 				continue
 			return false
 		for other: int in staged:
@@ -503,6 +553,10 @@ func _prepare_edit(draft: Edit) -> bool:
 				continue
 			if not slot or not slot.shares(staged[other].slot):
 				return false
+	# The transaction has passed all checks. Freeze replaced Moves at the
+	# exact redirect time before discarding their original polylines.
+	for id: int in draft.redirected:
+		_commit_pose(plan.orders[id], plan.elapsed)
 	routes = staged
 	return true
 
@@ -516,43 +570,81 @@ func _paired_route(slot: Layout.Slot, staged: Dictionary[int, MoveRoute], draft:
 
 func visible_path(id: int) -> PackedVector2Array:
 	var order := plan.orders[id]
+	if not routes[id].path_valid:
+		return PackedVector2Array()
 	if order.state == Plan.State.ACTIVE:
-		return routes[id].remaining(plan.elapsed - order.since)
+		return routes[id].remaining(_display_time(order) - order.since)
 	return routes[id].points
+
+
+func _display_time(order: Order) -> float:
+	var route: MoveRoute = routes.get(order.id)
+	if route and route.slot and _positions[order.actor] != route.slot.point:
+		# Hold the final fraction of a tick until the body and height arrive
+		# together. Never draw the endpoint early or rewind the visible path.
+		var arrival := order.since + route.duration
+		var prior := floorf(arrival * Plan.CHECK_HZ) / Plan.CHECK_HZ
+		return minf(plan.elapsed, maxf(prior, order.since))
+	return plan.elapsed
 
 
 func advance(delta: float) -> void:
 	plan.advance(delta)
-	# Render interpolation must never add a sighting between simulation ticks.
-	_sample_poses(plan.elapsed)
+	_present()
+
+
+func _present() -> void:
+	positions.assign(_positions)
+	headings.assign(_headings)
+	for id: int in _initial_headings:
+		if routes.has(id) and not routes[id].path_valid:
+			continue
+		var order := plan.orders[id]
+		_sample_pose(order, _display_time(order), positions, headings)
 
 
 func _sample_world(at: float) -> void:
-	_sample_poses(at)
+	for id: int in _initial_headings:
+		_commit_pose(plan.orders[id], at)
 	_perceive()
 
 
-func _sample_poses(at: float) -> void:
-	for id: int in _initial_headings:
-		_sample_pose(plan.orders[id], at)
+func _commit_pose(order: Order, at: float) -> void:
+	var route: MoveRoute = routes.get(order.id)
+	if route and not route.path_valid:
+		return
+	var age := at - order.since
+	if route and route.slot:
+		var slot := route.slot
+		# A failed approach cannot publish an unsafe final sample, even when
+		# interrupted between two ticks or during the terminal event batch.
+		if not map.walls.has(slot.wall) or not map.walkable(slot.point) or _occupied(order, age):
+			return
+		if age >= route.duration and slot.role != Layout.Role.SUPPORT:
+			low[order.actor] = slot.role == Layout.Role.LOW
+			if slot.corner:
+				_corners[order.actor] = slot
+			else:
+				_corners.erase(order.actor)
+	_sample_pose(order, at, _positions, _headings)
+	if _corners.has(order.actor) and _positions[order.actor] != _corners[order.actor].point:
+		_corners.erase(order.actor)
 
 
-func _sample_pose(order: Order, at: float) -> void:
+func _sample_pose(order: Order, at: float, points: Array[Vector2], facing: Array[Vector2]) -> void:
 	var start := _initial_headings[order.id]
 	var actor := order.actor
 	var seconds := at - order.since
 	if order.action == FACE:
-		var goal := positions[actor].direction_to(order.face_point)
-		headings[actor] = MoveRoute.turn(start, goal, seconds / order.duration)
+		var goal := points[actor].direction_to(order.face_point)
+		facing[actor] = MoveRoute.turn(start, goal, seconds / order.duration)
 	elif routes.has(order.id):
 		var route := routes[order.id]
-		positions[actor] = route.remaining(seconds)[0]
-		headings[actor] = route.heading_at(seconds, start)
+		points[actor] = route.remaining(seconds)[0]
+		facing[actor] = route.heading_at(seconds, start)
 		if route.slot and seconds >= route.duration:
-			if route.slot.corner and map.walls.has(route.slot.wall):
-				_corners[actor] = route.slot
-				low[actor] = route.slot.role == Layout.Role.LOW
-			headings[actor] = MoveRoute.turn(headings[actor], route.slot.heading,
+			points[actor] = route.slot.point
+			facing[actor] = MoveRoute.turn(facing[actor], route.slot.heading,
 					(seconds - route.duration) / Layout.SETTLE)
 
 
@@ -560,7 +652,7 @@ func _start_problem(order: Order) -> String:
 	if order.held and (order.action != &"Observe" or not can_peek(order.actor)):
 		return "Only a corner peek can be held."
 	if order.action == FACE:
-		return "" if _valid_face(positions[order.actor], order.face_point) else "Invalid facing point"
+		return "" if _valid_face(_positions[order.actor], order.face_point) else "Invalid facing point"
 	if order.action == TALK:
 		return _execution_problem(order)
 	if order.action not in [&"Move", COVER]:
@@ -572,12 +664,14 @@ func _start_problem(order: Order) -> String:
 	if not routes.has(order.id):
 		return "Missing route"
 	var path := routes[order.id].points
-	if path != map.route(positions[order.actor], path[-1]):
+	if path != map.route(_positions[order.actor], path[-1]):
 		return "Route changed before departure"
 	return _execution_problem(order)
 
 
 func _execution_problem(order: Order) -> String:
+	if order.action == &"Observe" and _peeks.has(order.actor) and not can_peek(order.actor):
+		return "Cover wall unavailable"
 	if order.action == TALK:
 		return "" if _can_reach(order.actor, order.contact_id) else "Contact unavailable"
 	if order.action not in [&"Move", COVER]:
@@ -588,30 +682,32 @@ func _execution_problem(order: Order) -> String:
 	var goal := route.points[-1]
 	if not map.walkable(goal):
 		return "Destination blocked"
-	# An interrupted mover may have stopped on another agent's planned destination.
-	for actor: int in range(positions.size()):
-		if actor == order.actor:
+	if not route.path_valid:
+		return "Route changed during execution"
+	var age := plan.elapsed - order.since if order.since >= 0 else 0.0
+	return "Destination occupied" if _occupied(order, age) else ""
+
+
+func _occupied(order: Order, age: float) -> bool:
+	var route := routes[order.id]
+	var goal := route.points[-1]
+	var clearance := LabMap.RADIUS * 2.0
+	for actor: int in range(_positions.size()):
+		if actor == order.actor or _positions[actor].distance_to(goal) >= clearance:
 			continue
 		var id := plan.first_pending(actor)
-		if routes.has(id) and plan.orders[id].state == Plan.State.ACTIVE:
+		# Crossing paths is allowed. Settling at the destination is occupancy.
+		if routes.has(id) and plan.orders[id].state == Plan.State.ACTIVE \
+				and _positions[actor] != goal and _positions[actor] != routes[id].points[-1]:
 			continue
-		if positions[actor].distance_to(goal) < LabMap.RADIUS * 2.0:
-			if route.slot and positions[actor] == goal and _partner_present(route.slot, actor):
-				continue
-			return "Destination occupied"
-	return ""
-
-
-func _partner_present(slot: Layout.Slot, actor: int) -> bool:
-	if _fits_occupant(slot, actor):
+		if _fits_occupant(route.slot, actor):
+			continue
+		# An independent Pair may approach while the other member changes
+		# stance. Never enter its clearance radius on a promised height.
+		if route.slot and route.slot.partner == actor and _positions[actor] == goal \
+				and route.remaining(age)[0].distance_to(goal) >= clearance:
+			continue
 		return true
-	# The scheduler removes a completed peer from its FIFO before the world batch
-	# publishes its stance. Its route still holds the exact pair reservation.
-	for id: int in routes:
-		var peer := plan.orders[id]
-		if peer.actor == actor and (peer.state == Plan.State.DONE or (peer.pending() and actor == slot.partner)) \
-				and slot.shares(routes[id].slot):
-			return true
 	return false
 
 
@@ -649,24 +745,24 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 					npc.interrupt()
 		if order.action in [&"Move", COVER, FACE]:
 			if order.state == Plan.State.ACTIVE:
-				_initial_headings[id] = headings[order.actor]
+				_initial_headings[id] = _headings[order.actor]
 				if order.action != FACE:
 					cover.erase(order.actor)
-					_corners.erase(order.actor)
+					if order.action == COVER and routes[id].duration == 0.0:
+						_commit_pose(order, order.since)
 			elif _initial_headings.has(id):
 				# A redirect already replaced the old route at the current pose.
-				_sample_pose(order, order.finished_at)
+				_commit_pose(order, order.finished_at)
 				if order.state == Plan.State.DONE and routes.has(id):
-					positions[order.actor] = routes[id].points[-1]
+					_positions[order.actor] = routes[id].points[-1]
 					if routes[id].slot:
 						cover[order.actor] = routes[id].slot
-						if routes[id].slot.role != Layout.Role.SUPPORT:
-							low[order.actor] = routes[id].slot.role == Layout.Role.LOW
 						order.result = routes[id].slot.label()
 				_initial_headings.erase(id)
 				routes.erase(id)
 	if not changed:
 		return
+	_present()
 	_perceive(observers)
 	if observers.is_empty():
 		return
