@@ -6,6 +6,8 @@
 
 Na quina, a mesma célula admite uma vaga Stand e uma Low, juntas em Pair ou em ordens independentes. A validação considera ocupação e reservas por altura na prévia, no envio, nas edições e na execução. A chegada ocupa a altura antes da conclusão da ordem. Só a conclusão concede cobertura. Move continua a exigir destino livre.
 
+Em Pair, uma mudança planejada de altura não libera a vaga. Ao atingir a distância de segurança, quem tenta entrar em uma vaga ainda ocupada recebe `Destination occupied` e para na última posição segura. Nenhuma dependência é criada. A saída só libera a altura com deslocamento efetivo. Interromper a acomodação na quina ou em parede reta mantém a postura alcançada sem conceder proteção.
+
 `session.switch_posture(actors)` inverte as posturas de todos os agentes livres da seleção sem alterar relógio, ordens ou eventos. Com a simulação pausada, uma fila pendente na seleção, uma vaga já reservada ou apenas metade da dupla selecionada, a operação falha por inteiro. O histórico conserva a postura na conclusão da ordem. A postura atual fica em `session.low`.
 
 A postura permanece após a conclusão. Um Move posterior encerra a cobertura na partida. Observe em uma quina compatível usa o ponto temporário de visão e retorna no fim ou no cancelamento. A [ADR 0008](decisions/0008-context-cover.md) explica proteção direcional, reservas e a diferença entre posição e observação.
@@ -14,7 +16,7 @@ A postura permanece após a conclusão. Um Move posterior encerra a cobertura na
 
 `session.live_action(actors, &"Observe", true)` inicia uma única ordem por integrante. Só os que já estão em uma quina compatível recebem `held`. A ordem continua ativa na própria fila até a liberação. As demais filas e a percepção continuam avançando no mesmo relógio. No planejamento e na chamada padrão de `live_action`, Observe dura 1,2 s.
 
-`session.release_peek(pressed)` recebe as referências originais das ordens. Um toque de menos de 0,25 s de simulação preserva a duração padrão. A partir de 0,25 s, soltar encerra a exposição com a duração efetiva. O agente identifica na conclusão se observou por pelo menos 1,2 s. Uma liberação anterior preserva somente as detecções. A perda de foco encerra o gesto sem convertê-lo em toque. Na pausa, a conclusão aguarda a retomada. A liberação respeita a fila de solicitações durante sinais e ignora ordens já canceladas ou anteriores ao Reset.
+`session.release_peek(pressed)` recebe as referências originais das ordens. Um toque de menos de 0,25 s de simulação preserva a duração padrão. A partir de 0,25 s, soltar encerra a exposição com a duração efetiva. O agente identifica na conclusão se observou por pelo menos 1,2 s. Uma liberação anterior preserva somente as detecções. A perda de foco encerra o gesto sem convertê-lo em toque, inclusive no instante do pressionamento. Na pausa, a conclusão aguarda a retomada. A liberação respeita a fila de solicitações durante sinais e ignora ordens já canceladas ou anteriores ao Reset.
 
 ## CU-005R — Orientação
 

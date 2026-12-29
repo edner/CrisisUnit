@@ -1,5 +1,5 @@
 # Testing
-Run the import, nineteen headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, twenty headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -12,6 +12,26 @@ The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messag
 The suites cover the original scheduler contract, the command graph, world routing and input through the viewport. The graph suite checks FIFO exclusivity, independent progress, joins and barriers, cycle rejection, deadlines, failure propagation, selective cancellation and matching event sequences across frame sizes. The world suite covers reservation rules, group edits, route failure and replanning from an interrupted position.
 
 The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
+
+## CU-005CR contextual cover reliability
+
+[Independent regression suite](../game/tests/test_cover_reliability.gd) runs after the 19 existing suites and in the graphical runner at each resolution. It uses the original lab scene, viewport events and a controlled clock. The local independent review of PR #12 supplied the scenarios. The original temporary `audit_cu005c_independent.gd` was unavailable. The following measurements come from our own reproduction before editing production code and from the extended regression suite.
+
+| Check | PR #12 at `3d71490` | CU-005CR at `044c3da` |
+|---|---|---|
+| T-01 • A1 standing at the west corner, Pair with A1 Low delayed 5 s and A2 Stand, cancel A1 at 3 s | A2 completed. Both stood at (−5.5, 1) | A1 kept its height. A2 stopped at (−4.785787, 1) with `Destination occupied`. No remaining reservation |
+| T-02a • Cancel Low 0.10 s into settlement | Only the corner retained Low | Both the corner and straight wall retained Low without protection |
+| T-02b • West corner at 0.480553 s, between ticks | Low and occupancy already set | Both still unset. The 29/60 s sample commits the point, Low and occupancy together |
+| T-03 • Replace the board with an empty one and pick (−2, −0.25) | Camera hit a removed wall | No mesh or hit. A ground click queues Move |
+| T-04 • Lose focus on press | Peek stayed active | Done at the press instant. A paused release waits for Resume |
+| T-05 • A2 aims at A1's reserved wall, Delete cancels A1 | Stale reservation error | Same pointer position now offers A2 Stand |
+| T-07 • Posture availability | Button enabled with a pending order | Disabled with the reason. Preview remains editable in pause. A1 can switch as soon as A2 leaves |
+
+The initial seven assertions failed on the base. Replay now checks both initial heights and five outcomes (waiting cancellation, waiting failure, delay, failed approach and interrupted settlement) at 0.007, 0.01, 0.03, 0.25, 0.5, 1 and 2 s. The 70 runs compare poses, occupancy, event order, times and reasons. A separate 400-seed scheduler audit checks 0.25, 0.5, 1 and 2 s. Further cases cover blocked in-place swaps, aborted and queued departures, 1 ms render samples, pause, reset and interruptions 2 ms before or after arrival and 100 ms into settlement.
+
+Map tests inject an empty map before scene entry, restore the default, clear the walls and insert a different obstacle. They check the mesh location, nearest pick, route detour, actual contact sources, removed Peek support, an invalidated active route, Cover submission and Reset. The new obstacle originally allowed a previously accepted Move to cross it. The replacement now hides the invalid route and stops the agent at the committed pose.
+
+**Human validation pending.** On a MacBook Air, use the trackpad to test a short tap, held Peek, focus loss and return. Verify the disabled posture control in pause and during Peek, the stationary preview after Delete and the readability of two labels during a shared exit. Automated input and screenshot review do not provide human sign-off.
 
 ## CU-005C cover
 
@@ -90,7 +110,7 @@ Run the following from the repository root in a local desktop session. The scrip
 sh game/tests/run_hud_review.sh
 ```
 
-This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces `viewport.log`, `feedback.log`, `live.log`, `contacts.log`, `facing.log`, `cover.log` and 31 PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. The feedback suite repeats the one-pixel test with the native pointer inside and outside the window. Check for both `inside=true stable=true` and `inside=false stable=true` per size. Record a missing or unstable placement as pending even if the synthetic checks passed. Capture requires a graphical display. The helper requests a draw after layout so an occluded test window can still render the viewport.
+This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces `viewport.log`, `feedback.log`, `live.log`, `contacts.log`, `facing.log`, `cover.log`, `reliability.log` and 31 PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. The feedback suite repeats the one-pixel test with the native pointer inside and outside the window. Check for both `inside=true stable=true` and `inside=false stable=true` per size. Record a missing or unstable placement as pending even if the synthetic checks passed. Capture requires a graphical display. The helper requests a draw after layout so an occluded test window can still render the viewport.
 
 | Frame | Review criterion |
 |---|---|

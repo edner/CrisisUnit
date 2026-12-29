@@ -1,4 +1,18 @@
-# Shared status — 2026-12-28
+# Shared status — 2026-12-29
+
+## CU-005CR — Contextual Cover Reliability
+
+**Local review.** Branch `fix/cu-005cr-context-cover-reliability` starts at [PR #12](https://github.com/edner/CrisisUnit/pull/12) commit `3d7149015b04d3217d52efed10726c609842ad3b`. Local implementation and regressions are in `044c3da`. The PR remains at the reviewed commit pending owner approval. Claude's review and local audit files remain in their original checkouts.
+
+**Behavior.** Pair checks the height actually occupied before entry. A delayed or interrupted partner cannot promise a free place. A conflicting approach stops at the last safe sample. A queued or interrupted exit keeps the height until actual movement. Corner and straight-wall arrivals commit posture together with position. Protection still requires 0.25 s of settlement. Render samples cannot change occupancy or perception. The camera, meshes, sight and navigation share the session map. Focus loss at press time retracts Peek, cancellation refreshes the preview under a stationary pointer and the stance button follows actual availability. See [ADR 0008](decisions/0008-context-cover.md) and [ADR 0002](decisions/0002-lab-navigation.md).
+
+**Files.** Under `game/scripts/`, the change covers `world/lab_session.gd`, `world/lab_map.gd`, `world/move_route.gd`, `command_plan.gd`, `command_lab.gd` and presentation scripts for the camera, world, overlay, HUD and timeline. Both runners in `game/tests/` include `test_cover_reliability.gd`. [Testing](TESTING.md#cu-005cr-contextual-cover-reliability) records the seven initial failures, their corrected results and additional cases. The temporary independent cover script was unavailable. The 19 pre-existing suites and published audit scripts are unchanged.
+
+**Automation.** Godot 4.8.stable.official.6b1d9928d Standard on macOS, Apple M4. `sh game/tests/run_headless.sh` passed import, all 20 suites and the ten-frame startup both in the worktree and in a clean archive of `044c3da`. The 400-seed replay at four steps produced identical event traces and zero violations. Pair replay passed 70 combinations of initial height, interruption and frame size. No engine errors or warnings in the final logs.
+
+**Graphical checks.** `sh game/tests/run_hud_review.sh` passed seven suites at each of 1152×720, 1920×1080 and 2560×1080 with Compatibility. All six native pointer placements were stable. Verified dimensions for 93 PNGs and inspected the 21 Cover frames. Checked preview labels, shared silhouettes, paused and held Peek, and disabled posture controls. The final 21 cover frames matched the inspected images byte for byte.
+
+**Limits and next action.** Human trackpad playtesting, timing and label readability remain pending. Replacing the single-level board can invalidate an entire route, even if a shorter path becomes available. T-06 performance profiling and T-08 incremental modularization are [backlog items](BACKLOG.md#follow-up-from-cu-005cr). Fractured Trust is context only for CU-006. Await owner approval before updating PR #12. No merge or mission implementation.
 
 ## CU-005C — Contextual cover prototype
 
