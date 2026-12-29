@@ -12,7 +12,7 @@ A [ADR 0006](decisions/0006-observation-and-npcs.md) separa estado privado, conh
 
 - **Desconhecido.** Nenhum marcador, contagem, nome ou alvo disponível antes do primeiro avistamento.
 - **Detectado.** Qualquer agente pode descobrir uma pessoa automaticamente. Todas as fontes compartilham um único ID público. A interface mostra `Unknown` e os agentes com visão, sem revelar o perfil.
-- **Identificado.** Observe leva 1,2 s. Ao terminar, identifica as pessoas na visão frontal de quem observou. O perfil fica na memória da equipe e a reação visível é atualizada enquanto houver alguma fonte frontal. Uma ação cancelada não revela detalhes novos.
+- **Identificado.** Observe exige 1,2 s para identificar. Em uma quina no modo Live, segurar Peek prolonga a exposição até soltar. Soltar antes do tempo mínimo preserva apenas as informações já adquiridas. Ao completar a observação, o agente identifica as pessoas na visão frontal de quem observou. O perfil fica na memória da equipe e a reação visível é atualizada enquanto houver alguma fonte frontal. Uma ação cancelada não revela detalhes novos.
 - **Última observação.** Quando o último agente perde a visão, resta uma silhueta translúcida com a posição e a pose do último instante visível. O marcador recebe um ponto de interrogação. O painel indica `Last seen`, rodada e tempo. Mudanças ocultas não alteram esse registro. O fantasma não pode receber Talk. Qualquer agente que recupere a visão restaura automaticamente o contato com o mesmo ID.
 
 ### Para onde o agente olha

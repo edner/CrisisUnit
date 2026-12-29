@@ -3,6 +3,8 @@ extends CanvasLayer
 signal selected(actor: int, toggle: bool)
 signal select_all
 signal action_requested(action: String)
+signal layout_requested
+signal posture_requested
 signal modifier_requested(key: Key)
 signal sync_requested
 signal release_requested
@@ -16,10 +18,13 @@ signal zoom(factor: float)
 const Plan = preload("res://scripts/command_plan.gd")
 const Order = preload("res://scripts/commands/command_order.gd")
 const LabMap = preload("res://scripts/world/lab_map.gd")
+const Layout = preload("res://scripts/world/cover_layout.gd")
 const Ui = preload("res://scripts/presentation/lab_ui.gd")
 const OrderText = preload("res://scripts/presentation/order_text.gd")
 const Timeline = preload("res://scripts/presentation/order_timeline.gd")
 const ContactPanel = preload("res://scripts/presentation/contact_panel.gd")
+
+enum ObserveMode { NORMAL, PEEK, HELD }
 
 var timeline := Timeline.new()
 var contact_panel := ContactPanel.new()
@@ -36,6 +41,8 @@ var _sync: Button
 var _release: Button
 var _roster: Array[Button] = []
 var _actions: Array[Button] = []
+var _layout_button: Button
+var _posture: Button
 var _next_delay: Button
 var _next_gate: Button
 var _next_join: Button
@@ -98,12 +105,12 @@ func _commands() -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var column := VBoxContainer.new()
 	panel.add_child(column)
-	column.add_theme_constant_override("separation", 3)
+	column.add_theme_constant_override("separation", 1)
 	var row := HBoxContainer.new()
 	column.add_child(row)
-	Ui.button(row, "−", zoom.emit.bind(1.0 / 1.15), "Zoom out")
-	Ui.button(row, "+", zoom.emit.bind(1.15), "Zoom in")
-	Ui.button(row, "Center", home.emit, "Home   Restore camera")
+	Ui.button(row, "−", zoom.emit.bind(1.0 / 1.15), "Zoom out", true)
+	Ui.button(row, "+", zoom.emit.bind(1.15), "Zoom in", true)
+	Ui.button(row, "Center", home.emit, "Home   Restore camera", true)
 	column.add_child(HSeparator.new())
 	_action_label = Ui.label(column, "QUEUE ACTION", 13, Ui.MUTED)
 	_action_label.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -116,16 +123,28 @@ func _commands() -> void:
 	for action: String in ["Move", "Observe", "Hold", "Face"]:
 		_actions.append(_shortcut(column, action, action[0], action_requested.emit.bind(action)))
 	_actions[0].tooltip_text = "Move to training pads. Click open ground for a custom destination."
-	_actions[1].tooltip_text = "O   Identify contacts in front of the observing agents"
 	_actions[3].tooltip_text = "F   Click the map or a visible contact label to turn in place"
+	var cover_row := HBoxContainer.new()
+	column.add_child(cover_row)
+	var cover := _shortcut(cover_row, "Cover", "Z", action_requested.emit.bind("Cover"))
+	cover.custom_minimum_size.x = 82
+	cover.tooltip_text = "Z   Pick a wall. Observe at a corner to peek."
+	_actions.append(cover)
+	_layout_button = Ui.button(cover_row, "Pair", layout_requested.emit, "Y   Switch Pair / Line", true)
+	_layout_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_posture = Ui.button(column, "", posture_requested.emit, "", true)
 	column.add_child(HSeparator.new())
-	_sync = _shortcut(column, "Sync", "B", sync_requested.emit)
-	_sync.tooltip_text = "Start selected agents' last editable orders together"
-	_release = _shortcut(column, "Release", "G", release_requested.emit)
-	_release.tooltip_text = "Release all manual gates this round"
+	var batch := HBoxContainer.new()
+	column.add_child(batch)
+	_sync = Ui.button(batch, "Sync  B", sync_requested.emit, "Start selected orders together", true)
+	_release = Ui.button(batch, "Release  G", release_requested.emit, "Release all manual gates this round", true)
+	for button: Button in [_sync, _release]:
+		button.add_theme_font_size_override("font_size", 13)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(HSeparator.new())
 	_mods = VBoxContainer.new()
 	column.add_child(_mods)
+	_mods.add_theme_constant_override("separation", 1)
 	Ui.label(_mods, "NEXT ORDER", 13, Ui.MUTED)
 	_next_delay = Ui.button(_mods, "", modifier_requested.emit.bind(KEY_T), "T   Delay from GO", true)
 	_next_gate = Ui.button(_mods, "", modifier_requested.emit.bind(KEY_C), "C   Wait for G (10 s timeout)", true)
@@ -162,7 +181,7 @@ func _set_armed(button: Button, armed: bool) -> void:
 	button.add_theme_color_override("font_disabled_color", color)
 
 
-func _shortcut(column: VBoxContainer, title: String, key: String, callback: Callable) -> Button:
+func _shortcut(column: BoxContainer, title: String, key: String, callback: Callable) -> Button:
 	var button := Ui.button(column, title, callback, "", true)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var hint := Ui.label(button, key, 13, Ui.MUTED)
@@ -215,17 +234,47 @@ func _update_status(plan: Plan) -> void:
 	_status.text = "%s   %s     %05.1f s" % [icon, state, plan.elapsed]
 
 
+func update_posture(conflict: String) -> void:
+	_posture.disabled = not conflict.is_empty()
+	_posture.tooltip_text = conflict if _posture.disabled else "Shift + Z   Switch now"
+
+
 func refresh(plan: Plan, selection: Array[int], message: String, options: Order.Options,
-		live := false, facing := false) -> void:
+		live: bool, aim: StringName, line: bool, first_low: bool,
+		slots: Dictionary[int, Layout.Slot], low: Array[bool], observe_mode: ObserveMode) -> void:
 	_live = live
 	_mode.text = "LIVE COMMAND    [Tab]" if live else "TACTICAL PLANNING    [Tab]"
 	_mode.add_theme_color_override("font_color", Ui.GREEN if live else Ui.CYAN)
 	_action_label.text = "LIVE ACTION" if live else "QUEUE ACTION"
-	if facing:
+	_layout_button.text = "Line" if line else "Pair"
+	_layout_button.disabled = selection.size() < 2
+	_layout_button.visible = selection.size() > 1
+	_actions[4].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var peeking := observe_mode == ObserveMode.HELD
+	var peek := observe_mode != ObserveMode.NORMAL
+	var observe := _actions[1]
+	observe.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS if peek else BaseButton.ACTION_MODE_BUTTON_RELEASE
+	observe.text = "Peeking" if peeking else ("Peek" if peek else "Observe")
+	observe.tooltip_text = ("O   Tap for 1.2 s or hold to peek until release" if peek
+			else "O   Identify contacts in front of the observing agents")
+	var mixed := selection.any(func(actor: int) -> bool: return low[actor] != first_low)
+	var stance := "Swap stances" if mixed else ("Stand up" if first_low else "Crouch")
+	_actions[4].add_theme_color_override("font_color", Ui.AMBER if aim == &"Cover" else Ui.TEXT)
+	_actions[4].add_theme_color_override("font_hover_color", Ui.AMBER if aim == &"Cover" else Ui.TEXT)
+	if aim == &"Cover":
+		stance = "Swap preview" if selection.size() > 1 else ("Plan Stand" if first_low else "Plan Low")
+		_posture.disabled = selection.is_empty()
+		_posture.tooltip_text = "Shift + Z   Change arrival posture in the preview only"
+	_posture.text = "%s   ⇧ Z" % stance
+	if aim == &"Cover":
+		_action_label.text = "COVER  •  PICK WALL"
+		if message.is_empty():
+			message = "Cover preview    •    Pick a wall    •    Esc to exit"
+	elif aim == &"Face":
 		_action_label.text = "FACE  •  CLICK MAP"
 		if message.is_empty():
 			message = "Face    •    Click the map or a contact label    •    Esc to exit"
-	_action_label.add_theme_color_override("font_color", Ui.AMBER if facing else Ui.MUTED)
+	_action_label.add_theme_color_override("font_color", Ui.MUTED if aim.is_empty() else Ui.AMBER)
 	_action_label.mouse_filter = Control.MOUSE_FILTER_IGNORE if live else Control.MOUSE_FILTER_STOP
 	_mods.visible = not live
 	_live_help.visible = live
@@ -237,17 +286,30 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 		var chosen := selection.has(i)
 		var id := plan.first_pending(i)
 		var status: String = "Idle" if id < 0 else Plan.State.keys()[plan.orders[id].state].capitalize()
+		if id < 0 and slots.has(i):
+			status = slots[i].label()
+		elif id < 0 and low[i]:
+			status = "Low"
 		_roster[i].text = ("[x]  " if chosen else "[  ]  ") + "A%d   %s" % [i + 1, status]
 		_roster[i].set_pressed_no_signal(chosen)
 	for button: Button in _actions:
 		button.disabled = selection.is_empty() or (not live and not plan.can_plan())
 		if live:
+			var action := "Observe" if button == observe else button.text
 			for actor: int in selection:
-				if not plan.accepts_live(actor, button.text):
+				if not plan.accepts_live(actor, action):
 					button.disabled = true
 					break
 	if live:
-		_live_help.text = "Click to turn in place.\n\nEsc   Exit Face" if facing else _live_hint(plan, selection)
+		_live_help.text = _live_hint(plan, selection)
+		if aim == &"Face":
+			_live_help.text = "Click to turn in place.\n\nEsc   Exit Face"
+		elif aim == &"Cover":
+			_live_help.text = "Preview only.\nClick wall to confirm.\nEsc   Exit Cover"
+		elif peeking and not plan.paused:
+			_live_help.text = "Peeking at corner.\nRelease to return."
+		elif peek and not observe.disabled:
+			_live_help.text = "O   Peek at corner\nTap for 1.2 s or hold\nuntil release."
 	_go.disabled = not plan.can_execute()
 	_pause.disabled = not plan.running
 	_pause.text = "Resume" if plan.paused else "Pause"
