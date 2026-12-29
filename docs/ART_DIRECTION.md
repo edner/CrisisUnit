@@ -1,0 +1,2 @@
+# Art direction
+Contemporary 3D orthographic tactical game, graphite/navy interface, cyan actionable highlights and amber warnings. Camera readable before realism: silhouettes, contrast, visible walls and floor, restrained effects. Greybox first, then original modular meshes in Blender and original textures; asset manifest with provenance, license and author. No extracted content from commercial games. Existing README contains the original two concept images; keep them as visual intent. Use sound only from original/licensed sources, after gameplay.

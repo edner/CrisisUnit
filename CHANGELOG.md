@@ -1,0 +1,63 @@
+# Changelog
+
+## Unreleased — Development consolidation • 2026-12-29
+
+- Integrated [#12](https://github.com/edner/CrisisUnit/pull/12), [#11](https://github.com/edner/CrisisUnit/pull/11), [#10](https://github.com/edner/CrisisUnit/pull/10) and [#3](https://github.com/edner/CrisisUnit/pull/3) in order on `develop/holiday-foundation`. Merge [`1d2836e`](https://github.com/edner/CrisisUnit/commit/1d2836e6baf3f1540fc083aeb77d45447af8043e) retains the complete tree reviewed at `f208c0d`, including the independent reports and audit suites.
+- **CU-005CR.** A corner admits one standing and one low agent. A delayed, cancelled or failed partner cannot free a height by reservation alone. Conflicting arrivals stop at the last safe pose. Leaving the corner frees the height on actual movement.
+- Committed poses and visual interpolation are separate. Cancelling during settlement preserves the reached stance on a corner or straight wall. Picking, rendering, perception and navigation share the same session geometry.
+- Losing focus on press ends Peek immediately. Cancelling a reservation refreshes the stationary preview. Stance controls reflect availability during movement, pause and Peek.
+- Added the [cover reliability suite](docs/TESTING.md#cu-005cr-contextual-cover-reliability) to both runners. See the [development baseline](docs/PROJECT_STATUS.md#development-baseline) for test results and remaining checks.
+
+## Prototype — CU-005C
+- Opening Cover leaves agents in their current poses. Numbered markers and an arrival summary show the proposed formation.
+- At a corner in Live, tap Peek or O for a timed observation, or hold until release. Planning keeps its timed Observe.
+- A standing and a crouched agent can share one corner, together or on separate orders. Two individually selectable labels share one logical destination.
+- Shift + Z changes idle postures immediately or swaps the preview during Cover. Y changes the group formation.
+- Added Cover in both modes with a numbered position preview, standing and low poses, and two group layouts.
+- Added temporary corner observation, return to cover and a directional wall check for simulated events.
+- Added domain and viewport regressions for interrupted observation, group placement, wall changes and the command panel.
+
+## Unreleased — CU-005R
+- Agents follow route bends and retain their heading. Face turns an agent or group in place in Live or Planning.
+- Frontal and peripheral sight replace the indoor distance limit. Walls still block detection. Observe and Talk require personal frontal sight.
+- Added direction markers, contact source hints and replay and viewport tests for the reported A2/C1 sightline.
+
+## Unreleased — CU-005
+- Added shared automatic detection, Observe identification and persistent last-seen silhouettes. A new sighting restores the same public contact.
+- Added seeded civilian and suspect responses, exclusive Talk orders in both modes and a contact inspector.
+- Added headless and graphical coverage for visibility, privacy, dialogue, replay and input.
+
+## Unreleased — CU-004L and CU-004R2
+
+- Tab switches between Live Command and Tactical Planning. Free agents can move or redirect while committed orders stay protected. Returning to Live preserves a paused plan until explicit confirmation.
+- Keyboard targets resist pointer jitter. The HUD shows next-order modifiers and link conflicts, separates removed orders from the queue and distinguishes inspection from selection.
+
+## Unreleased — CU-004R
+- Enabled paused cross-lane link edits, queue changes, removal without cascading and retargeting of pending moves. Added Unsync for pending shared starts.
+- Added keyboard and pointer regression coverage, three simulated layout sizes and an optional desktop screenshot runner.
+
+## Unreleased — CU-004
+- Added a scrollable lane per agent, an order inspector, progress indicators and wait, failure and cancellation reasons.
+- Added keyboard and pointer controls for cross-agent links, delays, gates and selective cancellation. Paused waiting orders support timing edits.
+- Added HUD regression tests and checked the camera and layout at three window sizes.
+
+## Unreleased — CU-003R
+- Made listener-driven conditions settle at the same simulation instant and sampled movement before execution checks. Notifications now expose completed cascades and consistent routes.
+- Started condition deadlines at group readiness and kept them through signal oscillations.
+- Added atomic edits of drafts and paused waiting orders. Revised routes and FIFO edges preserve active movement, explicit links and prior history.
+- Protected B/J from skipped group moves. Added the independent audit, reentrant Reset and paused replanning to the regular test run.
+
+## Unreleased — CU-003
+- Added typed commands, independent actor queues, saved subgroups, multiple dependencies and synchronized starts.
+- Added conditional waits, timeouts, selective cancellation, failure propagation and a simulation event log.
+- Integrated interrupted moves with navigation and added graph, world and viewport regression coverage.
+
+## Unreleased — CU-002
+- Added isometric pan and zoom, individual and group selection, and visual route planning in the command lab.
+- Scheduled moves follow the preview around static obstacles. Blocked group orders leave the queue unchanged.
+- Added world and viewport tests. Follow-up GO runs only new orders.
+
+## v0.0.1 — foundation
+- Added Godot 4.8 command lab and deterministic scheduler tests.
+- Added original design, 30-day plan, backlog, architecture and cross-agent collaboration guidelines.
+- Kept original README and mockups intact in repository base.

@@ -1,0 +1,2 @@
+# Contributing
+See AGENTS.md and docs/AI_WORKFLOW.md. Install Godot 4.8 standard edition and Git LFS. Run git lfs install, open game/project.godot, and press F6/F5 (F5 launches the main scene). See docs/TESTING.md for commands. Open the same repository root in Codex or Antigravity. Use a feature branch per backlog task; submit a PR with summary, tests performed, screenshot if relevant, and open limitations. Do not commit generated caches, credentials or unlicensed assets.
