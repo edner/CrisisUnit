@@ -1,5 +1,5 @@
 # Testing
-Run the import, thirteen headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, twenty headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -12,6 +12,67 @@ The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messag
 The suites cover the original scheduler contract, the command graph, world routing and input through the viewport. The graph suite checks FIFO exclusivity, independent progress, joins and barriers, cycle rejection, deadlines, failure propagation, selective cancellation and matching event sequences across frame sizes. The world suite covers reservation rules, group edits, route failure and replanning from an interrupted position.
 
 The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
+
+## CU-005CR contextual cover reliability
+
+[Independent regression suite](../game/tests/test_cover_reliability.gd) runs after the 19 existing suites and in the graphical runner at each resolution. It uses the original lab scene, viewport events and a controlled clock. The [independent review of PR #12](reviews/CU-005C_TECHNICAL_REVIEW.md) supplied the scenarios. The original temporary `audit_cu005c_independent.gd` was unavailable. The following measurements come from our own reproduction before editing production code and from the extended regression suite.
+
+| Check | PR #12 at `3d71490` | CU-005CR at `044c3da` |
+|---|---|---|
+| T-01 • A1 standing at the west corner, Pair with A1 Low delayed 5 s and A2 Stand, cancel A1 at 3 s | A2 completed. Both stood at (−5.5, 1) | A1 kept its height. A2 stopped at (−4.785787, 1) with `Destination occupied`. No remaining reservation |
+| T-02a • Cancel Low 0.10 s into settlement | Only the corner retained Low | Both the corner and straight wall retained Low without protection |
+| T-02b • West corner at 0.480553 s, between ticks | Low and occupancy already set | Both still unset. The 29/60 s sample commits the point, Low and occupancy together |
+| T-03 • Replace the board with an empty one and pick (−2, −0.25) | Camera hit a removed wall | No mesh or hit. A ground click queues Move |
+| T-04 • Lose focus on press | Peek stayed active | Done at the press instant. A paused release waits for Resume |
+| T-05 • A2 aims at A1's reserved wall, Delete cancels A1 | Stale reservation error | Same pointer position now offers A2 Stand |
+| T-07 • Posture availability | Button enabled with a pending order | Disabled with the reason. Preview remains editable in pause. A1 can switch as soon as A2 leaves |
+
+The initial seven assertions failed on the base. Replay now checks both initial heights and five outcomes (waiting cancellation, waiting failure, delay, failed approach and interrupted settlement) at 0.007, 0.01, 0.03, 0.25, 0.5, 1 and 2 s. The 70 runs compare poses, occupancy, event order, times and reasons. A separate 400-seed scheduler audit checks 0.25, 0.5, 1 and 2 s. Further cases cover blocked in-place swaps, aborted and queued departures, 1 ms render samples, pause, reset and interruptions 2 ms before or after arrival and 100 ms into settlement.
+
+Map tests inject an empty map before scene entry, restore the default, clear the walls and insert a different obstacle. They check the mesh location, nearest pick, route detour, actual contact sources, removed Peek support, an invalidated active route, Cover submission and Reset. The new obstacle originally allowed a previously accepted Move to cross it. The replacement now hides the invalid route and stops the agent at the committed pose.
+
+**Human validation pending.** On a MacBook Air, use the trackpad to test a short tap, held Peek, focus loss and return. Verify the disabled posture control in pause and during Peek, the stationary preview after Delete and the readability of two labels during a shared exit. Automated input and screenshot review do not provide human sign-off.
+
+## CU-005C cover
+
+[Domain tests](../game/tests/test_cover.gd) check the western corner, approaching a wall and settling in place, directional protection, interrupted and completed observation, staged edits, failed barriers, reservation release and the two heights at a shared corner. The replay compares headings, positions, postures, contacts and events through an independent arrival and height swap at 0.01, 0.03, 0.25, 0.5, 1 and 2 s. [Viewport tests](../game/tests/test_cover_hud.gd) drive the real wall pick, zoom, selection, shortcut, layout button, timing, synchronization and reset. Desktop renders also check that the four tags remain clickable and separated from the shields and the numbered preview.
+
+Two additional checks exposed a stale reference to the default walls and a layout overflow when Join showed four IDs. The first run failed two domain checks and one viewport assertion at all three sizes. The active map now supplies the walls, a removed wall fails a synchronized start and compact controls leave room for the second line of Join IDs.
+
+**Shared-corner regressions.** The original control changed a future solo pose or the group formation. Immediate switches now check the torso before a simulation tick, including a group swap in place. The domain tests reject duplicate heights, a third occupant, ordinary Move to the occupied cell, an incompatible reservation and a partial swap. They also cover a delayed second order, paused edits, one member leaving and a replacement arriving. Cancelling during the last 0.25 s initially failed two assertions. The agent now keeps the reserved height at the destination without gaining protection. Two other failing checks exposed the second end of Line. Both endpoints now support a later arrival.
+
+The first shared preview obscured A1’s label at 1152×720. Label placement now reserves the numbered circles. A graphical check caught a script error when the pointer changed the preview between layout and drawing. A later 1920×1080 run showed a stale frame while testing two markers. The capture now starts with the pointer away from the target, sends a scripted hover through the viewport, ignores unrelated pointer motion only while drawing the capture, then restores input and checks all four displayed slots. It leaves the native cursor alone. The runner rejects engine errors even if a suite prints zero failures.
+
+**Cover preview and held Peek.** On `d515dfa` selecting all and opening Cover lowered A2’s torso. Holding the mouse did not start observation until release. The initial viewport regressions reported eight failures per size. Tests now check actual poses while opening, swapping and exiting the preview. They cover a short tap, a held mouse release on and off the button, selection changes, key repeat, focus loss, pause and Planning. The domain tests compare detection and identification, the 0.25 s cutoff, selective cancellation, Reset with reused IDs, release from a signal, a successor queued during pause and a pair held for 2.5 s at all six replay steps.
+
+**Manual review**
+
+1. In Live, select A1 and press Z. Point at the short visible end of the western block near `(-5.5, 1)`. Confirm the numbered point. Press O after arrival and pause with Tab. Check exposure, the stationary feet, the temporary contact and the ghost after resuming. Try cancelling Observe. Move away and check that the shield disappears.
+2. Reset and select all four agents. Open Cover and check that all four remain standing. Point at the same end. Try Line with Y. A short wall must reject it without adding any orders. Return to Pair. Swap the two front heights with Shift + Z and confirm the formation still reads Pair. Compare all four markers before and after GO. Check the roster, the standing and lowered silhouettes and two support indicators. Try Line along a longer wall.
+3. In Live, send A1 to the western corner with Z. Press Shift + Z to crouch in place. Select A2 standing, press Z and point at A1. Check Join A1. Try Low and confirm rejection, then Stand and confirm arrival. Select both and swap heights without another wall click. Click each label separately and check that a third agent cannot join.
+4. Tap Peek for the automatic return. Hold Peek or O past 1.2 s. Check the amber shield and Held card. Release off the button and verify return to cover without another order. Repeat with a short hold and check that a new profile remains unknown.
+5. Confirm that a normal click never triggers automatic cover, and that the HUD remains usable on a trackpad. Record human findings separately from the captured frames.
+
+## CU-005R agent facing
+
+[Facing tests](../game/tests/test_facing.gd) exercise the 60° and 90° edges on both sides, rear loss, a shared cell, unobstructed indoor lines of 5.70 and 12 units, and close obstructions. They distinguish a peripheral source from a teammate with frontal sight. They also cover orientation on bends, redirects, synchronized turns, interruption, pause, invalid group targets, edits that change the origin, reset and reacquisition. Replay compares poses, reports and order events at 0.01, 0.03, 0.25, 0.5, 1 and 2 second steps.
+
+[Facing HUD tests](../game/tests/test_facing_hud.gd) use the real viewport and a controlled clock. They check that the model's visor agrees with the heading, that Face and the timeline pickers cannot both own a click and that a selection change during a press cannot issue a stray Move. The desktop run also clicks a displaced label. The projection of a ground click at 2560×1080 initially differed from the requested point by about 0.0014 units. Ground coordinates now use the inspector's 0.01 precision.
+
+**Manual verification**
+
+1. Start in Live with Tab. Select A3 and A4 together, press F and click the ground to their left in world coordinates, near `(-3, 2)`. C1 should become a ghost.
+2. Select A2 and move to `(-2.5, 3.5)`. In the original CU-005, C1 at `(3, 2)` stayed hidden even on a clear line, beyond the old 4.5 limit. Press F and click at the ghost's feet. A2 should turn in place, C1 should become solid and the panel should show A2 as the source.
+3. Reset and move A2 to `(-4, -2)` in Live. Inspect C3 with N twice. Expect `A2*`, Peripheral and a disabled Talk. Press F, click the C3 label and wait for the turn. Observe should now identify the civilian.
+4. In Planning select two agents, set a delay with T and queue Face on a common point. Sync with B and start with Enter. Pause during the turn and check the frozen headings, then resume. Verify that the ordinary ground click still moves after Face or Esc.
+
+## CU-005 hybrid perception
+
+[Contact tests](../game/tests/test_contacts.gd) exercise automatic shared sight, headings and walls, unknown profiles, detached reports, last-visible position and time, observation completion, cancellation, loss, simultaneous observers, exclusive conversations and peaceful outcomes. The replay compares public reports, private states, positions, conversation counts and command events for seeds 0–7 after Reset at steps of 0.03, 0.25, 0.5, 1 and 2 seconds. This complements the separate 400-seed scheduler audit.
+
+[Contact HUD tests](../game/tests/test_contact_hud.gd) drive the lab with viewport events and a controlled clock. They also inject a hidden change to an NPC's position and reaction, then verify that the old pose and marker remain frozen until a different agent reacquires it. A separate case interrupts a conversation out of sight. The raised arm must remain in the last-seen silhouette even when the private state returns to idle. The injection is test-only. Normal NPC movement remains deferred.
+
+**Desktop playtest.** Reset, press Tab, select A2 and click the open tile just to the left of the central obstacle at `(-4, -2)`. Use N to inspect a new contact. Press O, wait for the profile, then send A2 back to `(-2, 2)`. The western markers should turn translucent. Confirm that panning and zooming do not move their world positions or update their last-seen time. Move A1 to the previous lookout and verify the same IDs are solid again. Select a visible label, use V to talk and pause with Tab. Space resumes. Check the result in the inspector. If it says Talk again, repeat once. Try a ghost and an agent without sight separately. Neither should create a new order.
 
 ## CU-004L live commands
 
@@ -49,7 +110,7 @@ Run the following from the repository root in a local desktop session. The scrip
 sh game/tests/run_hud_review.sh
 ```
 
-This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces `viewport.log`, `feedback.log`, `live.log` and fifteen PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. The feedback suite repeats the one-pixel test with the native pointer inside and outside the window. Check for both `inside=true stable=true` and `inside=false stable=true` per size. Record a missing or unstable placement as pending even if the synthetic checks passed. Capture requires a graphical display. The helper requests a draw after layout so an occluded test window can still render the viewport.
+This [capture runner](../game/tests/run_hud_review.sh) requests three window sizes. Each produces `viewport.log`, `feedback.log`, `live.log`, `contacts.log`, `facing.log`, `cover.log`, `reliability.log` and 31 PNGs in a new ignored `build/cu-004r-review/run.*` folder. Compare actual pixel dimensions in the logs with the requested sizes. The feedback suite repeats the one-pixel test with the native pointer inside and outside the window. Check for both `inside=true stable=true` and `inside=false stable=true` per size. Record a missing or unstable placement as pending even if the synthetic checks passed. Capture requires a graphical display. The helper requests a draw after layout so an occluded test window can still render the viewport.
 
 | Frame | Review criterion |
 |---|---|
@@ -66,6 +127,22 @@ This [capture runner](../game/tests/run_hud_review.sh) requests three window siz
 | [13-tactical-pause](screenshots/cu-004l-tactical-pause.png) | Tactical Planning and Paused appear together. Synchronized Hold orders follow the active moves. |
 | [14-live-paused](screenshots/cu-004l-live-paused.png) | Live Command still shows Paused at the same time. Resume is available and edits are locked. |
 | [15-sync-conflict](screenshots/cu-004l-sync-conflict.png) | The message identifies A1 and order #1. A3 receives no partial order. |
+| [16-detected, CU-005](screenshots/cu-005-detected.png) | Three additional contacts are visible before Observe in CU-005R. The linked CU-005 capture predates directional sight. Focus and agent selection remain separate. |
+| [17-observed, CU-005](screenshots/cu-005-observed.png) | Observe now identifies only the frontal western contact. The panel shows the profile and source. |
+| [18-last-seen, CU-005](screenshots/cu-005-last-seen.png) | The three ghosts in CU-005R retain their silhouettes and IDs. Last seen shows the round and time. Talk is disabled. |
+| [19-reacquired, CU-005](screenshots/cu-005-reacquired.png) | A1 rediscovers the same contact at the test-injected position. Face restores frontal detail without another Observe. |
+| [20-communicating](screenshots/cu-005-communicating.png) | A paused conversation shows the target, actor, pose and frozen progress. |
+| [21-turn-paused](screenshots/cu-005r-turn-paused.png) | The synchronized group pauses mid-turn with its delay and point preserved. |
+| [22-face-pick](screenshots/cu-005r-face-pick.png) | A2 faces away. C1 is a ghost. Both panels explain Face and Esc. |
+| [23-a2-c1](screenshots/cu-005r-a2-c1.png) | A2 turned in place. C1 is visible again across a clear line. |
+| [24-peripheral](screenshots/cu-005r-peripheral.png) | `A2*` detects C3. The panel shows Peripheral, Talk is disabled and the notice suggests F. |
+| [25-cover](screenshots/cu-005c-cover.png) | A1 has arrived near the end of the wall. The shield and corner hint are visible. |
+| [26-peek](screenshots/cu-005c-peek.png) | A1 observes from the same position. The shield is amber, C2 is visible and the posture button is disabled during pause. |
+| [27-cover-preview](screenshots/cu-005c-cover-preview.png) | Pair shows two heights at the corner and two support points. The delay remains armed until the click. |
+| [28-cover-pair](screenshots/cu-005c-cover-pair.png) | Compare the paired silhouettes and separate support labels with the preview. |
+| [29-corner-join](screenshots/cu-005c-corner-join.png) | A1 crouches. A2 sees Join A1 and the standing place. |
+| [30-corner-swap](screenshots/cu-005c-corner-swap.png) | A1 stands and A2 crouches after a single swap. The timeline retains each arrival. |
+| [31-held-peek](screenshots/cu-005c-held-peek.png) | At 2.5 s A1 is still peeking. C2 is visible, the shield is amber, the card reads Held and the posture button is disabled. |
 
 **Human verification remains separate.** On a Mac, repeat UX-001 using a trackpad. Rest a finger on it after the arrow, move lightly over the HUD and beyond the floor, then confirm with Enter. Repeat with a deliberate ground click and an invalid click followed by Enter. Record the cross, stored destination and arrival. Repeat UX-002 and UX-004, including a reordered removal. Check legibility, hover and the difference between inspection and team selection.
 

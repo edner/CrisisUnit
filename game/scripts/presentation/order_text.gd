@@ -13,12 +13,20 @@ static func state_name(order: Order) -> String:
 	return "Removed" if _removed(order) else State.keys()[order.state].capitalize()
 
 
+static func action_name(order: Order) -> String:
+	return "Talk C%d" % order.contact_id if order.contact_id > 0 else String(order.action)
+
+
+static func duration_text(order: Order) -> String:
+	return "Held" if order.held else "%.1f s" % order.duration
+
+
 static func caption(order: Order) -> String:
-	var title := "#%d  %s" % [order.id + 1, order.action]
+	var title := "#%d  %s" % [order.id + 1, action_name(order)]
 	if order.immediate:
 		title += "  ·  Live"
 	if not _removed(order):
-		title += "  ·  %.1f s" % order.duration
+		title += "  ·  " + duration_text(order)
 	title += "  ·  " + state_name(order)
 	if order.sync_id >= 0:
 		title += "   Sync #%d" % (order.sync_id + 1)
@@ -37,9 +45,13 @@ static func status(plan: Plan, order: Order) -> String:
 		State.DRAFT:
 			return "Draft    •    Ready for GO"
 		State.ACTIVE:
+			if order.held:
+				return "Paused" if plan.paused else "Held    •    Release to return"
 			return "%s    •    %.1f s left" % ["Paused" if plan.paused else "Active",
 					order.since + order.duration - plan.elapsed]
 		State.DONE:
+			if not order.result.is_empty():
+				return "Done    •    " + order.result
 			return "Done    •    Finished at %.1f s" % order.finished_at
 		State.FAILED, State.CANCELLED:
 			if _removed(order):
@@ -77,6 +89,8 @@ static func _blocked(plan: Plan, order: Order) -> int:
 
 static func details(order: Order) -> String:
 	var text := requirements(order.delay, order.condition, order.explicit_dependencies)
+	if order.face_point.is_finite():
+		text = ("Toward (%.2f, %.2f)    %s" % [order.face_point.x, order.face_point.y, text]).strip_edges()
 	if order.sync_id >= 0:
 		text = "Sync #%d    %s" % [order.sync_id + 1, text]
 	if not order.pending():

@@ -13,7 +13,12 @@ class Options:
 var id: int
 var actor: int
 var action: StringName
+var contact_id := -1
+var face_point := Vector2.INF
+var result := ""
 var immediate := false
+# A held live action keeps its lane until the input owner releases it.
+var held := false
 var duration: float
 var delay := 0.0
 # Keep operator links even when they duplicate this FIFO edge.

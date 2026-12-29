@@ -15,3 +15,11 @@ Use Godot's built-in `AStarGrid2D` on the X/Z plane. `LabMap` supplies the board
 ## Consequences
 
 The lab can test paths and timing headlessly without a physics step or navmesh bake. Positions snap to the grid. Each actor's current position and pending Move endpoints stay reserved against other actors during planning. A later GO can reuse vacated cells once the current batch finishes. Moving agents can still cross paths. Revisit `NavigationRegion3D` and `NavigationAgent3D` when the world needs irregular terrain, moving blockers or multiple levels. Runtime failures and dependency propagation belong to the command graph work.
+
+## CU-005CR amendment • 2026-12-29
+
+The session owns an immutable `LabMap` snapshot. The default footprints are constructor data. The command lab binds the initial map and handles `map_changed` on replacement. World meshes and the navigation grid use that map's footprints. Pointer hits and visibility use its same obstacle volumes. Only the grid expands obstacles by the actor radius.
+
+Replacement rebuilds the obstacle meshes while keeping the actors, clock and history. The session refreshes perception and revokes missing cover. An active route whose recomputed polyline differs stops at its last confirmed pose and fails at the next execution check. This intentionally conservative check can also reject a newly shortened path. Pending routes are checked before departure. Reset keeps the selected board.
+
+The lab still uses a flat floor and fixed spawns. A future door or level change should publish a coherent geometry revision to these consumers, with explicit floor identity and revalidation of affected paths, occupied slots and sightlines. Interactive doors, transitions between floors and automatic rerouting are outside this amendment.
