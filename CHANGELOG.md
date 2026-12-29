@@ -1,4 +1,13 @@
 # Changelog
+
+## Unreleased — Development consolidation • 2026-12-29
+
+- Integrated [#12](https://github.com/edner/CrisisUnit/pull/12), [#11](https://github.com/edner/CrisisUnit/pull/11), [#10](https://github.com/edner/CrisisUnit/pull/10) and [#3](https://github.com/edner/CrisisUnit/pull/3) in order on `develop/holiday-foundation`. Merge [`1d2836e`](https://github.com/edner/CrisisUnit/commit/1d2836e6baf3f1540fc083aeb77d45447af8043e) retains the complete tree reviewed at `f208c0d`, including the independent reports and audit suites.
+- **CU-005CR.** A corner admits one standing and one low agent. A delayed, cancelled or failed partner cannot free a height by reservation alone. Conflicting arrivals stop at the last safe pose. Leaving the corner frees the height on actual movement.
+- Committed poses and visual interpolation are separate. Cancelling during settlement preserves the reached stance on a corner or straight wall. Picking, rendering, perception and navigation share the same session geometry.
+- Losing focus on press ends Peek immediately. Cancelling a reservation refreshes the stationary preview. Stance controls reflect availability during movement, pause and Peek.
+- Added the [cover reliability suite](docs/TESTING.md#cu-005cr-contextual-cover-reliability) to both runners. See the [development baseline](docs/PROJECT_STATUS.md#development-baseline) for test results and remaining checks.
+
 ## Prototype — CU-005C
 - Opening Cover leaves agents in their current poses. Numbered markers and an arrival summary show the proposed formation.
 - At a corner in Live, tap Peek or O for a timed observation, or hold until release. Planning keeps its timed Observe.
@@ -17,6 +26,11 @@
 - Added shared automatic detection, Observe identification and persistent last-seen silhouettes. A new sighting restores the same public contact.
 - Added seeded civilian and suspect responses, exclusive Talk orders in both modes and a contact inspector.
 - Added headless and graphical coverage for visibility, privacy, dialogue, replay and input.
+
+## Unreleased — CU-004L and CU-004R2
+
+- Tab switches between Live Command and Tactical Planning. Free agents can move or redirect while committed orders stay protected. Returning to Live preserves a paused plan until explicit confirmation.
+- Keyboard targets resist pointer jitter. The HUD shows next-order modifiers and link conflicts, separates removed orders from the queue and distinguishes inspection from selection.
 
 ## Unreleased — CU-004R
 - Enabled paused cross-lane link edits, queue changes, removal without cascading and retargeting of pending moves. Added Unsync for pending shared starts.

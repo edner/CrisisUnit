@@ -13,6 +13,28 @@ The suites cover the original scheduler contract, the command graph, world routi
 
 The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
 
+## Development integration
+
+On 2026-12-29, both runners completed in a clean `develop/holiday-foundation` worktree at [`1d2836e`](https://github.com/edner/CrisisUnit/commit/1d2836e6baf3f1540fc083aeb77d45447af8043e) on macOS with Godot 4.8.stable.official.6b1d9928d Standard, Apple M4 and the Compatibility renderer. The [merge sequence](PROJECT_STATUS.md#development-baseline) preserved the independently revalidated tree.
+
+```sh
+git diff --exit-code f208c0d 1d2836e
+sh game/tests/run_headless.sh
+sh game/tests/run_hud_review.sh
+```
+
+| Check | Result |
+|---|---|
+| Import, headless suites and startup | 20/20 suites passed and the project ran for ten frames. No engine warnings or errors in either runner log. |
+| Scheduler audit | 400 seeds × 4 step sizes (0.25, 0.5, 1, 2 s), identical event traces, zero violations. |
+| Cover reliability | 70/70 replays across two initial heights, five outcomes and seven step sizes. See the [regression cases](#cu-005cr-contextual-cover-reliability). |
+| Graphical automation | Seven suites passed at each of 1152×720, 1920×1080 and 2560×1080. All six native pointer placements were stable inside and outside the window. |
+| Image comparison | All 93 captures had the expected dimensions. 89 matched the prior CU-005CR run byte for byte, including all 21 Cover frames. |
+
+**Visual inspection.** The four differences were confined to hover colors. At 1152×720 they affected a timeline card in `09-sync.png` and Cancel in `10-running.png`. At 2560×1080 they affected a timeline card in `01-links.png` and Gate in `02-reordered.png`. The 1920×1080 set matched in full.
+
+**Scope.** The rerun covered all committed suites and audit scripts. The owner reported separate independent revalidation of `f208c0d`. The original temporary cover audit script was unavailable for this run. Human trackpad checks of Peek timing, posture controls and label readability, plus Windows build and export checks, remain pending.
+
 ## CU-005CR contextual cover reliability
 
 [Independent regression suite](../game/tests/test_cover_reliability.gd) runs after the 19 existing suites and in the graphical runner at each resolution. It uses the original lab scene, viewport events and a controlled clock. The [independent review of PR #12](reviews/CU-005C_TECHNICAL_REVIEW.md) supplied the scenarios. The original temporary `audit_cu005c_independent.gd` was unavailable. The following measurements come from our own reproduction before editing production code and from the extended regression suite.

@@ -1,8 +1,25 @@
 # Shared status — 2026-12-29
 
+## Development baseline
+
+**Consolidated on `develop/holiday-foundation`.** Merge `1d2836e6baf3f1540fc083aeb77d45447af8043e` brings the command graph, planning HUD, Live Command, perception, facing and contextual cover through CU-005CR into the development branch. The owner confirmed independent revalidation at `f208c0d858896f5055b4a3da7dbcd9f6e5efbcd5` and resolution of T-01, T-02 and T-03.
+
+| PR | Source | Destination | Merge |
+|---|---|---|---|
+| [#12](https://github.com/edner/CrisisUnit/pull/12) | `feature/cu-005c-context-cover` | `feature/cu-005r-agent-facing` | [`33204aa`](https://github.com/edner/CrisisUnit/commit/33204aa46960f1864a6c45e335663f6ab714c39e) |
+| [#11](https://github.com/edner/CrisisUnit/pull/11) | `feature/cu-005r-agent-facing` | `feature/cu-005-observation-npcs` | [`ac03040`](https://github.com/edner/CrisisUnit/commit/ac030407b00063c1a152a022ed0ebe4a33b9eeca) |
+| [#10](https://github.com/edner/CrisisUnit/pull/10) | `feature/cu-005-observation-npcs` | `feature/cu-003-command-graph` | [`0bf02d4`](https://github.com/edner/CrisisUnit/commit/0bf02d4c3674df15422b40d68b50020903cba785) |
+| [#3](https://github.com/edner/CrisisUnit/pull/3) | `feature/cu-003-command-graph` | `develop/holiday-foundation` | [`1d2836e`](https://github.com/edner/CrisisUnit/commit/1d2836e6baf3f1540fc083aeb77d45447af8043e) |
+
+Each destination was an ancestor of its incoming head. All four merges retained both parents without conflicts and produced the same full tree as `f208c0d` (`06f374e15f0a304f0a3f411f26c93fafb029db32`). This preserves the published reviews, tests, audit scripts, README and artwork. The follow-up documentation covers this status, [test evidence](TESTING.md#development-integration), [changelog](../CHANGELOG.md) and [roadmap](../ROADMAP.md).
+
+**Verification on develop.** Import, 20 headless suites, the ten-frame launch and 21 graphical suite runs passed. The scheduler produced identical traces for 400 seeds at four step sizes with zero violations. All 70 paired cover replays passed.
+
+**Next review.** Human trackpad testing and Windows export validation remain pending. The lab uses one level and stationary NPCs. T-06 and T-08 remain [follow-ups](BACKLOG.md#follow-up-from-cu-005cr). [PR #1](https://github.com/edner/CrisisUnit/pull/1) remains open against `main`. CU-006 (Fractured Trust) awaits separate authorization.
+
 ## CU-005CR — Contextual Cover Reliability
 
-**Ready for review in [PR #12](https://github.com/edner/CrisisUnit/pull/12).** The owner authorized publication to `feature/cu-005c-context-cover`. The [independent review by Claude](reviews/CU-005C_TECHNICAL_REVIEW.md) records a CONDITIONAL GO on `3d7149015b04d3217d52efed10726c609842ad3b`, before these fixes. The branch retains that history followed by `044c3da` (implementation and regression tests) and `ee52c75` (documentation). The review and refreshed screenshots are documentation only. The validated `game/` tree is `1d5e80f556a42b098d15ebe147c881e386b01d79`.
+**Integrated through [PR #12](https://github.com/edner/CrisisUnit/pull/12).** The [independent review by Claude](reviews/CU-005C_TECHNICAL_REVIEW.md) records a CONDITIONAL GO on `3d7149015b04d3217d52efed10726c609842ad3b`, before these fixes. The branch retains that history followed by `044c3da` (implementation and regression tests) and `ee52c75` (documentation). The review and refreshed screenshots are documentation only. The validated `game/` tree is `1d5e80f556a42b098d15ebe147c881e386b01d79`.
 
 **Behavior.** Pair checks the height actually occupied before entry. A delayed or interrupted partner cannot promise a free place. A conflicting approach stops at the last safe sample. A queued or interrupted exit keeps the height until actual movement. Corner and straight-wall arrivals commit posture together with position. Protection still requires 0.25 s of settlement. Render samples cannot change occupancy or perception. The camera, meshes, sight and navigation share the session map. Focus loss at press time retracts Peek, cancellation refreshes the preview under a stationary pointer and the stance button follows actual availability. See [ADR 0008](decisions/0008-context-cover.md) and [ADR 0002](decisions/0002-lab-navigation.md).
 
@@ -12,11 +29,11 @@
 
 **Graphical checks.** `sh game/tests/run_hud_review.sh` passed seven suites at each of 1152×720, 1920×1080 and 2560×1080 with Compatibility. All six native pointer placements were stable. Verified dimensions for 93 PNGs and inspected the 21 Cover frames. Checked preview labels, shared silhouettes, paused and held Peek, and disabled posture controls. The final 21 cover frames matched the inspected images byte for byte.
 
-**Limits and next action.** Human trackpad playtesting, timing and label readability remain pending. Replacing the single-level board can invalidate an entire route, even if a shorter path becomes available. T-06 performance profiling and T-08 incremental modularization are [backlog items](BACKLOG.md#follow-up-from-cu-005cr). Fractured Trust is context only for CU-006. Review the fixes against the original findings before any merge. No mission implementation.
+**Limits and next action.** Human trackpad playtesting, timing and label readability remain pending. Replacing the single-level board can invalidate an entire route, even if a shorter path becomes available. T-06 performance profiling and T-08 incremental modularization are [backlog items](BACKLOG.md#follow-up-from-cu-005cr). Fractured Trust is context only for CU-006.
 
 ## CU-005C — Contextual cover prototype
 
-**Separate evaluation branch.** The owner approved CU-005R, already committed at `6cf60cb` and `d284bbb` in [PR #11](https://github.com/edner/CrisisUnit/pull/11). The cover prototype starts from that head on `feature/cu-005c-context-cover`. No merge. Commit `3b9ca08` adds explicit wall selection, separate solo and team choices, numbered previews and a temporary observation at a corner. See [ADR 0008](decisions/0008-context-cover.md) and [controls](HUD_SPECIFICATION.md#cover).
+**Prototype history.** The cover prototype grew from CU-005R (`6cf60cb` and `d284bbb`) on `feature/cu-005c-context-cover` and shipped to development with the reliability fixes in [PR #12](https://github.com/edner/CrisisUnit/pull/12). Commit `3b9ca08` adds explicit wall selection, separate solo and team choices, numbered previews and a temporary observation at a corner. See [ADR 0008](decisions/0008-context-cover.md) and [controls](HUD_SPECIFICATION.md#cover).
 
 **Cover and Peek in `34c3b30`.** The [Cover preview](screenshots/cu-005c-cover-preview.png) lists arrival poses without changing any bodies. In Live, the [Peek button or O](screenshots/cu-005c-held-peek.png) starts observation at a corner. Tap for 1.2 s or hold to control the return. At least 1.2 s is required to identify a frontal contact on release. The 0.25 s tap threshold uses the simulation clock. A paused release waits for Resume. The original order references remain valid across selection changes and are discarded on Reset.
 
@@ -32,7 +49,7 @@
 
 ## CU-005R — Agent facing and indoor sight
 
-**Ready for review.** Branch `feature/cu-005r-agent-facing` starts at `5ac5d24` from [PR #10](https://github.com/edner/CrisisUnit/pull/10). Commit `6cf60cb` implements the [facing decision](decisions/0007-agent-facing.md). In the reported case, A2 can [recover C1](screenshots/cu-005r-a2-c1.png) by turning in place across 5.70 unobstructed units. The lab no longer has a distance cutoff. Walls and heading still matter.
+**Integrated through [PR #11](https://github.com/edner/CrisisUnit/pull/11).** Branch `feature/cu-005r-agent-facing` starts at `5ac5d24` from [PR #10](https://github.com/edner/CrisisUnit/pull/10). Commit `6cf60cb` implements the [facing decision](decisions/0007-agent-facing.md). In the reported case, A2 can [recover C1](screenshots/cu-005r-a2-c1.png) by turning in place across 5.70 unobstructed units. The lab no longer has a distance cutoff. Walls and heading still matter.
 
 **Implementation.** Under `game/scripts/world/`, `lab_map.gd`, `lab_session.gd`, `move_route.gd` and `team_knowledge.gd` sample headings and distinguish frontal and peripheral sources. `commands/command_order.gd` and `commands/plan_edit.gd` keep fixed Face points across edits. `command_lab.gd` and the presentation scripts for the HUD, contact panel, overlay, world, order text and timeline implement [F or Face](HUD_SPECIFICATION.md#facing). The scheduler and camera are unchanged.
 
@@ -40,11 +57,11 @@
 
 **Graphical checks.** `sh game/tests/run_hud_review.sh` passed five suites at 1152×720, 1920×1080 and 2560×1080. All six pointer checks were stable. No engine errors in the final runs. Generated 72 frames, inspected the 12 new facing frames and included four examples. The first graphical pass showed a movement hint during Face. The corrected panel and notice both describe turning.
 
-**Limits and next step.** A human trackpad playtest is pending. Review the 120° frontal arc, 30° on each side and 0.4 s manual turn before integration. The current lab has fixed NPCs, no sight overlay and no outdoor distance model or specialist units. CU-006 retains mission objectives, departure and reporting.
+**Limits and next step.** A human trackpad playtest is pending. Check the 120° frontal arc, 30° on each side and 0.4 s manual turn during that playtest. The current lab has fixed NPCs, no sight overlay and no outdoor distance model or specialist units. CU-006 retains mission objectives, departure and reporting.
 
 ## CU-005 — Hybrid perception and NPC communication
 
-**Ready for technical review.** Branch `feature/cu-005-observation-npcs` builds on [PR #9](https://github.com/edner/CrisisUnit/pull/9) integrated at `b370245` and preserves the design commits `2604822` and `a768fcf`. The owner chose automatic detection and reacquisition, with Observe identifying contacts and a frozen last sighting when everyone loses vision. See [ADR 0006](decisions/0006-observation-and-npcs.md), the [scenario](AI_SYSTEM.md) and [HUD controls](HUD_SPECIFICATION.md#contacts).
+**Integrated through [PR #10](https://github.com/edner/CrisisUnit/pull/10).** Branch `feature/cu-005-observation-npcs` builds on [PR #9](https://github.com/edner/CrisisUnit/pull/9) integrated at `b370245` and preserves the design commits `2604822` and `a768fcf`. The owner chose automatic detection and reacquisition, with Observe identifying contacts and a frozen last sighting when everyone loses vision. See [ADR 0006](decisions/0006-observation-and-npcs.md), the [scenario](AI_SYSTEM.md) and [HUD controls](HUD_SPECIFICATION.md#contacts).
 
 **Implementation in `56e7ca1`.** Under `game/scripts/world/`, `npc_state.gd`, `team_knowledge.gd`, `lab_map.gd` and `lab_session.gd` handle seeded responses, public contact reports, wall occlusion, sight updates and conversations. `commands/command_order.gd` and `commands/plan_edit.gd` retain public targets through edits. `command_lab.gd` and the presentation scripts for markers, panel, lab HUD, overlay, world, order text and timeline render the same public identity in Live and Planning. The scheduler remains unchanged.
 
@@ -52,7 +69,7 @@
 
 **Graphical review.** `sh game/tests/run_hud_review.sh` passed four viewport suites at 1152×720, 1920×1080 and 2560×1080 using Compatibility. All six native pointer placements were stable. Generated 60 PNGs and inspected the 15 new contact frames. The panel fits between Team and the timeline. The ghost, disabled Talk and restored public ID are visible. [Five examples](TESTING.md#cu-004r-visual-review) are included.
 
-**Limits and next step.** A human playtest is pending. The original CU-005 used circular sight within 4.5 units, superseded by CU-005R. NPCs remain fixed and non-blocking. Tests move one NPC while hidden to verify the memory boundary. Review the hybrid behavior before integration. CU-006 covers mission objectives, departure and reporting. CU-007 retains the timeline follow-up.
+**Limits and next step.** A human playtest is pending. The original CU-005 used circular sight within 4.5 units, superseded by CU-005R. NPCs remain fixed and non-blocking. Tests move one NPC while hidden to verify the memory boundary. CU-006 covers mission objectives, departure and reporting. CU-007 retains the timeline follow-up.
 
 ## CU-004L — Live Command Mode (integrated)
 
@@ -97,7 +114,7 @@
 
 ## Earlier review and milestone records
 
-The following entries describe their respective commits. The CU-004R2 section above gives the current review and test status.
+The following entries describe their respective commits. See the [development baseline](#development-baseline) for current integration and test results.
 
 ## CU-003R — Independent revalidation (2026-12-27)
 
