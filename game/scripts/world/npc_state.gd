@@ -1,7 +1,8 @@
 class_name NpcState
 extends RefCounted
-## Private scenario state. Only the session and the perception query read it.
-enum State { UNAWARE, CONCERNED, COMMUNICATING, COMPLIANT, RESOLVED }
+## Private scenario state. Only the domain reads these values.
+enum State { UNAWARE, CONCERNED, COMMUNICATING, COMPLIANT, RESOLVED, MOVING, LISTENING, RESTING }
+enum Stimulus { DIALOGUE, QUESTION, OFFER, PRESSURE, DISCONNECT }
 
 var position: Vector2
 var suspect: bool
@@ -9,12 +10,19 @@ var stressed: bool
 var state := State.UNAWARE
 var conversations := 0
 var _previous := State.UNAWARE
+var agitation := 2
+var trust := 1
+var openness := 2
+var stability := 3
 
 
 func _init(point: Vector2, is_suspect: bool, high_stress: bool) -> void:
 	position = point
 	suspect = is_suspect
 	stressed = high_stress
+	if stressed:
+		agitation += 1
+		stability -= 1
 
 
 static func scenario(seed_value: int) -> Array[NpcState]:
@@ -27,24 +35,80 @@ static func scenario(seed_value: int) -> Array[NpcState]:
 	return people
 
 
-func begin() -> void:
+func available() -> bool:
+	return state in [State.UNAWARE, State.CONCERNED, State.MOVING, State.RESTING]
+
+
+func begin(remote := false) -> bool:
+	if not available():
+		return false
 	_previous = state
-	state = State.COMMUNICATING
+	state = State.LISTENING if remote else State.COMMUNICATING
+	return true
 
 
-func interrupt() -> void:
-	if state == State.COMMUNICATING:
-		state = _previous
+func interrupt() -> bool:
+	if state not in [State.COMMUNICATING, State.LISTENING]:
+		return false
+	state = _previous
+	return true
 
 
-func complete() -> void:
+func complete() -> bool:
+	if state != State.COMMUNICATING:
+		return false
 	conversations += 1
 	if suspect and stressed and conversations == 1:
 		state = State.CONCERNED
 	else:
-		state = State.COMPLIANT
-		# The lab resolves an accepted conversation in the same committed batch.
-		state = State.RESOLVED
+		_agree()
+	return true
+
+
+func settle() -> bool:
+	if state != State.LISTENING or trust < 3 or openness < 2 or stability < 2 or agitation > 2:
+		return false
+	_agree()
+	return true
+
+
+func _agree() -> void:
+	# The lab resolves an accepted conversation in the same committed batch.
+	state = State.COMPLIANT
+	state = State.RESOLVED
+
+
+func walk(point: Vector2, arrived: bool) -> bool:
+	if not available() or not point.is_finite():
+		return false
+	position = point
+	state = State.RESTING if arrived else State.MOVING
+	return true
+
+
+func receive(event: Stimulus) -> bool:
+	# Only stimuli actually delivered over the open line affect this person.
+	if state != State.LISTENING:
+		return false
+	match event:
+		Stimulus.DIALOGUE:
+			trust = mini(4, trust + 1)
+			agitation = maxi(0, agitation - 1)
+			openness = mini(4, openness + 1)
+		Stimulus.QUESTION:
+			openness = maxi(0, openness - 1)
+		Stimulus.OFFER:
+			trust = mini(4, trust + 1)
+			stability = mini(4, stability + 1)
+		Stimulus.PRESSURE:
+			agitation = mini(4, agitation + 1)
+			stability = maxi(0, stability - 1)
+		Stimulus.DISCONNECT:
+			openness = maxi(0, openness - 1)
+			interrupt()
+		_:
+			return false
+	return true
 
 
 func reaction(identified: bool) -> String:
@@ -55,6 +119,10 @@ func reaction(identified: bool) -> String:
 			return "Resolved"
 		State.CONCERNED:
 			return "Talk again"
+		State.RESTING:
+			return "Resting" if identified else ""
+		State.MOVING:
+			return "Moving" if identified else ""
 	if not identified:
 		return ""
 	return "Wary" if stressed else "Calm"

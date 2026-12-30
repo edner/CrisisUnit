@@ -12,6 +12,16 @@ States must use icons/text in addition to color. HUD must not reveal unobserved 
 
 ## Interaction modes
 
+### CU-006A external line
+
+The **Mission** readout under Crisis Unit tracks global time. The large badge tracks the command round. A finished round can coexist with a live mission. Press **GO** or **Enter** with an empty plan to start the mission without an order. The first immediate command in Ready also starts time. Planning freezes an active mission even with no orders. Tab alone never resumes it. Use **Resume** or **Space** to continue, or **GO** for new drafts.
+
+Open **Negotiate** with the header button or **I**. Press **Call**, select an approach and press **Send**. The panel shows the current choice even while the buttons are locked. Scroll the timestamped transcript for previous exchanges. **Last impression** reflects only a heard reply. **Unverified** and **Commitment** remain separate from the Contacts panel. **Interrupt** discards a pending reply. **Reconnect** keeps the transcript. Close or I hides the panel without ending the call.
+
+The temporary overlay covers part of the map. The roster, Contacts, action buttons and timeline remain available. Last seen uses mission seconds even before the first order. **Reset** closes the panel, clears its history and restores Keep talking. See [rendered examples](reviews/CU-006A_TECHNICAL_REPORT.md).
+
+### Mode controls
+
 The header shows the interaction mode on its own button, separate from the clock. Press **Tab** or click that button to switch. Holding Tab toggles once. Switching clears an unfinished drag, link picker, destination pick or Face input. Selection, inspected card, submitted orders, routes, progress, dependencies and history remain intact.
 
 - **TACTICAL PLANNING** is the initial and Reset mode. Entering it during execution freezes the clock immediately. Queue actions, link orders and edit drafts or waiting orders on the existing timeline. [Paused planning](screenshots/cu-004l-tactical-pause.png) keeps active routes visible.
@@ -45,7 +55,7 @@ Press **F** or click **Face**, then click a point on the map or a visible contac
 
 The Contacts panel below Team inspects one public contact at a time. A solid amber C label indicates detection, and the focused contact has a ring. Unknown means the team sees a person but has not yet identified the profile. Agent IDs beneath the profile show current sources. An asterisk indicates peripheral sight for that agent. When all sources are peripheral, the panel shows Peripheral and F. Face the contact before using Observe or Talk. Green and Resolved mark a peaceful outcome.
 
-When the last agent loses sight, the same silhouette remains translucent at its last visible pose and position. The label gains a question mark, the ring becomes dashed on focus and Last seen shows the round and time. A ghost cannot be clicked as a contact or addressed with Talk. N can inspect the stored report. A new sighting by any agent replaces it immediately, keeping the public ID and previous identification. No marker exists before first detection.
+When the last agent loses sight, the same silhouette remains translucent at its last visible pose and position. The label gains a question mark, the ring becomes dashed on focus and Last seen shows mission time and the round if one has started. A ghost cannot be clicked as a contact or addressed with Talk. N can inspect the stored report. A new sighting by any agent replaces it immediately, keeping the public ID and previous identification. No marker exists before first detection.
 
 ## Command lab controls
 

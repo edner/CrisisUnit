@@ -86,6 +86,9 @@ func _ready() -> void:
 	hud.timeline.target_changed.connect(_target_changed)
 	hud.timeline.pick_started.connect(_cancel_aim)
 	hud.go.connect(_go)
+	hud.line_panel.call_requested.connect(_line_intent.bind(&"call"))
+	hud.line_panel.interrupt_requested.connect(_line_intent.bind(&"interrupt"))
+	hud.line_panel.send_requested.connect(_send_approach)
 	hud.contact_panel.cycle.connect(_cycle_contact)
 	hud.contact_panel.talk.connect(_talk)
 	hud.toggle_mode.connect(_toggle_mode)
@@ -123,12 +126,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera.home()
 		elif event.keycode == KEY_SPACE:
 			_pause()
-		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER] and session.plan.can_execute():
+		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER] and session.can_go():
 			_go()
 		elif event.is_command_or_control_pressed() or event.alt_pressed:
 			return
 		elif event.keycode == KEY_R and event.shift_pressed:
 			_reset()
+		elif event.keycode == KEY_I:
+			hud.toggle_line()
 		elif event.keycode == KEY_N:
 			_cycle_contact()
 		elif event.keycode == KEY_V:
@@ -619,8 +624,25 @@ func _submitted(error: String) -> void:
 	_refresh(error)
 
 
+func _line_intent(intent: StringName) -> void:
+	if intent == &"call":
+		session.crisis.line.contact()
+	else:
+		session.crisis.line.interrupt()
+	_refresh_line()
+
+
+func _send_approach(approach: int) -> void:
+	session.crisis.line.send(approach)
+	_refresh_line()
+
+
+func _refresh_line() -> void:
+	hud.line_panel.display(session.crisis.line.report())
+
+
 func _go() -> void:
-	if not session.plan.execute():
+	if not session.go():
 		_refresh("Cannot start this plan.")
 		return
 	_next = Order.Options.new()
@@ -634,8 +656,8 @@ func _set_mode(next: Mode) -> void:
 	# A button release from the previous mode is never a new command.
 	_drag_button = MOUSE_BUTTON_NONE
 	overlay.marquee = Rect2()
-	if mode == Mode.TACTICAL_PLANNING and session.plan.running:
-		session.plan.paused = true
+	if mode == Mode.TACTICAL_PLANNING:
+		session.pause_mission()
 
 
 func _toggle_mode() -> void:
@@ -644,19 +666,21 @@ func _toggle_mode() -> void:
 
 
 func _pause() -> void:
-	if session.plan.running:
-		if session.plan.paused:
-			_set_mode(Mode.LIVE_COMMAND)
-			session.plan.paused = false
-		else:
-			_set_mode(Mode.TACTICAL_PLANNING)
-		_refresh()
+	if session.clock.paused and not session.plan.can_execute():
+		session.resume_mission()
+		_set_mode(Mode.LIVE_COMMAND)
+	elif session.clock.active:
+		_set_mode(Mode.TACTICAL_PLANNING)
+	else:
+		return
+	_refresh()
 
 
 func _reset() -> void:
 	_key_peeks.clear()
 	_mouse_peeks.clear()
 	session.reset()
+	hud.line_panel.reset()
 	_pick_low = false
 	_group_line = false
 	contact_id = -1
@@ -671,11 +695,14 @@ func _on_order_changed(_id: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if session.plan.running and not session.plan.paused:
+	if session.clock.active:
+		var revision := session.crisis.line.revision
 		session.advance(delta)
 		if _orders_changed:
 			_refresh()
 		else:
+			if revision != session.crisis.line.revision:
+				_refresh_line()
 			_sync_units()
 			hud.update_clock(session.plan)
 
@@ -707,6 +734,7 @@ func _sync_contacts() -> void:
 
 func _refresh(message: String = "") -> void:
 	_orders_changed = false
+	_refresh_line()
 	_sync_units()
 	overlay.selection = selection
 	var live := mode == Mode.LIVE_COMMAND

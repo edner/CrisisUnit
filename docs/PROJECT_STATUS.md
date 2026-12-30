@@ -1,4 +1,14 @@
-# Shared status — 2026-12-29
+# Shared status — 2026-12-30
+
+## CU-006A — Crisis simulation, negotiation and dynamic NPC behavior
+
+**Ready for review** on `feature/cu-006a-crisis-simulation` against `develop/holiday-foundation`. Remote baseline verified at `4faec8563a206222a208c7bff3530a9998de5880`. Implementation [460e4f4](https://github.com/edner/CrisisUnit/commit/460e4f42f0a46460c133e2f3c5e5418651cba231) has game tree `ccb7f0e211c898b11808227d3809f4aed6c19ded`.
+
+**Behavior and files.** Under game/scripts, command_plan and the new crisis/ modules drive global time, an autonomous walker and a seeded external line. The world adapter, NPC state and team knowledge preserve local Talk and last sightings. The controller, lab HUD, contact panel and negotiation panel expose [GO without orders and Negotiate](HUD_SPECIFICATION.md#cu-006a-external-line). [ADR 0009](decisions/0009-mission-clock-and-negotiation.md) records ownership. The [mission brief](missions/001_FRACTURED_TRUST.md), design, AI, architecture, controls, roadmap and backlog separate the lab exercise from CU-006B–E.
+
+**Evidence.** Both test runners include the new crisis viewport suite. The headless runner also includes the domain suite. The audit folder adds a contact profiler. Import, 22 suites, 400 seeds × four scheduler steps, 96 crisis replays and ten-frame smoke passed in the worktree and a clean archive. All 24 graphical runs passed. The [technical report](reviews/CU-006A_TECHNICAL_REPORT.md) links the screenshots and describes T-06 timings, T-08 guards and failed checks corrected during development.
+
+**Limits and next task.** One moving civilian, one independent exercise voice, one floor and a provisional overlay. No human trackpad playtest, Windows validation or export. Review this branch before CU-006B, the residence, doors and multiple floors. The following baseline entries describe earlier commits.
 
 ## Development baseline
 
@@ -15,7 +25,7 @@ Each destination was an ancestor of its incoming head. All four merges retained 
 
 **Verification on develop.** Import, 20 headless suites, the ten-frame launch and 21 graphical suite runs passed. The scheduler produced identical traces for 400 seeds at four step sizes with zero violations. All 70 paired cover replays passed.
 
-**Next review.** Human trackpad testing and Windows export validation remain pending. The lab uses one level and stationary NPCs. T-06 and T-08 remain [follow-ups](BACKLOG.md#follow-up-from-cu-005cr). [PR #1](https://github.com/edner/CrisisUnit/pull/1) remains open against `main`. CU-006 (Fractured Trust) awaits separate authorization.
+**At consolidation.** The lab had one level and stationary NPCs. T-06 and T-08 were recorded as [follow-ups](BACKLOG.md#follow-up-from-cu-005cr). Human trackpad testing and Windows export validation were pending.
 
 ## CU-005CR — Contextual Cover Reliability
 

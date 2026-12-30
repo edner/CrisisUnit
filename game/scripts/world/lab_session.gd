@@ -7,6 +7,7 @@ const Order = preload("res://scripts/commands/command_order.gd")
 const Edit = preload("res://scripts/commands/plan_edit.gd")
 const Groups = preload("res://scripts/commands/agent_groups.gd")
 const Npc = preload("res://scripts/world/npc_state.gd")
+const Crisis = preload("res://scripts/crisis/lab_crisis.gd")
 const Knowledge = preload("res://scripts/world/team_knowledge.gd")
 const TALK := &"Communicate"
 const FACE := &"Face"
@@ -23,6 +24,9 @@ const OFFSETS: Array[Vector2] = [
 signal map_changed(board: LabMap)
 
 var plan := Plan.new()
+var clock := Plan.Clock.new()
+var crisis: Crisis
+var _talk_orders: Dictionary[int, int] = {}
 var groups := Groups.new(LabMap.SPAWNS.size())
 var map := LabMap.new():
 	set(value):
@@ -70,6 +74,8 @@ var _seed: int
 
 func _init(seed_value := 5) -> void:
 	_seed = seed_value
+	plan.mission = clock
+	clock.on_tick = _tick_crisis
 	plan.start_check = _start_problem
 	plan.execution_check = _execution_problem
 	plan.sample_world = _sample_world
@@ -100,9 +106,16 @@ func _on_clear() -> void:
 	var west := Vector2(-1, -2).normalized()
 	_headings = [west, west, Vector2.RIGHT, Vector2.RIGHT]
 	_people = Npc.scenario(_seed)
+	crisis = Crisis.new(_seed, _people[2], clock)
+	_talk_orders.clear()
 	_knowledge = Knowledge.new()
 	_present()
 	_perceive()
+
+
+func _tick_crisis(tick: int) -> void:
+	if crisis.step(tick, map):
+		_perceive()
 
 
 func committed_position(actor: int) -> Vector2:
@@ -130,14 +143,14 @@ func _perceive(observers: Array[int] = []) -> void:
 	var eyes := _positions if _peeks.is_empty() else _positions.duplicate()
 	for actor: int in _peeks:
 		eyes[actor] += lean(actor)
-	_knowledge.sample(map, eyes, _headings, _people, plan.round_id, plan.elapsed, observers)
+	_knowledge.sample(map, eyes, _headings, _people, plan.round_id, plan.elapsed, observers, clock.elapsed)
 
 
 func _can_reach(actor: int, contact_id: int) -> bool:
 	if not _knowledge.faces(contact_id, actor):
 		return false
 	var npc := _people[_knowledge.subject(contact_id)]
-	return npc.state != Npc.State.RESOLVED and map.sight(
+	return (npc.available() or npc.state == Npc.State.COMMUNICATING) and map.sight(
 			_positions[actor], _headings[actor], npc.position) == LabMap.Sight.FRONT
 
 
@@ -151,9 +164,8 @@ func talk_conflict(actors: Array[int], contact_id: int, live: bool) -> String:
 		return "Peripheral view • Press F and face C%d first." % contact_id
 	if not _can_reach(actors[0], contact_id):
 		return "Select a visible, unresolved contact seen by this agent."
-	for order: Order in plan.orders:
-		if order.pending() and order.action == TALK and order.contact_id == contact_id:
-			return "Contact C%d already reserved by #%d." % [contact_id, order.id + 1]
+	if _talk_orders.has(contact_id):
+		return "Contact C%d already reserved by #%d." % [contact_id, _talk_orders[contact_id] + 1]
 	return ""
 
 
@@ -248,7 +260,7 @@ func posture_conflict(actors: Array[int]) -> String:
 	# Stance is an instantaneous setting for idle agents, independent of route time.
 	if actors.is_empty() or not groups.valid_members(actors):
 		return "Select agents first."
-	if plan.paused:
+	if plan.paused or clock.paused:
 		return "Paused • Resume or set the posture in a Cover preview."
 	for actor: int in actors:
 		if plan.first_pending(actor) >= 0:
@@ -336,10 +348,10 @@ func live_conflict(actors: Array[int], action: StringName = &"Move") -> String:
 		return "Select an agent first."
 	if not groups.valid_members(actors):
 		return "Invalid selection."
-	if plan.paused:
-		return "Paused • Resume explicitly before issuing live commands."
 	if plan.can_execute():
 		return "Plan pending • Press GO to start or Tab to edit."
+	if plan.paused or clock.paused:
+		return "Paused • Resume explicitly before issuing live commands."
 	if not plan.can_dispatch():
 		return "Waiting for the current command batch."
 	for actor: int in actors:
@@ -491,7 +503,7 @@ func _prepare_edit(draft: Edit) -> bool:
 	# polyline and start time intact. Its endpoint anchors subsequent moves.
 	var staged: Dictionary[int, MoveRoute] = {}
 	# Pending orders are the reservation ledger, including paused insertions.
-	var reserved: Array[int] = []
+	var reserved: Dictionary[int, int] = {}
 	for actor: int in draft.queues:
 		if actor >= _positions.size():
 			return false
@@ -510,7 +522,7 @@ func _prepare_edit(draft: Edit) -> bool:
 					return false
 				if id >= plan.orders.size() and not _can_reach(actor, order.contact_id):
 					return false
-				reserved.append(order.contact_id)
+				reserved[order.contact_id] = id
 			if order.action not in [&"Move", COVER]:
 				continue
 			if not _targets.has(id) and not routes.has(id):
@@ -557,6 +569,7 @@ func _prepare_edit(draft: Edit) -> bool:
 	# exact redirect time before discarding their original polylines.
 	for id: int in draft.redirected:
 		_commit_pose(plan.orders[id], plan.elapsed)
+	_talk_orders = reserved
 	routes = staged
 	return true
 
@@ -586,6 +599,35 @@ func _display_time(order: Order) -> float:
 		var prior := floorf(arrival * Plan.CHECK_HZ) / Plan.CHECK_HZ
 		return minf(plan.elapsed, maxf(prior, order.since))
 	return plan.elapsed
+
+
+func can_go() -> bool:
+	return plan.can_execute() or (not plan.running and not clock.active)
+
+
+func go() -> bool:
+	if plan.can_execute():
+		return plan.execute()
+	if plan.running or clock.active:
+		return false
+	clock.resume()
+	return true
+
+
+func pause_mission() -> void:
+	if plan.running:
+		plan.paused = true
+	elif clock.started:
+		clock.paused = true
+
+
+func resume_mission() -> void:
+	if not clock.paused or plan.can_execute():
+		return
+	if plan.running:
+		plan.paused = false
+	else:
+		clock.resume()
 
 
 func advance(delta: float) -> void:
@@ -717,6 +759,8 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 	for event: Plan.Event in batch:
 		var id := event.order_id
 		var order := plan.orders[id]
+		if order.action == TALK and not order.pending() and _talk_orders.get(order.contact_id) == id:
+			_talk_orders.erase(order.contact_id)
 		if order.since < 0:
 			# An aborted waiting Move owns a preview, even before departure.
 			routes.erase(id)

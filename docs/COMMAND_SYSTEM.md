@@ -1,5 +1,14 @@
 # Sistema de comandos
 
+## CU-006A — Tempo de missão
+
+A [ADR 0009](decisions/0009-mission-clock-and-negotiation.md) estende a execução sem filas. A cena chama somente `session.advance(delta)`. O plano consome o delta, mantém `plan.elapsed` relativo à rodada e avança `session.clock.elapsed` inclusive quando as ordens terminam antes do fim do quadro. O perfil autônomo e a negociação recebem índices inteiros no mesmo fluxo. O scheduler isolado continua disponível sem relógio de missão.
+
+- `session.go()` executa rascunhos ou inicia a missão sem ordens. Uma primeira ação imediata em Ready também ativa a missão. `pause_mission()` congela a rodada e a crise. `resume_mission()` retoma se não houver rascunhos aguardando GO. Uma rodada encerrada continua encerrada.
+- `session.crisis.line.contact()`, `send(approach)` e `interrupt()` devolvem a aceitação da intenção. `report()` devolve uma cópia pública. Para reconectar, use `contact()` depois de interrupção ou perda. As ações não criam ordens, não reservam agentes e não dependem da seleção.
+- `Talk` continua local e ocupa a fila de um agente. O índice de reservas é publicado com as rotas após validação e liberado no término, cancelamento, falha ou remoção. `control_state` conserva o contrato de transferência de controle e consulta apenas filas pendentes.
+- `session.reset()` reinicia os dois tempos, a mesma semente, a linha, o histórico e as descobertas iniciais. A geometria de teste instalada continua a mesma.
+
 ## CU-005C — Cover
 
 `session.preview_cover(actors, point, live, alternate, low_first)` devolve os destinos, os papéis e o eventual parceiro (`joining`) ou um impedimento. `session.take_cover(actors, point, live, alternate, options, low_first)` recalcula a distribuição e submete o lote. Para um agente, `alternate` escolhe Low. Para um grupo, escolhe Line e `low_first` inverte as alturas da frente em qualquer formação. Live exige todos livres. No planejamento, tempo, dependências, B, GO e pausa seguem o contrato existente. Para mudar a parede de uma ordem pendente, remova-a e escolha a nova posição.
@@ -101,7 +110,7 @@ O inspetor usa o ID da ordem, mesmo quando o jogador seleciona outra equipe. As 
 2. Uma `options.condition` nomeada exige sinal verdadeiro. A barreira inteira começa a esperar quando todos os integrantes satisfazem os pré-requisitos e atrasos. Cada condição usa esse mesmo instante mais seu `options.timeout`. Se o sinal estiver falso ao atingir ou ultrapassar o prazo, a ordem falha. Alternar o sinal mantém o prazo. Editar outra fila preserva a espera já armada. Uma barreira desfeita ou que perdeu a elegibilidade após uma revisão volta a aguardar a prontidão do grupo. O padrão é 10 s. A pausa congela o prazo e o movimento.
 3. As ordens de um ponto de sincronização passam juntas para `ACTIVE` quando todas estão prontas e o mundo aceita todas as rotas. Cada uma termina conforme sua duração. Para esperar a conclusão de várias ordens, use `options.dependencies` com os IDs de todas elas.
 4. Uma falha gera `FAILED` com motivo. Um cancelamento gera `CANCELLED`. Os dependentes diretos e transitivos são cancelados, inclusive ordens seguintes do mesmo agente. Antes da partida conjunta, isso abrange os demais participantes da barreira. Depois da partida, os pares independentes continuam.
-5. O relógio para quando as filas esvaziam. Reset limpa ordens, eventos, condições, rotas, subgrupos e posições.
+5. O relógio relativo da rodada para quando as filas esvaziam. Em Live, a missão continua. Reset limpa ordens, eventos, condições, rotas, subgrupos e posições.
 
 ## Tempo e notificações
 

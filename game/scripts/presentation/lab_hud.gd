@@ -22,12 +22,15 @@ const Layout = preload("res://scripts/world/cover_layout.gd")
 const Ui = preload("res://scripts/presentation/lab_ui.gd")
 const OrderText = preload("res://scripts/presentation/order_text.gd")
 const Timeline = preload("res://scripts/presentation/order_timeline.gd")
+const LinePanel = preload("res://scripts/presentation/negotiation_panel.gd")
 const ContactPanel = preload("res://scripts/presentation/contact_panel.gd")
 
 enum ObserveMode { NORMAL, PEEK, HELD }
 
 var timeline := Timeline.new()
 var contact_panel := ContactPanel.new()
+var line_panel := LinePanel.new()
+var _mission: Label
 var _live := false
 var _mode: Button
 var _action_label: Label
@@ -55,14 +58,26 @@ func _ready() -> void:
 	add_child(contact_panel)
 	_commands()
 	_dock()
+	add_child(line_panel)
+	line_panel.hide()
+
+
+func toggle_line() -> void:
+	line_panel.visible = not line_panel.visible
 
 
 func _header() -> void:
 	var bar := _panel(Control.PRESET_TOP_WIDE, Vector2.ZERO, Vector2(0, Ui.HEADER))
 	var row := HBoxContainer.new()
 	bar.add_child(row)
-	row.add_theme_constant_override("separation", 12)
-	Ui.label(row, "CRISIS UNIT", 20, Ui.CYAN)
+	row.add_theme_constant_override("separation", 8)
+	var title := VBoxContainer.new()
+	title.add_theme_constant_override("separation", 0)
+	row.add_child(title)
+	Ui.label(title, "CRISIS UNIT", 16, Ui.CYAN)
+	_mission = Ui.label(title, "", 13, Ui.MUTED)
+	_mission.custom_minimum_size.x = 172
+	Ui.button(row, "Negotiate   I", toggle_line, "I   External line", true)
 	Ui.spacer(row)
 	_mode = Ui.button(row, "", toggle_mode.emit, "Tab   Switch modes without starting or resuming orders")
 	_mode.custom_minimum_size.x = 250
@@ -70,7 +85,7 @@ func _header() -> void:
 	_status = Ui.label(row, "", 16)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.custom_minimum_size.x = 215
-	_go = Ui.button(row, "GO", go.emit, "Enter   Start all drafts")
+	_go = Ui.button(row, "GO", go.emit, "Enter   Start mission and any drafts")
 	_go.custom_minimum_size.x = 78
 	_go.add_theme_stylebox_override("normal", Ui.style(Ui.CYAN))
 	_go.add_theme_color_override("font_color", Ui.NAVY)
@@ -216,15 +231,19 @@ func update_clock(plan: Plan) -> void:
 
 
 func _update_status(plan: Plan) -> void:
+	var phase := "LIVE" if plan.mission.active else ("PAUSED" if plan.mission.paused else "READY")
+	_mission.text = "Mission   %s   %05.1f s" % [phase, plan.mission.elapsed]
+	_mission.tooltip_text = "Mission time · The other clock tracks the command round."
+	_mission.add_theme_color_override("font_color", Ui.GREEN if plan.mission.active else Ui.AMBER)
 	var state := "PLANNING" if not _live else ("DRAFT" if plan.can_execute() else "READY")
 	var icon := "◇"
 	var color := Ui.MUTED
 	if plan.running:
-		state = "PAUSED" if plan.paused else "RUNNING"
+		state = "R%d %s" % [plan.round_id, "PAUSED" if plan.paused else "RUNNING"]
 		icon = "Ⅱ" if plan.paused else "▶"
 		color = Ui.AMBER if plan.paused else Ui.CYAN
-	elif not plan.orders.is_empty() and not plan.can_execute():
-		state = "FINISHED"
+	elif plan.round_id > 0 and not plan.can_execute():
+		state = "R%d FINISHED" % plan.round_id
 		icon = "✓"
 		color = Ui.GREEN
 	if _phase != state:
@@ -310,15 +329,15 @@ func refresh(plan: Plan, selection: Array[int], message: String, options: Order.
 			_live_help.text = "Peeking at corner.\nRelease to return."
 		elif peek and not observe.disabled:
 			_live_help.text = "O   Peek at corner\nTap for 1.2 s or hold\nuntil release."
-	_go.disabled = not plan.can_execute()
-	_pause.disabled = not plan.running
-	_pause.text = "Resume" if plan.paused else "Pause"
+	_go.disabled = plan.running or (plan.mission.active and not plan.can_execute())
+	_pause.disabled = not plan.mission.started or plan.can_execute()
+	_pause.text = "Resume" if plan.mission.paused else "Pause"
 	_sync.disabled = live or not plan.can_plan() or selection.size() < 2
 	_release.disabled = not plan.running or (live and plan.paused)
 
 
 func _live_hint(plan: Plan, selection: Array[int]) -> String:
-	if plan.paused:
+	if plan.mission.paused and not plan.can_execute():
 		return "Clock paused.\nResume to continue.\n\nTab   Edit orders"
 	if plan.can_execute():
 		return "Drafts pending.\nGO   Start plan\n\nTab   Edit orders"

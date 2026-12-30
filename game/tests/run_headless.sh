@@ -50,4 +50,6 @@ run_suite test_facing_hud 'Facing HUD'
 run_suite test_cover 'Cover'
 run_suite test_cover_hud 'Cover HUD'
 run_suite test_cover_reliability 'Cover reliability'
+run_suite test_crisis 'Crisis'
+run_suite test_crisis_hud 'Crisis HUD'
 run_godot --quit-after 10

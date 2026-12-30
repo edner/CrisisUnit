@@ -13,6 +13,7 @@ class Report:
 	var frontal_sources: Array[int] = []
 	var round_id: int
 	var seen_at: float
+	var mission_at: float
 	var role := ""
 	var reaction := ""
 	var confidence: Confidence:
@@ -31,6 +32,7 @@ class Report:
 		result.frontal_sources = frontal_sources.duplicate()
 		result.round_id = round_id
 		result.seen_at = seen_at
+		result.mission_at = mission_at
 		result.role = role
 		result.reaction = reaction
 		return result
@@ -63,7 +65,7 @@ func faces(id: int, actor: int) -> bool:
 
 
 func sample(board: Board, agents: Array[Vector2], headings: Array[Vector2], people: Array[Npc],
-		round_id: int, at: float, observers: Array[int] = []) -> void:
+		round_id: int, at: float, observers: Array[int] = [], mission_at := 0.0) -> void:
 	for index: int in range(people.size()):
 		var npc := people[index]
 		var sources: Array[int] = []
@@ -92,6 +94,7 @@ func sample(board: Board, agents: Array[Vector2], headings: Array[Vector2], peop
 		item.frontal_sources = frontal
 		item.round_id = round_id
 		item.seen_at = at
+		item.mission_at = mission_at
 		for actor: int in observers:
 			if frontal.has(actor):
 				item.role = "Suspect" if npc.suspect else "Civilian"

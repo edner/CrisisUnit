@@ -1,5 +1,5 @@
 # Testing
-Run the import, twenty headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, 22 headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -12,6 +12,23 @@ The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messag
 The suites cover the original scheduler contract, the command graph, world routing and input through the viewport. The graph suite checks FIFO exclusivity, independent progress, joins and barriers, cycle rejection, deadlines, failure propagation, selective cancellation and matching event sequences across frame sizes. The world suite covers reservation rules, group edits, route failure and replanning from an interrupted position.
 
 The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
+
+## CU-006A
+
+Run from the repository root. Set GODOT_BIN to the standard Godot 4.8 executable. The graphical runner opens actual windows and writes into an ignored folder under build. The last command is a diagnostic and has no timing threshold.
+
+```sh
+export GODOT_BIN="/absolute/path/to/Godot"
+sh game/tests/run_headless.sh
+sh game/tests/run_hud_review.sh
+"$GODOT_BIN" --headless --path game --script res://tests/audit/profile_contacts.gd
+```
+
+The [domain suite](../game/tests/test_crisis.gd) checks idle advances, fractional starts, a frame spanning the end of a round, pause while idle and during movement, synchronized orders, concurrent Talk, interruption, silence, reconnect, stale effects, terminal guards, Reset from a listener, moving ghosts and public report copies. Replays compare the same timestamped inputs across 16 seeds and six step sizes, including a step longer than the exercise. The [viewport suite](../game/tests/test_crisis_hud.gd) tests keyboard and pointer control, selected approach, commitments, scrolling area, selection, timeline, public memory and Reset at the three established sizes.
+
+On macOS with standard Godot 4.8, the worktree and clean game archive of `460e4f4` both passed import, all 22 suites, the 400-seed scheduler audit at four steps and the ten-frame launch. The worktree also passed 24 graphical runs. See the [technical report](reviews/CU-006A_TECHNICAL_REPORT.md) for measurements, initial failures, corrections and four rendered examples.
+
+**Manual follow-up**. Start with GO and no orders. Open Negotiate with I and click Call. Send Keep talking, pause with Tab while waiting and verify that toggling back leaves both clocks frozen. Resume, request information, then offer assistance. Check the claim against Contacts. Try Interrupt and Reconnect during a pending reply. Close the panel and watch C1 leave sight and return. Reset, start the line alongside synchronized Moves and compare the two clocks when the agents stop. Repeat Seek agreement alone to check that refusal remains possible. Record human feedback separately.
 
 ## Development integration
 
