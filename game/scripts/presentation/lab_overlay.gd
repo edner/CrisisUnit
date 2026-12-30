@@ -151,7 +151,7 @@ func pick_feature(screen: Vector2) -> int:
 
 func contact_point(item: Report) -> Vector2:
 	# The escort shares one logical cell. Separate silhouettes only in the cutaway.
-	if item.visible and item.assisted:
+	if item.visible:
 		for actor: int in item.sources:
 			if session.committed_position(actor) == item.position:
 				return item.position + Vector2(0.45, -0.45)
@@ -165,7 +165,7 @@ func _draw_features() -> void:
 		if session.level_of(actor) == level:
 			occupied.append(_tag(actor).expand(_screen(display_point(actor))).grow(5))
 	for item: Report in contacts:
-		if item.level == level and not item.evacuated:
+		if item.level == level and not item.safe:
 			occupied.append(Rect2(_screen(contact_point(item), 1.04), Vector2.ZERO).expand(_screen(contact_point(item))).grow(12))
 	var ids := session.house.layout.on_floor(level)
 	ids.append(-1)
@@ -192,7 +192,7 @@ func _draw_features() -> void:
 
 func pick_contact(screen: Vector2) -> int:
 	for item: Report in contacts:
-		if item.level != level or item.evacuated:
+		if item.level != level or item.safe:
 			continue
 		if item.visible and contact_tags.has(item.id) and contact_tags[item.id].has_point(screen):
 			return item.id
@@ -212,12 +212,12 @@ func _draw_contacts() -> void:
 			area = area.grow_side(SIDE_LEFT, 18)
 		occupied.append(area.expand(_screen(point)).grow(2))
 	for item: Report in contacts:
-		if item.level != level or item.evacuated:
+		if item.level != level or item.safe:
 			continue
 		var head := _screen(contact_point(item), 1.04)
 		occupied.append(Rect2(head - Vector2(8, 0), Vector2(16, 1)).expand(_screen(contact_point(item))))
 	for item: Report in contacts:
-		if item.level != level or item.evacuated:
+		if item.level != level or item.safe:
 			continue
 		var head := _screen(contact_point(item), 1.04)
 		var tag := Rect2((head - Vector2(17, 25)).round(), Vector2(34, 19))

@@ -110,8 +110,22 @@ func enqueue(actor: int, action: StringName, duration: float, options: Order.Opt
 	return id
 
 
+func close_mission() -> bool:
+	# One terminal batch releases all reservations. Reset from a listener still wins.
+	if _busy or not mission or not mission.started or mission.finished:
+		return false
+	_busy = true
+	mission.finished = true
+	for order: Order in orders:
+		if order.pending():
+			_finish(order, State.CANCELLED, "Mission ended")
+	_flush()
+	_busy = false
+	return mission.finished
+
+
 func can_plan() -> bool:
-	return not _busy and (not running or paused)
+	return not _busy and (not mission or not mission.finished) and (not running or paused)
 
 
 func can_edit_timing(id: int) -> bool:
@@ -173,7 +187,7 @@ func control_state(actor: int) -> ControlState:
 
 
 func can_dispatch() -> bool:
-	return not _busy and not paused and (not mission or not mission.paused) and (running or _queues.is_empty())
+	return not _busy and not paused and (not mission or (not mission.paused and not mission.finished)) and (running or _queues.is_empty())
 
 
 func accepts_live(actor: int, action: StringName) -> bool:
@@ -266,7 +280,7 @@ func _valid_id(id: int) -> bool:
 
 
 func set_condition(key: StringName, value: bool) -> bool:
-	if key.is_empty() or (_busy and (not _dispatching or not running)):
+	if (mission and mission.finished) or key.is_empty() or (_busy and (not _dispatching or not running)):
 		return false
 	if _dispatching:
 		_requests.append(_set_condition.bind(key, value))

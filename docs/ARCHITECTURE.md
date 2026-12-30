@@ -1,4 +1,11 @@
 # Architecture
+
+## CU-006D · Mission evidence and outcomes
+
+[ADR 0012](decisions/0012-mission-outcomes.md) defines the run boundary. Under `game/scripts/mission/`, MissionEvents keeps idempotent records in independent public and private instances. MissionObjectives reduces named evidence using ordered rules from ExerciseGoals. MissionRun adapts facts from team reports, committed local orders, the line, support and private deterioration. MissionOutcome applies weights and severity ceilings once. LabSession exposes detached objectives, events and final report. CommandPlan cancels outstanding work in one terminal batch and MissionClock rejects further advances until Reset.
+
+CoverCoordinator owns corner occupancy, posture and preview checks. LabSession retains staging, route publication and committed poses. HudCoordinator updates units, contacts and command feedback. ResidenceControls owns floor projection, panel coordination and feature intent dispatch. ObjectiveTracker and MissionDebrief receive detached public data. The playable House enables the controlled family exercise. The original dual-casualty configuration remains available to domain tests.
+
 Godot 4.8 standard + typed GDScript; Compatibility renderer for early performance and portability; no .NET or provider-specific dependencies. 3D orthographic; Blender for original meshes; Git LFS binary sources. Upgrade engine only via ADR and regression.
 ## Current
 `game/scenes/command_lab.tscn` loads `scripts/command_lab.gd`, which handles input, selection, interaction mode and wiring. Both modes share one scheduler and one world adapter. [ADR 0005](decisions/0005-live-command.md) describes atomic live submissions, explicit GO and Resume, and the ownership checks for a future RTS/FPS handoff. The remaining modules live under `game/scripts/`.

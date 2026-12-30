@@ -1,4 +1,11 @@
 # Game design — Crisis Unit: Tactical Command
+
+## CU-006D · Preservar vidas no exercício House
+
+O treino tem quatro frentes. Proteger a criança, esclarecer a situação da esposa, atender e evacuar a pessoa ferida e resolver a crise. Assistência e entrega têm objetivos independentes. As posições são de teste. O jogador pode conversar enquanto outros agentes se deslocam. Receber uma promessa não garante a segurança de ninguém. Confirmar saúde, identidade e cooperação permite proteger uma pessoa sem consumir o apoio destinado a um ferido.
+
+O jogador pode prosseguir mesmo depois de uma perda. **Complete mission** exige todos os objetivos essenciais. **End early** pede confirmação e preserva o que ficou pendente. A [ADR 0012](decisions/0012-mission-outcomes.md) documenta os seis desfechos, a política de divulgação e os pesos provisórios. O relógio contextualiza as consequências e não concede bônus de velocidade.
+
 ## Visão
 IP original de estratégia tática em tempo real com câmera 3D ortográfica. Comandar uma crise, não acumular eliminações. Inspirado no gênero de jogos táticos clássicos sem copiar marca, interface, missões, personagens, níveis, música ou arte. O README e os mockups são referências conceituais, não compromisso de escopo.
 ## Pilares

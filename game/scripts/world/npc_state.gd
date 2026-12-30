@@ -8,6 +8,7 @@ var care := Care.new()
 
 var level := 0
 var position: Vector2
+var identity := ""
 var suspect: bool
 var stressed: bool
 var state := State.UNAWARE
@@ -40,6 +41,10 @@ static func scenario(seed_value: int) -> Array[NpcState]:
 
 func available() -> bool:
 	return state in [State.UNAWARE, State.CONCERNED, State.MOVING, State.RESTING]
+
+
+func cooperative_civilian() -> bool:
+	return not suspect and state == State.RESOLVED
 
 
 func deceased() -> bool:

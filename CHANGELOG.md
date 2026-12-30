@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — CU-006D · Mission outcomes
+
+- Separated cover, HUD and residence coordination. Interrupted escorts preserve public doorway occupancy.
+- Added healthy civilian protection alongside medical evacuation in a controlled House exercise.
+- Added evidence-based objectives, independent histories, six outcomes, a weighted evaluation and a frozen report. See [ADR 0012](docs/decisions/0012-mission-outcomes.md) and the [technical report](docs/reviews/CU-006D_TECHNICAL_REPORT.md).
+
 ## Unreleased — CU-006C consolidation • 2026-12-30
 
 - Merged [#18](https://github.com/edner/CrisisUnit/pull/18) into the medical feature at `9e0da89`, then [#17](https://github.com/edner/CrisisUnit/pull/17) into `develop/holiday-foundation` at `44899f5` after independent GO and owner approval.

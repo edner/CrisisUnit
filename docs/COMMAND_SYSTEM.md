@@ -1,5 +1,11 @@
 # Sistema de comandos
 
+## CU-006D · Proteção, cancelamento e encerramento
+
+Em House, `care_conflict` compara a equipe, os relatos e o plano candidato. Para um civil, Observe confirma identidade, Assess confirma Healthy e Talk confirma cooperação. Com os três fatos, Escort permite proteção na área segura. A ordem usa a mesma seleção de destino e revalidação física da escolta médica. A entrega Evacuate permanece exclusiva para pessoas assistidas. Cancelar a escolta dentro de uma porta preserva a posição. Close respeita a última ocupação confirmada dessa interrupção. Retome Escort para liberar a passagem.
+
+`session.objectives()`, `mission_events()` e `mission_report()` retornam cópias. Em missão iniciada, `end_mission()` exige os essenciais resolvidos. `end_mission(true)` representa o pedido explícito de encerramento antecipado, inclusive em pausa. Pedidos durante a publicação de um lote são recusados. O encerramento cancela as filas e libera reservas pelo mecanismo normal de transições. Só Reset inicia nova execução. Ver [ADR 0012](decisions/0012-mission-outcomes.md).
+
 ## CU-006C — Assistência e evacuação
 
 Use `session.care(actors, action, contact_id, live, options)` com um agente. `care_conflict` explica a indisponibilidade usando o relato público. Talk e as quatro ações disputam uma reserva por ID desde o rascunho. Aguarde a conclusão de cada etapa para ordenar a seguinte. Cada uma aceita fila, dependências, condição, atraso, sincronização e edição em pausa. Em execução, o agente precisa manter visão frontal, o mesmo andar e distância de até 1,25 unidade. O scheduler revalida a ordem inclusive no término.

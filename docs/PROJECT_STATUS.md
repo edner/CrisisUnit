@@ -1,5 +1,15 @@
 # Shared status — 2026-12-30
 
+## CU-006D — Mission Objectives, Consequences & Evaluation
+
+**Ready for independent review.** Branch `feature/cu-006d-mission-outcomes` from `f04244e` on `develop/holiday-foundation`. Verified #18 and #17 with the reviewed tree. [Technical report](reviews/CU-006D_TECHNICAL_REPORT.md) · [ADR 0012](decisions/0012-mission-outcomes.md) · [Testing](TESTING.md#cu-006d).
+
+**Implementation.** `8e07832` and `1d92d03` extract cover, HUD and residence coordination. `6c0e807` updates care, public knowledge, interrupted doorway checks and markers. `cc97d28` adds game/scripts/mission, clock and scheduler closure, crisis events and the House exercise. `489b6e6` adds the tracker and debrief in presentation, controller wiring, both runner updates and final test coverage. The three new suites are test_protection, test_mission and test_mission_hud.
+
+**Results.** Godot 4.8 Stable Standard on macOS. Base 30/30. Each extraction passed 30 headless and 30 graphical runs, with 135 identical frames between extractions. Final worktree and clean game archive passed 33/33 headless suites, prior replays, 400 seeds × four steps with zero violations, the seven-step outcome replay and both ten-frame launches. Desktop 33/33, 147 dimensions verified, six stable pointer placements.
+
+**Limits and next task.** Provisional scoring and controlled roles on the current map. Escorts stay on one floor. Human trackpad testing, Windows and export remain pending. Await independent review before integration. CU-006E has not started. The entries below preserve previous milestones.
+
 ## CU-006C consolidation
 
 **Integrated on `develop/holiday-foundation` with owner approval.** The owner reported an independent **GO** from ChatGPT for `45dff177` after reproducing and verifying the fixes for 31 regression assertions and nine HUD failures. The revalidation passed 30 suites, the 400-seed audit, replays and both smokes. This closes CU6C-01 through CU6C-03 from the [original conditional review](reviews/CU-006C_TECHNICAL_REVIEW.md). [Correction report and screenshots](reviews/CU-006CR_TECHNICAL_REPORT.md) · [Reproduction](TESTING.md#cu-006cr).
