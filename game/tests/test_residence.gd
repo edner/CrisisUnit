@@ -8,6 +8,8 @@ func _initialize() -> void:
 	_clearance()
 	_delayed_inspection()
 	_landings()
+	_walker_floors()
+	_split_face()
 	var reference := _run_house(1.0 / 60)
 	for step: float in [0.017, 0.23, 1.0]:
 		check(_run_house(step) == reference, "Same events, floors and reports at step %s" % step)
@@ -159,6 +161,46 @@ func _landings() -> void:
 	check(not s.live_move([0], Vector2(5, 3.5)).is_empty(), "Protect landing throughout descent")
 	s.advance(2)
 	check(s.level_of(3) == 0 and s.positions[3] == H.LANDING, "Return to ground")
+
+
+func _walker_floors() -> void:
+	# The west suite bed only exists upstairs. The dining cabinet only exists downstairs.
+	for level: int in [0, 1]:
+		var start := Vector2(-4.5, -2) if level == 0 else Vector2(0, -2)
+		var goal := Vector2(-4.5, -3.5) if level == 0 else Vector2(-1.5, -2)
+		for step: float in [0.017, 2.0]:
+			var s := Session.new(5, true)
+			var walker := s._people[2]
+			walker.level = level
+			walker.position = start
+			s.crisis.path = [goal, start]
+			check(s.house.boards[level].walkable(goal) and not s.house.boards[1 - level].walkable(goal),
+					"Destination is clear on just the walker's floor")
+			check(s.go(), "Start walker with no orders")
+			_advance_by(s, 17, step)
+			check(walker.position == goal and walker.state == Npc.State.RESTING,
+					"%s walker reached %s, expected %s at step %s" % [H.LEVELS[level], walker.position, goal, step])
+			check(s.contacts().is_empty(), "No sightings through closed doors or across floors")
+
+
+func _split_face() -> void:
+	for live: bool in [true, false]:
+		var s := Session.new(5, true)
+		_upstairs(s)
+		if not live:
+			s.pause_mission()
+			check(s.queue_action([0], "Hold").is_empty(), "Preserve an existing draft")
+		var orders := s.plan.orders.duplicate()
+		var events := s.plan.events.duplicate()
+		var headings := s.headings.duplicate()
+		var submission := s.last_submission.duplicate()
+		var error := s.face([0, 3], Vector2.ZERO, live)
+		var mode := "Live" if live else "Planning"
+		check(error == "Select agents on one floor.", mode + " rejects mixed-floor Face")
+		s.advance(1)
+		check(s.plan.orders == orders and s.plan.events == events and s.headings == headings
+				and s.last_submission == submission, mode + " leaves both lanes and headings unchanged")
+		check(s.face([0, 1], Vector2.ZERO, live).is_empty(), mode + " accepts same-floor Face")
 
 
 func _advance_by(s: Session, seconds: float, step: float) -> void:

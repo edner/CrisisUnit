@@ -48,12 +48,40 @@ func _fit() -> void:
 		check(point.y > bar.end.y and point.y < bounds.end.y - Ui.DOCK, "Fit floor at home zoom")
 
 
+func _house_line() -> void:
+	var panel := lab.hud.line_panel
+	var bar := lab.bar
+	_key(KEY_I)
+	await _layout()
+	var area := panel.get_global_rect()
+	var toolbar := bar.get_global_rect()
+	print("House ", root.size, " overlap ", area.intersection(toolbar).size, " history ", panel.history.size.y)
+	check(panel.visible and not area.intersects(toolbar), "Negotiation clears the residence bar")
+	check(root.get_visible_rect().encloses(area) and area.end.y < root.get_visible_rect().end.y - Ui.DOCK
+			and panel.history.size.y > 85, "Readable history above the timeline")
+	_press(lab.hud._go)
+	_press(panel.call_button)
+	lab._process(1)
+	await _capture("40-house-line")
+	_press(bar.floors[1])
+	await _layout()
+	check(lab.overlay.level == 1 and panel.visible, "Upper remains clickable during a call")
+	_press(bar.floors[0])
+	_press(bar.focus_button)
+	await _layout()
+	check(lab.overlay.level == 0 and lab.overlay.fixture == 1, "Ground and door selection remain clickable")
+	_press(panel.send_button)
+	check(panel.visible and panel.status.text.contains("Awaiting reply"), "Send after using residence controls")
+	await _start_clean()
+
+
 func _play(headless: bool) -> void:
 	var b := lab.bar
 	var s := lab.session
 	await _fit()
 	check(lab.world.markers.is_empty() and b.inspect.disabled, "Initial room contents are private")
 	await _capture("36-residence")
+	await _house_line()
 	_press(b.floors[1])
 	await _layout()
 	check(lab.overlay.level == 1 and not lab.world.units[0].visible and b.toggle.disabled
