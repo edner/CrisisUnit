@@ -1,18 +1,33 @@
 # Shared status — 2026-12-30
 
+## CU-006 consolidation
+
+**Integrated on `develop/holiday-foundation`.** The owner reported an independent GO for CU-006BR after reproducing R-01 through R-03 on the original version and verifying the corrections with all 24 suites. The [original review](reviews/CU-006B_TECHNICAL_REVIEW.md) and [correction report](reviews/CU-006BR_TECHNICAL_REPORT.md) preserve the evidence at each stage.
+
+| PR | Delivery | Destination | Parents in order | Merge |
+|---|---|---|---|---|
+| [#13](https://github.com/edner/CrisisUnit/pull/13) | CU-006A | `develop/holiday-foundation` | `4faec85` + `e2d068f` | [`38aa449`](https://github.com/edner/CrisisUnit/commit/38aa449932bac002c5838ba8dc94071fbacffccc) |
+| [#16](https://github.com/edner/CrisisUnit/pull/16) | CU-006BR | `feature/cu-006b-residence` | `050429d` + `295e5ef` | [`1aa121e`](https://github.com/edner/CrisisUnit/commit/1aa121e37f5969ee467cad8440bc1730508da750) |
+| [#14](https://github.com/edner/CrisisUnit/pull/14) | CU-006B + CU-006BR | `develop/holiday-foundation` | `38aa449` + `1aa121e` | [`ed24276`](https://github.com/edner/CrisisUnit/commit/ed242769e013f75a301555ab1a419edb8071883d) |
+| [#15](https://github.com/edner/CrisisUnit/pull/15) | Art Bible and design | `develop/holiday-foundation` | `ed24276` + `77ea139` | [`331ad6b`](https://github.com/edner/CrisisUnit/commit/331ad6bdc313b6a6222ada6608f2cde95728bceb) |
+
+Both #14 and #15 were retargeted to development. The full trees of #16 and #14 match `295e5ef`. The [Art Bible v0.1](design/ART_BIBLE.md), [design review](reviews/CU-006B_GAME_DESIGN_REVIEW.md) and supporting material added exactly six Markdown files, eight PNGs and two SVGs under `docs/`. The game tree remains `7712bd8573ba680e4c33d6926e58779e3c8a3ccc`.
+
+**Integration checks.** On macOS with Godot 4.8 Standard, clean archives of `1aa121e` before #14 and `331ad6b` after #15 passed import, all 24 [headless suites](TESTING.md#cu-006br) and ten-frame launches of both scenes. Both runs covered 400 seeds at four steps with identical traces and zero violations, 70 cover runs, 96 crisis runs and the four-step residence replay. Before #14, all 27 graphical runs passed. All 120 images matched their window sizes. The negotiation panel cleared the residence bar at 1152×720, 1920×1080 and 2560×1080.
+
+**Pending.** [R-04 through R-08](BACKLOG.md#cu-006br-follow-up), human trackpad testing and Windows export validation remain open. The panel can still cover part of the map. DES-01 through DES-14 remain proposals. The next planned milestone is CU-006C, pending a separate start decision. No CU-006C work has begun.
+
 ## CU-006BR — Residence Reliability
 
 [PR #13](https://github.com/edner/CrisisUnit/pull/13) merged into `develop/holiday-foundation` at [38aa449](https://github.com/edner/CrisisUnit/commit/38aa449932bac002c5838ba8dc94071fbacffccc) with both parents and the full approved tree of `e2d068f`. The entries below describe the earlier review state.
 
-**Correction under review.** Branch `fix/cu-006br-residence-reliability` starts at `050429d` and targets `feature/cu-006b-residence`. Tests in `1844b27` reproduce R-01–R-03 from [Claude’s independent review](reviews/CU-006B_TECHNICAL_REVIEW.md). Fixes in `b446635` keep the toolbar usable during calls, select the walker’s own board privately and reject mixed-floor Face before submission. Under `game/scripts/`, changes cover `command_lab.gd`, `presentation/negotiation_panel.gd`, `crisis/lab_crisis.gd` and `world/lab_session.gd`. Both residence suites and `run_hud_review.sh` include the new checks and capture.
+**Integrated through #16 and #14.** The correction started at `050429d`. Tests in `1844b27` reproduce R-01–R-03 from [Claude’s independent review](reviews/CU-006B_TECHNICAL_REVIEW.md). Fixes in `b446635` keep the toolbar usable during calls, select the walker’s own board privately and reject mixed-floor Face before submission. Under `game/scripts/`, changes cover `command_lab.gd`, `presentation/negotiation_panel.gd`, `crisis/lab_crisis.gd` and `world/lab_session.gd`. Both residence suites and `run_hud_review.sh` include the new checks and capture.
 
 **Evidence.** [Before and after](reviews/CU-006BR_TECHNICAL_REPORT.md) and [validation](TESTING.md#cu-006br) cover 24 passing suites in the worktree and clean archive, two smoke launches, 400 seeds × four steps, 96 crisis runs, multi-floor replays and 27 graphical runs. No toolbar intersection at any of the three window sizes.
 
-**Next task.** Owner review of CU-006BR and then the integration decision for [#14](https://github.com/edner/CrisisUnit/pull/14). The open panel still covers part of the map. [R-04–R-08](BACKLOG.md#cu-006br-follow-up), human trackpad testing and Windows validation remain pending. [#15](https://github.com/edner/CrisisUnit/pull/15) remains a design reference. CU-006C has not started.
-
 ## CU-006B — Residence, doors and multiple floors
 
-**Published for review in [PR #14](https://github.com/edner/CrisisUnit/pull/14).** The branch `feature/cu-006b-residence` targets `feature/cu-006a-crisis-simulation` at `e2d068f`. The open CU-006A [PR #13](https://github.com/edner/CrisisUnit/pull/13) targets `develop/holiday-foundation` at `4faec85`. This keeps the residence review separate. Recheck the base and comparison against development after #13 lands. Neither review was merged during this delivery.
+**Integrated in [PR #14](https://github.com/edner/CrisisUnit/pull/14)** with the CU-006BR corrections after CU-006A landed in development.
 
 **Revisions.** [Implementation 761c063](https://github.com/edner/CrisisUnit/commit/761c0634a5e3c3c0dabd600f7a2579fb884b17ab) and [evidence aa7ebdb](https://github.com/edner/CrisisUnit/commit/aa7ebdb762e564474700d61380a6c1e9d9f8e9e7) share game tree `dcc608f5823193e8e796b6d2ed9aa099ca9fd5df`. The publication update changes documentation only.
 
@@ -20,19 +35,19 @@
 
 **Verification.** Both [test runners](TESTING.md#cu-006b) passed again on a clean archive of `aa7ebdb` on macOS with Godot 4.8 Standard. Import, 24 headless suites and ten-frame launches of both scenes passed. The scheduler reproduced identical traces across four steps for 400 seeds with zero violations. All 27 graphical runs passed. All 117 PNG dimensions matched the three window sizes. See the [acceptance matrix](BACKLOG.md#cu-006b-acceptance).
 
-**Limits and next task.** Fixed furnishings are public. The exercise uses placeholder occupants. Wait for Open before planning a crossing. A stair transfer ends one agent’s lane and reserves the destination landing. Human trackpad testing and Windows export remain pending. The owner’s review of CU-006B remains open. CU-006C is planned and has not started.
+**Limits and next task.** Fixed furnishings are public. The exercise uses placeholder occupants. Wait for Open before planning a crossing. A stair transfer ends one agent’s lane and reserves the destination landing. Human trackpad testing and Windows export remain pending. CU-006C is planned and has not started.
 
 ## Earlier milestones
 
 ## CU-006A — Crisis simulation, negotiation and dynamic NPC behavior
 
-**Ready for review** on `feature/cu-006a-crisis-simulation` against `develop/holiday-foundation`. Remote baseline verified at `4faec8563a206222a208c7bff3530a9998de5880`. Implementation [460e4f4](https://github.com/edner/CrisisUnit/commit/460e4f42f0a46460c133e2f3c5e5418651cba231) has game tree `ccb7f0e211c898b11808227d3809f4aed6c19ded`.
+**Integrated in [PR #13](https://github.com/edner/CrisisUnit/pull/13)** from `feature/cu-006a-crisis-simulation` into `develop/holiday-foundation`. Original baseline verified at `4faec8563a206222a208c7bff3530a9998de5880`. Implementation [460e4f4](https://github.com/edner/CrisisUnit/commit/460e4f42f0a46460c133e2f3c5e5418651cba231) has game tree `ccb7f0e211c898b11808227d3809f4aed6c19ded`.
 
 **Behavior and files.** Under game/scripts, command_plan and the new crisis/ modules drive global time, an autonomous walker and a seeded external line. The world adapter, NPC state and team knowledge preserve local Talk and last sightings. The controller, lab HUD, contact panel and negotiation panel expose [GO without orders and Negotiate](HUD_SPECIFICATION.md#cu-006a-external-line). [ADR 0009](decisions/0009-mission-clock-and-negotiation.md) records ownership. The [mission brief](missions/001_FRACTURED_TRUST.md), design, AI, architecture, controls, roadmap and backlog separate the lab exercise from CU-006B–E.
 
 **Evidence.** Both test runners include the new crisis viewport suite. The headless runner also includes the domain suite. The audit folder adds a contact profiler. Import, 22 suites, 400 seeds × four scheduler steps, 96 crisis replays and ten-frame smoke passed in the worktree and a clean archive. All 24 graphical runs passed. The [technical report](reviews/CU-006A_TECHNICAL_REPORT.md) links the screenshots and describes T-06 timings, T-08 guards and failed checks corrected during development.
 
-**Limits and next task.** One moving civilian, one independent exercise voice, one floor and a provisional overlay. No human trackpad playtest, Windows validation or export. Review this branch before CU-006B, the residence, doors and multiple floors. The following baseline entries describe earlier commits.
+**Limits and next task.** One moving civilian, one independent exercise voice, one floor and a provisional overlay. No human trackpad playtest, Windows validation or export. CU-006B added the separate two-floor residence. The following baseline entries describe earlier commits.
 
 ## Development baseline
 

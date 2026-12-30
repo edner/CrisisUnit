@@ -1,6 +1,8 @@
 # Roadmap — 30 dias de férias
 
-**Marco de desenvolvimento em 30/12/2026.** A [base consolidada](docs/PROJECT_STATUS.md#development-baseline) de `develop/holiday-foundation` inclui o laboratório até a CU-005CR. A validação humana com trackpad continua pendente. A CU-006A abre o ciclo de [Fractured Trust](docs/missions/001_FRACTURED_TRUST.md) no laboratório. A [CU-006B](docs/reviews/CU-006B_TECHNICAL_REPORT.md) está em revisão no [PR #14](https://github.com/edner/CrisisUnit/pull/14) e depende da CU-006A no [PR #13](https://github.com/edner/CrisisUnit/pull/13). A CU-006C permanece planejada.
+**Marco de desenvolvimento em 30/12/2026.** A [base consolidada](docs/PROJECT_STATUS.md#cu-006-consolidation) de `develop/holiday-foundation` inclui a simulação de crise, a residência de dois pavimentos e as correções de confiabilidade. A [Art Bible v0.1](docs/design/ART_BIBLE.md) e as [propostas DES-01 a DES-14](docs/reviews/CU-006B_GAME_DESIGN_REVIEW.md) orientam as próximas entregas. O [PR #15](https://github.com/edner/CrisisUnit/pull/15) incorporou apenas documentação e mockups.
+
+A CU-006C permanece planejada, sem início autorizado nesta consolidação. Continuam pendentes [R-04 a R-08](docs/BACKLOG.md#cu-006br-follow-up), o playtest humano com trackpad e a validação da exportação para Windows.
 
 Meta: uma vertical slice v0.1 de 5–10 minutos; não um jogo comercial completo. Os dias são uma estimativa, não garantia. Priorizar P0 e suspender P1 se a base atrasar.
 | Dias | Entrega | Gate |
@@ -17,9 +19,10 @@ A janela original é uma estimativa. Reavaliar os dias após cada etapa com o pr
 
 | Etapa | Entrega |
 |---|---|
-| CU-006A | Negociação e comportamento dinâmico no laboratório, com tempo global e pausa |
-| CU-006B | [Residência](docs/decisions/0010-residence.md) com seis portas, inspeção e escada entre dois pavimentos |
-| CU-006C | Assistência médica e evacuação |
+| CU-006A · Integrada | Negociação e comportamento dinâmico no laboratório, com tempo global e pausa |
+| CU-006B · Integrada | [Residência](docs/decisions/0010-residence.md) com seis portas, inspeção e escada entre dois pavimentos |
+| CU-006BR · Integrada | [Confiabilidade da residência](docs/reviews/CU-006BR_TECHNICAL_REPORT.md) com negociação acessível, movimentação por pavimento e rejeição de Face entre andares |
+| CU-006C · Planejada | Assistência médica e evacuação |
 | CU-006D | Objetivos, consequências e avaliação |
 | CU-006E | Integração e playtest de Fractured Trust |
 

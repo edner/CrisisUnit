@@ -1,4 +1,7 @@
 # Backlog and acceptance
+
+**[Integrated on development](PROJECT_STATUS.md#cu-006-consolidation)** through CU-006A, CU-006B and CU-006BR. The [Art Bible](design/ART_BIBLE.md) and design references are available. CU-006C remains planned and has not started.
+
 | ID | Priority | Task | Acceptance criteria |
 |---|---|---|---|
 | CU-001 | P0 | Foundation | Godot imports, test runner exits 0, docs and shared IDE rules exist |
@@ -37,11 +40,11 @@
 | R-07 | P2 | DES-03 and a decision on future openings, lane ownership and landing reservations, evaluate in CU-007 | Assess chained Approach → Open → Inspect, Open → Move and group stair transfers with cancellation and atomic rejection tests. |
 | R-08 | P2 | R-05 and representative DES-01 geometry, profile in CU-007 | Measure full board rebuilds first. If warranted, update only affected cells and occluders and compare routing and sight against a full rebuild. |
 
-[Gemini’s DES-01 through DES-14 proposals at 77ea139](https://github.com/edner/CrisisUnit/blob/77ea13959454026655267d409f4d6c7f5cca4071/docs/reviews/CU-006B_GAME_DESIGN_REVIEW.md) remain references for future releases. The current overlay stays in place pending DES-02.
+[Gemini’s DES-01 through DES-14 proposals](reviews/CU-006B_GAME_DESIGN_REVIEW.md) from [#15](https://github.com/edner/CrisisUnit/pull/15) remain references for future releases. The current overlay stays in place pending DES-02.
 
 ## CU-006B acceptance
 
-**Technical checks passed.** Owner review is pending in [PR #14](https://github.com/edner/CrisisUnit/pull/14). The base is CU-006A from [PR #13](https://github.com/edner/CrisisUnit/pull/13). The [report](reviews/CU-006B_TECHNICAL_REPORT.md) records the tested revision, controls, limitations and screenshots.
+**Integrated in [#14](https://github.com/edner/CrisisUnit/pull/14)** after [#16](https://github.com/edner/CrisisUnit/pull/16) resolved R-01 through R-03. Independent revalidation returned GO. The [report](reviews/CU-006B_TECHNICAL_REPORT.md) records the tested revision, controls, limitations and screenshots.
 
 | Acceptance criterion | Evidence | Result |
 |---|---|---|
@@ -50,6 +53,7 @@
 | Keep floors independent. Reject occupied or reserved landings. Pause, cancel, retry and descend without an early floor change. | `_landings` | Pass |
 | Hide unknown occupants and prevent cross-floor Talk. Keep negotiation running alongside orders. Reproduce the same history across four frame steps and reset both floors. | `_run_house` | Pass |
 | Keep the original lab playable. Switch scenes and views without revealing hidden people, moving agents or discarding an active plan. Check all three window sizes. | [Viewport tests](../game/tests/test_residence_hud.gd) and [regression runs](TESTING.md#cu-006b) | Pass |
+| Use floor and door controls during calls at all three resolutions. Move the NPC using its own floor and reject mixed-floor Face atomically in both modes. | [CU-006BR regressions](TESTING.md#cu-006br) · `_house_line`, `_walker_floors`, `_split_face` | Pass |
 
 Human trackpad testing and Windows export validation are still pending.
 
@@ -57,4 +61,4 @@ Human trackpad testing and Windows export validation are still pending.
 
 - **T-06** · [Measured in CU-006A](reviews/CU-006A_TECHNICAL_REPORT.md). Pending Talk reservations are indexed and control checks visit pending lanes. Revisit snapshot allocation with a larger cast if frame profiling warrants it.
 - **T-08** · NPC transition guards and invalid-state tests implemented. The defensive lean check remains. Independent corner occupancy and picking extractions remain deferred.
-- **Next** · Review the residence and stair controls before CU-006C medical assistance and evacuation. Final HUD styling and accessibility remain in CU-007.
+- **Playtest** · Check the residence and stair controls with a trackpad. Final HUD styling and accessibility remain in CU-007.
