@@ -16,7 +16,8 @@ static func state_name(order: Order) -> String:
 static func action_name(order: Order) -> String:
 	if order.door_id >= 0:
 		return "%s D%d" % [order.action, order.door_id + 1]
-	return "Talk C%d" % order.contact_id if order.contact_id > 0 else String(order.action)
+	var action := "Talk" if order.action == &"Communicate" else String(order.action)
+	return "%s C%d" % [action, order.contact_id] if order.contact_id > 0 else action
 
 
 static func duration_text(order: Order) -> String:

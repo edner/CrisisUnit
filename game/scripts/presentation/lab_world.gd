@@ -27,7 +27,7 @@ func show_contacts(reports: Array[Report], level := 0) -> void:
 			var marker := Marker.new()
 			add_child(marker)
 			markers.append(marker)
-		markers[report.id - 1].visible = report.level == level
+		markers[report.id - 1].visible = report.level == level and not report.evacuated
 		markers[report.id - 1].display(report)
 
 

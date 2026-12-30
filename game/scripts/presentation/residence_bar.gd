@@ -2,6 +2,7 @@ extends PanelContainer
 const House = preload("res://scripts/world/residence.gd")
 const Ui = preload("res://scripts/presentation/lab_ui.gd")
 
+signal care_requested
 signal view_requested(level: int)
 signal focus_requested(id: int)
 signal action_requested(action: StringName)
@@ -12,6 +13,7 @@ var approach: Button
 var toggle: Button
 var inspect: Button
 var stairs: Button
+var care: Button
 var _action: StringName
 
 
@@ -36,6 +38,7 @@ func _ready() -> void:
 	toggle = Ui.button(row, "", _toggle, "", true)
 	toggle.custom_minimum_size.x = 78
 	inspect = Ui.button(row, "Inspect", action_requested.emit.bind(House.INSPECT), "Observe an open doorway without crossing", true)
+	care = Ui.button(row, "Care   K", care_requested.emit, "K   Medical assistance and evacuation", true)
 
 
 func _toggle() -> void:

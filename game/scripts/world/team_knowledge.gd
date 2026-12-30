@@ -16,6 +16,11 @@ class Report:
 	var round_id: int
 	var seen_at: float
 	var mission_at: float
+	var condition := "Unknown"
+	var assessed_at := -1.0
+	var assisted := false
+	var at_exit := false
+	var evacuated := false
 	var role := ""
 	var reaction := ""
 	var confidence: Confidence:
@@ -36,11 +41,18 @@ class Report:
 		result.round_id = round_id
 		result.seen_at = seen_at
 		result.mission_at = mission_at
+		result.condition = condition
+		result.assessed_at = assessed_at
+		result.assisted = assisted
+		result.at_exit = at_exit
+		result.evacuated = evacuated
 		result.role = role
 		result.reaction = reaction
 		return result
 
 
+# Unverified exercise statement, deliberately not linked to an observed identity.
+var injury_report := ""
 var _records: Array[Report] = []
 var _discovered: Array[int] = []
 
@@ -50,6 +62,34 @@ func reports() -> Array[Report]:
 	for item: Report in _records:
 		result.append(item.copy())
 	return result
+
+
+func report(id: int) -> Report:
+	return _records[id - 1].copy() if subject(id) >= 0 else null
+
+
+func confirm(id: int, actor: int, action: StringName, npc: Npc, at: float) -> String:
+	# Only a verified local completion writes these fields. Passive samples never do.
+	if not faces(id, actor):
+		return ""
+	var item := _records[id - 1]
+	match action:
+		Npc.Care.ASSESS, Npc.Care.ASSIST:
+			item.condition = npc.care.health.label()
+			item.assessed_at = at
+			if action == Npc.Care.ASSIST:
+				item.assisted = true
+			return item.condition
+		Npc.Care.ESCORT:
+			item.at_exit = true
+			return "At evacuation area"
+		Npc.Care.EVACUATE:
+			item.evacuated = true
+			item.visible = false
+			item.sources.clear()
+			item.frontal_sources.clear()
+			return "Evacuation confirmed"
+	return ""
 
 
 func subject(id: int) -> int:
@@ -71,6 +111,8 @@ func sample(board: Board, agents: Array[Vector2], headings: Array[Vector2], peop
 		round_id: int, at: float, observers: Array[int] = [], mission_at := 0.0, house: House = null) -> void:
 	for index: int in range(people.size()):
 		var npc := people[index]
+		if npc.care.evacuation == Npc.Care.Evacuation.CONFIRMED:
+			continue
 		var sources: Array[int] = []
 		var frontal: Array[int] = []
 		for actor: int in range(agents.size()):

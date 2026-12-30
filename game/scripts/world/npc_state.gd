@@ -3,6 +3,8 @@ extends RefCounted
 ## Private scenario state. Only the domain reads these values.
 enum State { UNAWARE, CONCERNED, COMMUNICATING, COMPLIANT, RESOLVED, MOVING, LISTENING, RESTING }
 enum Stimulus { DIALOGUE, QUESTION, OFFER, PRESSURE, DISCONNECT }
+const Care = preload("res://scripts/crisis/care_state.gd")
+var care := Care.new()
 
 var level := 0
 var position: Vector2

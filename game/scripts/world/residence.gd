@@ -4,7 +4,6 @@ const Board = preload("res://scripts/world/lab_map.gd")
 const Order = preload("res://scripts/commands/command_order.gd")
 const Edit = preload("res://scripts/commands/plan_edit.gd")
 const Route = preload("res://scripts/world/move_route.gd")
-const Npc = preload("res://scripts/world/npc_state.gd")
 
 const OPEN := &"Open"
 const CLOSE := &"Close"
@@ -28,15 +27,6 @@ func _init(scenario: Layout = null) -> void:
 	_open.fill(false)
 	for level: int in range(2):
 		boards.append(_board(level))
-
-
-func place(people: Array[Npc]) -> void:
-	var sites: Array[Vector2] = [Vector2(-4.5, -2), Vector2(4.5, -2), Vector2(0, -2), Vector2(4.5, -2)]
-	var site_levels: Array[int] = [0, 0, 1, 1]
-	# Test silhouettes only. No story roles or objectives are inferred from these positions.
-	for index: int in range(people.size()):
-		people[index].position = sites[index]
-		people[index].level = site_levels[index]
 
 
 func _board(level: int) -> Board:

@@ -45,7 +45,11 @@ func display(item: Report, count: int, conflict: String) -> void:
 	sources.tooltip_text = "*   Peripheral view. Press F and click the contact label to face it."
 	var role := "Unknown" if item.role.is_empty() else item.role
 	title.text = "C%d   %s" % [item.id, role]
-	if item.confidence != Report.Confidence.LAST_SEEN:
+	if item.evacuated:
+		title.add_theme_color_override("font_color", Ui.GREEN)
+		sources.text = "Evacuated"
+		details.text = "Confirmed"
+	elif item.confidence != Report.Confidence.LAST_SEEN:
 		title.add_theme_color_override("font_color", Ui.GREEN if item.reaction == "Resolved" else Ui.AMBER)
 		sources.text = " ".join(names)
 		details.text = item.reaction if not item.reaction.is_empty() else "O   Observe"

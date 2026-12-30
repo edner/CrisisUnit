@@ -149,6 +149,15 @@ func pick_feature(screen: Vector2) -> int:
 	return -2
 
 
+func contact_point(item: Report) -> Vector2:
+	# The escort shares one logical cell. Separate silhouettes only in the cutaway.
+	if item.visible and item.assisted:
+		for actor: int in item.sources:
+			if session.committed_position(actor) == item.position:
+				return item.position + Vector2(0.45, -0.45)
+	return item.position
+
+
 func _draw_features() -> void:
 	features.clear()
 	var occupied: Array[Rect2] = []
@@ -156,8 +165,8 @@ func _draw_features() -> void:
 		if session.level_of(actor) == level:
 			occupied.append(_tag(actor).expand(_screen(display_point(actor))).grow(5))
 	for item: Report in contacts:
-		if item.level == level:
-			occupied.append(Rect2(_screen(item.position, 1.04), Vector2.ZERO).expand(_screen(item.position)).grow(12))
+		if item.level == level and not item.evacuated:
+			occupied.append(Rect2(_screen(contact_point(item), 1.04), Vector2.ZERO).expand(_screen(contact_point(item))).grow(12))
 	var ids := session.house.layout.on_floor(level)
 	ids.append(-1)
 	for id: int in ids:
@@ -183,7 +192,7 @@ func _draw_features() -> void:
 
 func pick_contact(screen: Vector2) -> int:
 	for item: Report in contacts:
-		if item.level != level:
+		if item.level != level or item.evacuated:
 			continue
 		if item.visible and contact_tags.has(item.id) and contact_tags[item.id].has_point(screen):
 			return item.id
@@ -203,14 +212,14 @@ func _draw_contacts() -> void:
 			area = area.grow_side(SIDE_LEFT, 18)
 		occupied.append(area.expand(_screen(point)).grow(2))
 	for item: Report in contacts:
-		if item.level != level:
+		if item.level != level or item.evacuated:
 			continue
-		var head := _screen(item.position, 1.04)
-		occupied.append(Rect2(head - Vector2(8, 0), Vector2(16, 1)).expand(_screen(item.position)))
+		var head := _screen(contact_point(item), 1.04)
+		occupied.append(Rect2(head - Vector2(8, 0), Vector2(16, 1)).expand(_screen(contact_point(item))))
 	for item: Report in contacts:
-		if item.level != level:
+		if item.level != level or item.evacuated:
 			continue
-		var head := _screen(item.position, 1.04)
+		var head := _screen(contact_point(item), 1.04)
 		var tag := Rect2((head - Vector2(17, 25)).round(), Vector2(34, 19))
 		for offset: Vector2 in [Vector2.ZERO, Vector2(39, 0), Vector2(-39, 0),
 				Vector2(0, -23), Vector2(39, -23), Vector2(-39, -23), Vector2(0, -46)]:
@@ -232,8 +241,9 @@ func _draw_contacts() -> void:
 				HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 13, INK if active and item.visible else color)
 		if active:
 			var ring := PackedVector2Array()
+			var center := contact_point(item)
 			for i: int in range(33):
-				ring.append(_screen(item.position + Vector2.from_angle(TAU * i / 32.0) * 0.37))
+				ring.append(_screen(center + Vector2.from_angle(TAU * i / 32.0) * 0.37))
 			for i: int in range(32):
 				if item.visible or i % 2 == 0:
 					draw_line(ring[i], ring[i + 1], color, 2.0, true)

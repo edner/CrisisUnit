@@ -1,5 +1,6 @@
 extends Node3D
 
+const MedicalPanel = preload("res://scripts/presentation/medical_panel.gd")
 const ResidenceBar = preload("res://scripts/presentation/residence_bar.gd")
 const LabMap = preload("res://scripts/world/lab_map.gd")
 const Session = preload("res://scripts/world/lab_session.gd")
@@ -15,6 +16,7 @@ const RELEASE := &"release"
 enum Mode { TACTICAL_PLANNING, LIVE_COMMAND }
 @export var residential := false
 var bar: ResidenceBar
+var medical: MedicalPanel
 var mode := Mode.TACTICAL_PLANNING
 var session := Session.new()
 var camera := LabCamera.new()
@@ -89,6 +91,11 @@ func _ready() -> void:
 		bar.view_requested.connect(_view_floor)
 		bar.focus_requested.connect(_focus_feature)
 		bar.action_requested.connect(_feature_action)
+		medical = MedicalPanel.new()
+		hud.add_child(medical)
+		bar.care_requested.connect(_toggle_care)
+		medical.action_requested.connect(_feature_action)
+		medical.support_requested.connect(_request_support)
 	hud.selected.connect(_select)
 	hud.select_all.connect(_all)
 	hud.action_requested.connect(_queue)
@@ -161,6 +168,16 @@ func _on_view() -> bool:
 	return not residential or selection.all(func(a: int) -> bool: return session.level_of(a) == overlay.level)
 
 
+func _request_support() -> void:
+	session.crisis.support.request()
+	_sync_contacts()
+
+
+func _toggle_care() -> void:
+	medical.visible = not medical.visible
+	_sync_contacts()
+
+
 func _feature_action(action: StringName) -> void:
 	if not _on_view() or hud.timeline.picking():
 		_refresh("Finish editing and select one agent on this floor.")
@@ -168,7 +185,9 @@ func _feature_action(action: StringName) -> void:
 	_aim = &""
 	var live := mode == Mode.LIVE_COMMAND
 	var options := null if live else _next
-	if action == &"Approach":
+	if action in Session.Care.ACTIONS:
+		_submitted(session.care(selection, action, contact_id, live, options))
+	elif action == &"Approach":
 		_submitted(session.approach(selection, overlay.fixture, live, options))
 	else:
 		_submitted(session.interact(selection, action, overlay.fixture, live, options))
@@ -202,6 +221,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_reset()
 		elif residential and event.keycode in [KEY_PAGEUP, KEY_PAGEDOWN]:
 			_view_floor(1 if event.keycode == KEY_PAGEUP else 0)
+		elif residential and event.keycode == KEY_K:
+			_toggle_care()
 		elif event.keycode == KEY_I:
 			hud.toggle_line()
 		elif event.keycode == KEY_N:
@@ -772,6 +793,8 @@ func _reset() -> void:
 	overlay.level = 0
 	overlay.fixture = session.house.layout.next_door(0) if residential else 0
 	hud.line_panel.reset()
+	if medical:
+		medical.hide()
 	_pick_low = false
 	_group_line = false
 	contact_id = -1
@@ -840,8 +863,23 @@ func _sync_contacts() -> void:
 	overlay.contacts = reports
 	overlay.focused = contact_id
 	world.show_contacts(reports, overlay.level)
+	for item: Session.Knowledge.Report in reports:
+		if item.assisted:
+			world.markers[item.id - 1].position = LabMap.world(overlay.contact_point(item))
 	var conflict := session.talk_conflict(selection, contact_id, mode == Mode.LIVE_COMMAND)
 	hud.contact_panel.display(reports[contact_id - 1] if contact_id > 0 else null, reports.size(), conflict)
+	if medical and medical.visible:
+		var reasons: Dictionary[StringName, String] = {}
+		for action: StringName in Session.Care.ACTIONS:
+			reasons[action] = session.care_conflict(selection, action, contact_id, mode == Mode.LIVE_COMMAND)
+			if not _on_view() or hud.timeline.picking():
+				reasons[action] = "Finish editing and select one agent on this floor."
+		var order := session.pending_contact(contact_id)
+		var pending := ""
+		if order:
+			pending = "%s   ·   %s   #%d" % [order.action, Order.State.keys()[order.state].capitalize(), order.id + 1]
+		medical.display(reports[contact_id - 1] if contact_id > 0 else null, session.crisis.support.report(),
+				session.injury_report(), reasons, pending)
 	if residential and contact_id > 0:
 		hud.contact_panel.title.text += " · " + ("G" if reports[contact_id - 1].level == 0 else "U")
 	overlay.queue_redraw()
