@@ -19,6 +19,10 @@ func _init(seed_value: int, walker: Npc, clock: Clock) -> void:
 	line = Negotiation.new(seed_value, clock)
 
 
+func step_on_floors(tick: int, boards: Array[Board]) -> bool:
+	return step(tick, boards[_walker.level])
+
+
 func step(tick: int, board: Board) -> bool:
 	line.step(tick)
 	if tick < _depart or not _walker.available():

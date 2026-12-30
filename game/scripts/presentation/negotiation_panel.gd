@@ -9,6 +9,7 @@ signal call_requested
 signal interrupt_requested
 signal send_requested(approach: int)
 
+var toolbar_height := 0.0
 var status: Label
 var approach: Label
 var estimate: Label
@@ -24,8 +25,10 @@ var _lines := 0
 
 
 func _ready() -> void:
-	position = Vector2(182, 73)
-	custom_minimum_size = Vector2(358, 412)
+	# Keep the bottom edge above the timeline. Only the scrolling history shrinks.
+	var top := maxf(73, Ui.HEADER + toolbar_height)
+	position = Vector2(182, top)
+	custom_minimum_size = Vector2(358, 485 - top)
 	mouse_force_pass_scroll_events = false
 	add_theme_stylebox_override("panel", Ui.style(Ui.NAVY, 12, 10))
 	var column := VBoxContainer.new()

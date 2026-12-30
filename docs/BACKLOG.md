@@ -14,6 +14,7 @@
 | CU-005CR | P0 | [Contextual Cover Reliability](decisions/0008-context-cover.md) | Maintain one occupant per corner height across independent starts, interruptions and exits. Commit pose and occupancy together. Verify custom map rendering, hits, perception and routing, focus loss, a stationary preview and posture availability with [regressions](TESTING.md#cu-005cr-contextual-cover-reliability) |
 | CU-006A | P0 | [Negociação e comportamento dinâmico](decisions/0009-mission-clock-and-negotiation.md) | Mission advances with empty queues. Planning freezes all time. GO, Resume and Reset are explicit. Seeded movement, memory, local Talk and independent negotiations coexist. Validate privacy, partial and adverse outcomes, replays and three layouts. |
 | CU-006B | P0 | [Residência, portas e múltiplos pavimentos](reviews/CU-006B_TECHNICAL_REPORT.md) | Both floors share consistent sight and routing rules. Hidden occupants stay private. The lab remains playable. See [acceptance and evidence](#cu-006b-acceptance). |
+| CU-006BR | P0 | [Residence Reliability](reviews/CU-006BR_TECHNICAL_REPORT.md) | Use both panels at three window sizes. Respect each walker's private floor and reject mixed-floor Face atomically in Live and Planning. |
 | CU-006C | P0 | Assistência médica e evacuação | Model requests for medical support, assistance and evacuation as distinct abstract states. Avoid duplicate effects. |
 | CU-006D | P0 | Objetivos, consequências e avaliação | Track each person's outcome, distinguish reports from confirmed facts and summarize peaceful, partial and adverse endings. |
 | CU-006E | P0 | [Integração e playtest de Fractured Trust](missions/001_FRACTURED_TRUST.md) | Play from briefing through report, reset and replay the scenario. Record human playtest findings and regressions. |
@@ -23,6 +24,20 @@
 | CU-010 | P1 | Abstract recon equipment | Configurable camera/drone sensor and observation record; resource and visibility tests |
 | CU-011 | P1 | Equipment/style variety | Distinct abstract effects and trade-offs; no real procedural replication |
 | CU-012 | P2 | Campaign/editor | Deferred until vertical slice validated |
+
+## CU-006BR follow-up
+
+[Independent findings](reviews/CU-006B_TECHNICAL_REVIEW.md) after the three required corrections. All five items below have low severity and are deferred. Priorities indicate proposed scheduling, subject to owner review.
+
+| ID | Priority | Dependency and timing | Acceptance |
+|---|---|---|---|
+| R-04 | P1 | Door completion and scheduler transition ordering under ADR 0010, after CU-006BR | Fail an active Inspect at the instant Close commits. Eliminate the remaining 1/60 s delay without publishing a new sighting or changing other queues. |
+| R-05 | P1 | Approved DES-01 layout, before changing the floor plan | Replace fixed bounds and symmetric door indices with instance bounds and door descriptors. Preserve the lab and existing route, sight and selection tests. |
+| R-06 | P1 | CU-006BR regression coverage, before CU-006D | Extract cover state and residence input handling incrementally from LabSession and CommandLab. Keep replay traces and HUD behavior stable. |
+| R-07 | P2 | DES-03 and a decision on future openings, lane ownership and landing reservations, evaluate in CU-007 | Assess chained Approach → Open → Inspect, Open → Move and group stair transfers with cancellation and atomic rejection tests. |
+| R-08 | P2 | R-05 and representative DES-01 geometry, profile in CU-007 | Measure full board rebuilds first. If warranted, update only affected cells and occluders and compare routing and sight against a full rebuild. |
+
+[Gemini’s DES-01 through DES-14 proposals at 77ea139](https://github.com/edner/CrisisUnit/blob/77ea13959454026655267d409f4d6c7f5cca4071/docs/reviews/CU-006B_GAME_DESIGN_REVIEW.md) remain references for future releases. The current overlay stays in place pending DES-02.
 
 ## CU-006B acceptance
 
