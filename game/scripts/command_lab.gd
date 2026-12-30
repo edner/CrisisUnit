@@ -59,6 +59,7 @@ func _ready() -> void:
 		session = Session.new(5, true)
 		world.residential = true
 		camera.toolbar_height = 46
+		hud.line_panel.toolbar_height = camera.toolbar_height
 	get_window().focus_exited.connect(_release_on_focus_loss)
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	add_child(world)

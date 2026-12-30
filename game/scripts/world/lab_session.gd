@@ -125,7 +125,8 @@ func _on_clear() -> void:
 
 
 func _tick_crisis(tick: int) -> void:
-	if crisis.step(tick, house.boards[1] if house else map):
+	var moved := crisis.step_on_floors(tick, house.boards) if house else crisis.step(tick, map)
+	if moved:
 		_perceive()
 
 
@@ -359,6 +360,8 @@ func face(actors: Array[int], point: Vector2, live: bool, options: Order.Options
 	var conflict := live_conflict(actors, FACE) if live else _validate(actors, options)
 	if not conflict.is_empty():
 		return conflict
+	if _split(actors):
+		return "Select agents on one floor."
 	var changes: Array[Edit.Change] = []
 	for actor: int in actors:
 		var origin := _positions[actor] if live else _origin(actor)
