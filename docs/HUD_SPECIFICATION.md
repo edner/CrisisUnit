@@ -12,6 +12,14 @@ States must use icons/text in addition to color. HUD must not reveal unobserved 
 
 ## Interaction modes
 
+### CU-006B residence
+
+Choose **House** in the lab header. **Lab** returns to the original scene. Use **Reset** before switching once the clock has started or orders exist. **Ground** and **Upper** (Page Down and Page Up) select a cutaway. G and U on the roster and contact panel identify floors. Selecting a single agent or cycling contacts with N shows the corresponding floor.
+
+- Select A1. Click a door label or cycle doors in the top bar. D1 starts selected. In Planning, press **Approach** (M), **Open**, then **GO**. After opening, use **Inspect** for a timed observation or click open ground to move. **Close** restores the barrier when the doorway is clear.
+- Select A4 and **Stairs**. In Live, use **Approach**, wait for arrival and press **Go up**. The view follows a selected agent on completion. **Go down** reverses the trip. A view change alone never transfers anyone.
+- The cutaway filters agents, contact markers, routes and picking. The timeline still covers the whole team. Close Negotiate with I to uncover the map controls. [Rendered examples](reviews/CU-006B_TECHNICAL_REPORT.md).
+
 ### CU-006A external line
 
 The **Mission** readout under Crisis Unit tracks global time. The large badge tracks the command round. A finished round can coexist with a live mission. Press **GO** or **Enter** with an empty plan to start the mission without an order. The first immediate command in Ready also starts time. Planning freezes an active mission even with no orders. Tab alone never resumes it. Use **Resume** or **Space** to continue, or **GO** for new drafts.

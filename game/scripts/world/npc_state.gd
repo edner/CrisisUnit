@@ -4,6 +4,7 @@ extends RefCounted
 enum State { UNAWARE, CONCERNED, COMMUNICATING, COMPLIANT, RESOLVED, MOVING, LISTENING, RESTING }
 enum Stimulus { DIALOGUE, QUESTION, OFFER, PRESSURE, DISCONNECT }
 
+var level := 0
 var position: Vector2
 var suspect: bool
 var stressed: bool

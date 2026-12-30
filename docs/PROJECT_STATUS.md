@@ -1,5 +1,29 @@
 # Shared status — 2026-12-30
 
+## CU-006BR — Residence Reliability
+
+[PR #13](https://github.com/edner/CrisisUnit/pull/13) merged into `develop/holiday-foundation` at [38aa449](https://github.com/edner/CrisisUnit/commit/38aa449932bac002c5838ba8dc94071fbacffccc) with both parents and the full approved tree of `e2d068f`. The entries below describe the earlier review state.
+
+**Correction under review.** Branch `fix/cu-006br-residence-reliability` starts at `050429d` and targets `feature/cu-006b-residence`. Tests in `1844b27` reproduce R-01–R-03 from [Claude’s independent review](reviews/CU-006B_TECHNICAL_REVIEW.md). Fixes in `b446635` keep the toolbar usable during calls, select the walker’s own board privately and reject mixed-floor Face before submission. Under `game/scripts/`, changes cover `command_lab.gd`, `presentation/negotiation_panel.gd`, `crisis/lab_crisis.gd` and `world/lab_session.gd`. Both residence suites and `run_hud_review.sh` include the new checks and capture.
+
+**Evidence.** [Before and after](reviews/CU-006BR_TECHNICAL_REPORT.md) and [validation](TESTING.md#cu-006br) cover 24 passing suites in the worktree and clean archive, two smoke launches, 400 seeds × four steps, 96 crisis runs, multi-floor replays and 27 graphical runs. No toolbar intersection at any of the three window sizes.
+
+**Next task.** Owner review of CU-006BR and then the integration decision for [#14](https://github.com/edner/CrisisUnit/pull/14). The open panel still covers part of the map. [R-04–R-08](BACKLOG.md#cu-006br-follow-up), human trackpad testing and Windows validation remain pending. [#15](https://github.com/edner/CrisisUnit/pull/15) remains a design reference. CU-006C has not started.
+
+## CU-006B — Residence, doors and multiple floors
+
+**Published for review in [PR #14](https://github.com/edner/CrisisUnit/pull/14).** The branch `feature/cu-006b-residence` targets `feature/cu-006a-crisis-simulation` at `e2d068f`. The open CU-006A [PR #13](https://github.com/edner/CrisisUnit/pull/13) targets `develop/holiday-foundation` at `4faec85`. This keeps the residence review separate. Recheck the base and comparison against development after #13 lands. Neither review was merged during this delivery.
+
+**Revisions.** [Implementation 761c063](https://github.com/edner/CrisisUnit/commit/761c0634a5e3c3c0dabd600f7a2579fb884b17ab) and [evidence aa7ebdb](https://github.com/edner/CrisisUnit/commit/aa7ebdb762e564474700d61380a6c1e9d9f8e9e7) share game tree `dcc608f5823193e8e796b6d2ed9aa099ca9fd5df`. The publication update changes documentation only.
+
+**Scope and files.** Start the original lab and choose **House**. The new `game/scenes/residence.tscn` shares the command controller. Under `game/scripts`, `world/residence.gd` owns both boards, six openings, inspections and transfers. The session, order edits, NPC state, crisis path and team reports track the actor’s floor. The residence bar and view, camera, HUD, world, overlay and order text project one floor at a time. [ADR 0010](decisions/0010-residence.md) records the decision. See the [technical report](reviews/CU-006B_TECHNICAL_REPORT.md) for controls and four captures.
+
+**Verification.** Both [test runners](TESTING.md#cu-006b) passed again on a clean archive of `aa7ebdb` on macOS with Godot 4.8 Standard. Import, 24 headless suites and ten-frame launches of both scenes passed. The scheduler reproduced identical traces across four steps for 400 seeds with zero violations. All 27 graphical runs passed. All 117 PNG dimensions matched the three window sizes. See the [acceptance matrix](BACKLOG.md#cu-006b-acceptance).
+
+**Limits and next task.** Fixed furnishings are public. The exercise uses placeholder occupants. Wait for Open before planning a crossing. A stair transfer ends one agent’s lane and reserves the destination landing. Human trackpad testing and Windows export remain pending. The owner’s review of CU-006B remains open. CU-006C is planned and has not started.
+
+## Earlier milestones
+
 ## CU-006A — Crisis simulation, negotiation and dynamic NPC behavior
 
 **Ready for review** on `feature/cu-006a-crisis-simulation` against `develop/holiday-foundation`. Remote baseline verified at `4faec8563a206222a208c7bff3530a9998de5880`. Implementation [460e4f4](https://github.com/edner/CrisisUnit/commit/460e4f42f0a46460c133e2f3c5e5418651cba231) has game tree `ccb7f0e211c898b11808227d3809f4aed6c19ded`.

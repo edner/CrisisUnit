@@ -13,6 +13,7 @@ class Options:
 var id: int
 var actor: int
 var action: StringName
+var door_id := -1
 var contact_id := -1
 var face_point := Vector2.INF
 var result := ""

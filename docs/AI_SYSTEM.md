@@ -59,6 +59,12 @@ A ação `Communicate` aparece como Talk. O jogador escolhe um único agente com
 | `Compliant` | Acordo confirmado | `Resolved` no mesmo lote. Registrar uma única resolução pacífica |
 | `Resolved` | Nova tentativa | Impedir duplicação. Preservar o resultado |
 
+## CU-006B
+
+A percepção exige coincidência de pavimento antes do teste de visão. O relatório guarda o andar do último avistamento, a posição e as fontes confirmadas. Apenas uma nova observação atualiza o registro. Um marcador antigo não autoriza Talk. Uma porta aberta permite detecção passiva e continua sujeita a orientação, paredes e móveis.
+
+Na residência, o perfil móvel circula dentro do escritório. O relógio de missão mantém a rota e a negociação enquanto o jogador olha outro andar. [Inspect](decisions/0010-residence.md) usa a mesma projeção de conhecimento da equipe. O movimento dos olhos é temporário e a identificação depende da amostra final.
+
 ## CU-006A
 
 A [ADR 0009](decisions/0009-mission-clock-and-negotiation.md) amplia o laboratório com um exercício de linha externa e deslocamento autônomo. As posições da tabela anterior são as iniciais. O relógio usa passos globais de 100 ms, inclusive depois da última ordem. O tempo de rodada e a amostragem de movimento dos agentes continuam separados.

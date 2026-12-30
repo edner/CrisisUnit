@@ -7,6 +7,7 @@ const Ui = preload("res://scripts/presentation/lab_ui.gd")
 const GROUND := Plane(Vector3.UP, 0)
 const OFFSET := Vector3(20, 20, 20)
 
+var toolbar_height := 0.0
 var map: LabMap
 var focus := Vector2.ZERO
 var _zoom := 1.0
@@ -24,7 +25,7 @@ func _ready() -> void:
 func _frame() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	# Leave room for the roster, header and command dock at the home zoom.
-	var height := maxf(viewport_size.y - Ui.HEADER - Ui.DOCK - 16.0, 300.0)
+	var height := maxf(viewport_size.y - Ui.HEADER - Ui.DOCK - toolbar_height - (32.0 if toolbar_height else 16.0), 300.0)
 	var width := maxf(viewport_size.x - 368.0, 500.0)
 	size = maxf(10.5 / height, 17.5 / width) * viewport_size.y / _zoom
 	_place()
@@ -33,7 +34,7 @@ func _frame() -> void:
 func _place() -> void:
 	focus = focus.clamp(LabMap.FLOOR.position, LabMap.FLOOR.end)
 	# Center the board slightly above viewport center, between the two HUD bars.
-	var shift := (Ui.DOCK - Ui.HEADER) * 0.5 * size / get_viewport().get_visible_rect().size.y
+	var shift := (Ui.DOCK - Ui.HEADER - toolbar_height) * 0.5 * size / get_viewport().get_visible_rect().size.y
 	position = OFFSET + LabMap.world(focus) - basis.y * shift
 	framing_changed.emit()
 

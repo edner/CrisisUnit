@@ -21,13 +21,14 @@ Variações de abordagem discreta/dinâmica/emergencial, câmera de inspeção/m
 
 A [CU-005C](decisions/0008-context-cover.md) explora uma escolha entre manter a proteção da parede e observar por um breve período. Uma nova informação pode mudar a próxima ordem. O jogador vê a distribuição do grupo antes de confirmar. Cada quina comporta um agente em pé (Stand) e um agachado (Low), mesmo que cheguem em momentos diferentes. Os agentes de apoio (Support) ocupam posições separadas. O protótipo não simula combate.
 
+## Residência e portas na CU-006B
+
+O jogador escolhe **House** para explorar uma residência de dois andares. A planta, as divisórias, os móveis fixos e os estados das seis portas são públicos. Cada pessoa aparece somente quando um agente a percebe. Trocar o andar exibido permite organizar a equipe sem descobrir ocupantes.
+
+Uma porta fechada interrompe circulação e visão. **Approach** leva um agente até o lado acessível da porta. **Open** libera a passagem ao terminar. O jogador decide entre entrar com Move, conversar quando houver visão frontal ou investir tempo em **Inspect**. A inspeção dura 1,2 s e pode ser cancelada. O indicador de exposição mostra o tempo restante. O ponto de vista avança até perto do vão e retorna. A ausência de contato não garante que o cômodo esteja vazio.
+
+O fechamento pode interromper a inspeção de outro agente. O último avistamento fica associado ao andar e ao ID descoberto. A escada leva um agente por vez ao outro pavimento. Ver [controles](HUD_SPECIFICATION.md#cu-006b-residence) e [decisões de projeto](decisions/0010-residence.md).
+
 ## Proposta para portas
 
-**Inspect opening** é uma ideia para avaliar quando o cenário tiver portas funcionais. A inspiração em “pie” vira uma escolha de tempo e de informação na interface. Uma porta é um objeto selecionável. O jogador pode pedir uma inspeção curta ou manter a ordem até o fim. A timeline mostra progresso e um indicador de exposição, sem desenhar o campo de visão. A duração pode aumentar o que foi observado, sem garantir que o espaço esteja vazio ou seguro.
-
-- Porta fechada bloqueia visão. A ordem explica o impedimento sem revelar o interior. A abertura depende de uma ação separada.
-- A inspeção atualiza o conhecimento aos poucos, limitada à geometria visível e à orientação do agente. Pausar congela a amostra. Cancelar recolhe o agente e conserva apenas os contatos já vistos. Se a porta fechar durante a ação, a observação termina e os relatos sem fonte viram fantasmas.
-- Inspecionar nunca atravessa o limite por conta própria. O jogador decide se quer prosseguir com Move, observar outra vez ou conversar. Integrantes de apoio preservam as próprias filas. Nenhuma informação privada deve influenciar a prévia.
-- Para aceitar o protótipo de portas, verificar oclusão, interrupção, mudança de estado da porta, repetição determinística, manutenção dos IDs conhecidos e ausência de travessia automática.
-
-Esta proposta permanece fora da implementação da CU-005C.
+A proposta da CU-005C originou a inspeção temporizada da CU-006B. Duração variável por pressão contínua e equipamentos de inspeção continuam fora do protótipo.

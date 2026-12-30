@@ -1,5 +1,6 @@
 extends Node3D
 ## Original primitive greybox. The footprints come from the same map as the pathfinder.
+const ResidenceView = preload("res://scripts/presentation/residence_view.gd")
 const Layout = preload("res://scripts/world/cover_layout.gd")
 const LabMap = preload("res://scripts/world/lab_map.gd")
 const Marker = preload("res://scripts/presentation/contact_marker.gd")
@@ -8,6 +9,7 @@ const CYAN := Color("#49e6f8")
 const STEEL := Color("#7d939d")
 const INK := Color("#132839")
 
+var residential := false
 var obstacles := Node3D.new()
 var units: Array[Node3D] = []
 var _torsos: Array[Node3D] = []
@@ -15,7 +17,7 @@ var _legs: Array[Node3D] = []
 var markers: Array[Marker] = []
 
 
-func show_contacts(reports: Array[Report]) -> void:
+func show_contacts(reports: Array[Report], level := 0) -> void:
 	while markers.size() > reports.size():
 		var old: Marker = markers.pop_back()
 		remove_child(old)
@@ -25,6 +27,7 @@ func show_contacts(reports: Array[Report]) -> void:
 			var marker := Marker.new()
 			add_child(marker)
 			markers.append(marker)
+		markers[report.id - 1].visible = report.level == level
 		markers[report.id - 1].display(report)
 
 
@@ -40,14 +43,16 @@ func _ready() -> void:
 	add_child(sky)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-48, -32, 0)
-	light.light_energy = 0.95
+	light.light_energy = 0.54 if residential else 0.95
 	light.shadow_enabled = true
 	light.directional_shadow_max_distance = 60
 	add_child(light)
-	_floor()
+	if not residential:
+		_floor()
 	add_child(obstacles)
 	for i: int in range(LabMap.SPAWNS.size()):
-		_pad(LabMap.pad(i))
+		if not residential:
+			_pad(LabMap.pad(i))
 		units.append(_agent())
 
 
@@ -67,10 +72,15 @@ func _floor() -> void:
 			_box(self, Vector3(6.92 * corner, 0.01, 4.5 * side), Vector3(0.1, 0.02, 0.9), CYAN)
 
 
-func set_map(board: LabMap) -> void:
+func set_map(board: LabMap, house: ResidenceView.House = null, level := 0) -> void:
 	for old: Node in obstacles.get_children():
 		obstacles.remove_child(old)
 		old.queue_free()
+	if house:
+		var view := ResidenceView.new()
+		obstacles.add_child(view)
+		view.build(house, level)
+		return
 	for block: Rect2 in board.walls:
 		_obstacle(block)
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — CU-006BR • 2026-12-30
+
+- Integrated CU-006A through [#13](https://github.com/edner/CrisisUnit/pull/13) into `develop/holiday-foundation` at `38aa449`, retaining the approved history.
+- In House, use Ground, Upper and the door controls while negotiating. The panel keeps the timeline clear.
+- Mobile NPCs now use the obstacles on their own floor. Live and Planning reject a mixed-floor Face command for the entire selection.
+- Added [regressions and captures](docs/reviews/CU-006BR_TECHNICAL_REPORT.md) and archived the [independent review](docs/reviews/CU-006B_TECHNICAL_REVIEW.md).
+
+## Unreleased — CU-006B • 2026-12-30
+
+- [PR #14](https://github.com/edner/CrisisUnit/pull/14) adds **House** alongside the command lab. Switch floors, coordinate four agents and open, inspect or close six doors. Stair transfers reserve the landing and preserve the original floor until completion.
+- The team remembers the floor of each sighting. A closed door blocks both movement and sight. Changing the view reveals no occupants.
+- This review builds on CU-006A in [PR #13](https://github.com/edner/CrisisUnit/pull/13). See the [technical report and captures](docs/reviews/CU-006B_TECHNICAL_REPORT.md) and [acceptance checks](docs/BACKLOG.md#cu-006b-acceptance).
+
 ## Unreleased — Development consolidation • 2026-12-29
 
 - Integrated [#12](https://github.com/edner/CrisisUnit/pull/12), [#11](https://github.com/edner/CrisisUnit/pull/11), [#10](https://github.com/edner/CrisisUnit/pull/10) and [#3](https://github.com/edner/CrisisUnit/pull/3) in order on `develop/holiday-foundation`. Merge [`1d2836e`](https://github.com/edner/CrisisUnit/commit/1d2836e6baf3f1540fc083aeb77d45447af8043e) retains the complete tree reviewed at `f208c0d`, including the independent reports and audit suites.
