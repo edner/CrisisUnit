@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 540" width="1280" height="540" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif">
+  <rect width="1280" height="540" fill="#0d1520"/>
+  <text x="24" y="34" fill="#54dce8" font-size="16" font-weight="700" letter-spacing="1.2">CRISIS UNIT — ART BIBLE v0.1 · PALETAS STYLIZED REALISM (A × B × C) &amp; ORÇAMENTO PBR / LOD</text>
+
+  <!-- Variation A -->
+  <g transform="translate(24, 54)">
+    <rect width="396" height="220" rx="8" fill="#111c27" stroke="#26384a"/>
+    <text x="16" y="26" fill="#e6eef6" font-size="13" font-weight="700">A · CINEMATIC STYLIZED REALISM</text>
+    <text x="16" y="44" fill="#8ea3b5" font-size="11">Atmosférico · Alto contraste dramático · Crepúsculo / Noturno</text>
+    <rect x="16" y="60" width="54" height="54" rx="4" fill="#0D141C" stroke="#2d3e50"/><text x="43" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#0D141C</text>
+    <rect x="78" y="60" width="54" height="54" rx="4" fill="#1E2B38"/><text x="105" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#1E2B38</text>
+    <rect x="140" y="60" width="54" height="54" rx="4" fill="#3D4B56"/><text x="167" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#3D4B56</text>
+    <rect x="202" y="60" width="54" height="54" rx="4" fill="#8F7C68"/><text x="229" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#8F7C68</text>
+    <rect x="264" y="60" width="54" height="54" rx="4" fill="#D99B52"/><text x="291" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#D99B52</text>
+    <rect x="326" y="60" width="54" height="54" rx="4" fill="#4EC5D4"/><text x="353" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#4EC5D4</text>
+    <text x="16" y="156" fill="#c7d5e0" font-size="10.5">• Saturação ambiente: 12–22% · Sombras profundas</text>
+    <text x="16" y="174" fill="#c7d5e0" font-size="10.5">• Luz exterior: 7200K azul-ardósia · Interior: 2900K âmbar</text>
+    <text x="16" y="192" fill="#e0a854" font-size="10.5">• Risco RTS: zonas escuras podem ocultar quinas/portas</text>
+  </g>
+
+  <!-- Variation B -->
+  <g transform="translate(442, 54)">
+    <rect width="396" height="220" rx="8" fill="#111c27" stroke="#26384a"/>
+    <text x="16" y="26" fill="#e6eef6" font-size="13" font-weight="700">B · TACTICAL STYLIZED REALISM</text>
+    <text x="16" y="44" fill="#8ea3b5" font-size="11">Funcional · Leitura estratégica imediata · Nublado neutro</text>
+    <rect x="16" y="60" width="54" height="54" rx="4" fill="#121C26" stroke="#2d3e50"/><text x="43" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#121C26</text>
+    <rect x="78" y="60" width="54" height="54" rx="4" fill="#273847"/><text x="105" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#273847</text>
+    <rect x="140" y="60" width="54" height="54" rx="4" fill="#5A6B78"/><text x="167" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#5A6B78</text>
+    <rect x="202" y="60" width="54" height="54" rx="4" fill="#B8AEA0"/><text x="229" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#B8AEA0</text>
+    <rect x="264" y="60" width="54" height="54" rx="4" fill="#E0A854"/><text x="291" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#E0A854</text>
+    <rect x="326" y="60" width="54" height="54" rx="4" fill="#5DEAF2"/><text x="353" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#5DEAF2</text>
+    <text x="16" y="156" fill="#c7d5e0" font-size="10.5">• Saturação ambiente: 8–18% · Alto fill de luz indireta</text>
+    <text x="16" y="174" fill="#c7d5e0" font-size="10.5">• Luz exterior: 6000K difusa · Sombras macias e limpas</text>
+    <text x="16" y="192" fill="#e0a854" font-size="10.5">• Risco FPS: pode parecer clínico/frio em primeira pessoa</text>
+  </g>
+
+  <!-- Variation C (RECOMMENDED) -->
+  <g transform="translate(860, 54)">
+    <rect width="396" height="220" rx="8" fill="#132230" stroke="#54dce8" stroke-width="2"/>
+    <text x="16" y="26" fill="#54dce8" font-size="13" font-weight="700">C · HYBRID STYLIZED REALISM ★ RECOMENDADA</text>
+    <text x="16" y="44" fill="#a5bbc9" font-size="11">Geometria única RTS + FPS · Tensão narrativa + leitura limpa</text>
+    <rect x="16" y="60" width="54" height="54" rx="4" fill="#0F1924" stroke="#2d3e50"/><text x="43" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#0F1924</text>
+    <rect x="78" y="60" width="54" height="54" rx="4" fill="#223242"/><text x="105" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#223242</text>
+    <rect x="140" y="60" width="54" height="54" rx="4" fill="#536270"/><text x="167" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#536270</text>
+    <rect x="202" y="60" width="54" height="54" rx="4" fill="#C7BFA9"/><text x="229" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#C7BFA9</text>
+    <rect x="264" y="60" width="54" height="54" rx="4" fill="#D99F59"/><text x="291" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#D99F59</text>
+    <rect x="326" y="60" width="54" height="54" rx="4" fill="#54DCE8"/><text x="353" y="130" fill="#a5bbc9" font-size="9" text-anchor="middle">#54DCE8</text>
+    <text x="16" y="156" fill="#e6eef6" font-size="10.5">• Saturação ambiente: 14–24% · Fill controlado p/ leitura RTS</text>
+    <text x="16" y="174" fill="#e6eef6" font-size="10.5">• Contraste quente (3200K interno) × frio (6500K crepúsculo)</text>
+    <text x="16" y="192" fill="#6ee0a8" font-size="10.5">• Único set de meshes/PBR válido a 22 m (RTS) e 1,2 m (FPS)</text>
+  </g>
+
+  <!-- Technical Budget Strip (Bottom) -->
+  <g transform="translate(24, 294)">
+    <rect width="1232" height="222" rx="8" fill="#111c27" stroke="#26384a"/>
+    <text x="18" y="28" fill="#54dce8" font-size="13" font-weight="700">PADRÕES TÉCNICOS INICIAIS — HYBRID STYLIZED REALISM (METAS PARA MACBOOK AIR M4 · 16 GB · GODOT 4.8)</text>
+
+    <!-- Table Header -->
+    <rect x="18" y="42" width="1196" height="28" rx="4" fill="#1a2b3b"/>
+    <text x="32" y="60" fill="#a5bbc9" font-size="11" font-weight="700">CATEGORIA DE ASSET</text>
+    <text x="270" y="60" fill="#a5bbc9" font-size="11" font-weight="700">LOD0 (FPS / CLOSE)</text>
+    <text x="450" y="60" fill="#a5bbc9" font-size="11" font-weight="700">LOD1 (RTS MÉDIO)</text>
+    <text x="630" y="60" fill="#a5bbc9" font-size="11" font-weight="700">LOD2 (DISTANTE)</text>
+    <text x="800" y="60" fill="#a5bbc9" font-size="11" font-weight="700">TEXTURAS PBR (ORM)</text>
+    <text x="1000" y="60" fill="#a5bbc9" font-size="11" font-weight="700">ROUGHNESS ALVO</text>
+
+    <!-- Rows -->
+    <text x="32" y="92" fill="#e6eef6" font-size="11">Operadores / Personagens (1,78 m)</text>
+    <text x="270" y="92" fill="#c7d5e0" font-size="11">14k – 22k tris</text>
+    <text x="450" y="92" fill="#c7d5e0" font-size="11">6k – 9k tris</text>
+    <text x="630" y="92" fill="#c7d5e0" font-size="11">2,5k – 4k tris</text>
+    <text x="800" y="92" fill="#c7d5e0" font-size="11">2048×2048 (1–2 atlas)</text>
+    <text x="1000" y="92" fill="#c7d5e0" font-size="11">Tecido 0.78–0.90 · Metal 0.30–0.45</text>
+
+    <line x1="18" y1="104" x2="1214" y2="104" stroke="#1e3040"/>
+    <text x="32" y="124" fill="#e6eef6" font-size="11">Módulos Arquitetônicos (2×3 m)</text>
+    <text x="270" y="124" fill="#c7d5e0" font-size="11">150 – 600 tris</text>
+    <text x="450" y="124" fill="#c7d5e0" font-size="11">80 – 250 tris</text>
+    <text x="630" y="124" fill="#c7d5e0" font-size="11">Box simplificado</text>
+    <text x="800" y="124" fill="#c7d5e0" font-size="11">1024² tileable / trim</text>
+    <text x="1000" y="124" fill="#c7d5e0" font-size="11">Reboco 0.82–0.92 · Madeira 0.45–0.65</text>
+
+    <line x1="18" y1="136" x2="1214" y2="136" stroke="#1e3040"/>
+    <text x="32" y="156" fill="#e6eef6" font-size="11">Portas &amp; Janelas Interativas</text>
+    <text x="270" y="156" fill="#c7d5e0" font-size="11">800 – 1,8k tris</text>
+    <text x="450" y="156" fill="#c7d5e0" font-size="11">350 – 700 tris</text>
+    <text x="630" y="156" fill="#c7d5e0" font-size="11">120 tris</text>
+    <text x="800" y="156" fill="#c7d5e0" font-size="11">1024×1024 trim sheet</text>
+    <text x="1000" y="156" fill="#c7d5e0" font-size="11">Madeira 0.50 · Vidro 0.08–0.15</text>
+
+    <line x1="18" y1="168" x2="1214" y2="168" stroke="#1e3040"/>
+    <text x="32" y="188" fill="#e6eef6" font-size="11">Mobiliário Hero / Veículo Garagem</text>
+    <text x="270" y="188" fill="#c7d5e0" font-size="11">1,5k–4k / 12k–18k</text>
+    <text x="450" y="188" fill="#c7d5e0" font-size="11">600–1,5k / 5k–8k</text>
+    <text x="630" y="188" fill="#c7d5e0" font-size="11">200 / 2k tris</text>
+    <text x="800" y="188" fill="#c7d5e0" font-size="11">1024² (props) / 2048²</text>
+    <text x="1000" y="188" fill="#c7d5e0" font-size="11">Estofado 0.85 · Lataria 0.25–0.38</text>
+
+    <text x="18" y="212" fill="#8ea3b5" font-size="10">Nota: valores acima são METAS DE PROJETO (não benchmarks medidos). Alvo de cena completa Fractured Trust: &lt; 250k tris visíveis em RTS, &lt; 180 draw calls, 60 fps em 1080p no M4.</text>
+  </g>
+</svg>
