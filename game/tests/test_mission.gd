@@ -8,6 +8,7 @@ func _initialize() -> void:
 	_privacy()
 	_early()
 	_failure()
+	_stop_during_handoff()
 	var local := _full(1.0, false)
 	check(local.get("evaluation", {}).get("outcome") == "Successful Resolution", "Local resolution path")
 	var expected := _full(10.0)
@@ -126,6 +127,24 @@ func _failure() -> void:
 	var final := s.mission_report()
 	check(final.evaluation.outcome == "Adverse Outcome" and final.evaluation.score <= 35 and final.later.is_empty(),
 			"Agreement cannot hide a loss")
+
+
+func _stop_during_handoff() -> void:
+	var s := _assisted()
+	s.care([0], Care.ESCORT, 1, true)
+	s.advance(3)
+	s.care([0], Care.EVACUATE, 1, true)
+	s.advance(1)
+	check(s.crisis.support.report().status == "Assigned" and s.end_mission(true), "Stop during handoff")
+	var final := s.mission_report()
+	check(final.evacuated == 0 and final.assisted == 1 and final.support == "Available"
+			and s._medical.reservations.transfer < 0 and s.pending_contact(1) == null
+			and s.routes.is_empty() and s.plan.orders[-1].state == State.CANCELLED,
+			"Terminal batch releases claims without completing handoff")
+	check(not s.plan.set_condition(&"release", true) and not s.crisis.line.send(0)
+			and not s.plan.cancel(6) and final.events.back().id == "end", "No terminal effects")
+	s.reset()
+	check(not s.clock.finished and s.plan.orders.is_empty(), "Reset after handoff stop")
 
 
 func _full(step: float, remote := true) -> Dictionary:

@@ -9,6 +9,10 @@ const Overlay = preload("res://scripts/presentation/lab_overlay.gd")
 const Hud = preload("res://scripts/presentation/lab_hud.gd")
 
 const Order = preload("res://scripts/commands/command_order.gd")
+var tracker := preload("res://scripts/presentation/objective_tracker.gd").new()
+var debrief := preload("res://scripts/presentation/mission_debrief.gd").new()
+var _revision := -1
+var _started := false
 var bar := ResidenceBar.new()
 var medical := MedicalPanel.new()
 var overlay: Overlay
@@ -24,6 +28,45 @@ func _init(hud: Hud, markers: Overlay, model: Session) -> void:
 	hud.add_child(bar)
 	hud.move_child(bar, hud.line_panel.get_index())
 	hud.add_child(medical)
+	hud.add_child(tracker)
+	hud.add_child(debrief)
+	bar.objectives_requested.connect(_toggle.bind(hud))
+	hud.line_panel.visibility_changed.connect(_close_if_open.bind(hud.line_panel))
+	medical.visibility_changed.connect(_close_if_open.bind(medical))
+	tracker.end_requested.connect(_finish)
+
+
+func _close_if_open(panel: Control) -> void:
+	if panel.visible:
+		tracker.hide()
+
+
+func _toggle(hud: Hud) -> void:
+	hud.line_panel.hide()
+	medical.hide()
+	update_tracker()
+	tracker.visible = not tracker.visible
+
+
+func update_tracker() -> void:
+	if _revision == session.mission_revision() and _started == session.clock.started:
+		return
+	_revision = session.mission_revision()
+	_started = session.clock.started
+	bar.objectives.text = tracker.display(session.objectives(), _started)
+
+
+func _finish(early: bool) -> void:
+	if session.end_mission(early):
+		tracker.hide()
+		debrief.display(session.mission_report())
+
+
+func reset() -> void:
+	_revision = -1
+	tracker.hide()
+	debrief.hide()
+	medical.hide()
 
 
 func view(level: int) -> void:

@@ -56,6 +56,9 @@ do
     run_checked "$dir/medical.log" --resolution "$size" --quit-after 600 \
         --script res://tests/test_medical_hud.gd -- "--capture-dir=$dir"
     grep -Fxq 'Medical HUD: 0 failures' "$dir/medical.log"
+    run_checked "$dir/mission.log" --resolution "$size" --quit-after 600 \
+        --script res://tests/test_mission_hud.gd -- "--capture-dir=$dir"
+    grep -Fxq 'Mission HUD: 0 failures' "$dir/mission.log"
     for frame in 01-links 02-reordered 03-shared-start 04-retarget 05-modifiers 06-history \
             07-picker 08-cycle 09-sync 10-running 11-finished 12-live-group 13-tactical-pause \
             14-live-paused 15-sync-conflict 16-detected 17-observed 18-last-seen \
@@ -63,9 +66,10 @@ do
             25-cover 26-peek 27-cover-preview 28-cover-pair 29-corner-join 30-corner-swap 31-held-peek \
             32-crisis-paused 33-crisis-partial 34-crisis-agreed 35-crisis-memory \
             36-residence 37-door-inspection 38-upper 39-study 40-house-line \
-            41-assessment 42-care-paused 43-escort 44-evacuated 45-calling
+            41-assessment 42-care-paused 43-escort 44-evacuated 45-calling \
+            46-objectives 47-partial 48-protection 49-debrief
     do
         test -s "$dir/$frame.png" || exit 1
     done
 done
-printf 'Review the 135 frames, pointer positions and actual sizes recorded in %s\n' "$output"
+printf 'Review the 147 frames, pointer positions and actual sizes recorded in %s\n' "$output"

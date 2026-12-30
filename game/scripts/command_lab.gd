@@ -90,6 +90,8 @@ func _ready() -> void:
 	hud.switch_scenario.connect(_switch_scenario)
 	if residential:
 		_residence = ResidenceControls.new(hud, overlay, session)
+		_residence.debrief.reset_requested.connect(_reset)
+		_residence.debrief.lab_requested.connect(_switch_scenario)
 		bar = _residence.bar
 		medical = _residence.medical
 		bar.view_requested.connect(_view_floor)
@@ -137,7 +139,7 @@ func _set_map(board: LabMap) -> void:
 
 
 func _switch_scenario() -> void:
-	if session.clock.started or not session.plan.orders.is_empty():
+	if not session.clock.finished and (session.clock.started or not session.plan.orders.is_empty()):
 		_refresh("Reset before changing scenarios.")
 		return
 	var path := "res://scenes/command_lab.tscn" if residential else "res://scenes/residence.tscn"
@@ -186,6 +188,8 @@ func _feature_action(action: StringName) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if session.clock.finished:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if not _aim.is_empty() and event.keycode == KEY_ESCAPE:
 			_cancel_aim()
@@ -273,6 +277,11 @@ func _release_on_focus_loss() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if session.clock.finished:
+		if event is InputEventKey and event.pressed and not event.echo and event.shift_pressed and event.keycode == KEY_R:
+			get_viewport().set_input_as_handled()
+			_reset()
+		return
 	# A pressed button can become disabled when the order takes its lane.
 	# Catch the matching release even over a panel or outside the button.
 	if event is InputEventKey and event.keycode == KEY_O and not event.pressed:
@@ -785,8 +794,8 @@ func _reset() -> void:
 	overlay.level = 0
 	overlay.fixture = session.house.layout.next_door(0) if residential else 0
 	hud.line_panel.reset()
-	if medical:
-		medical.hide()
+	if _residence:
+		_residence.reset()
 	_pick_low = false
 	_group_line = false
 	contact_id = -1
@@ -825,6 +834,8 @@ func _sync_floor() -> void:
 
 
 func _sync_units() -> void:
+	if _residence:
+		_residence.update_tracker()
 	_display.units(selection, _aim)
 	_sync_contacts()
 

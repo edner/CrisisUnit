@@ -2,6 +2,7 @@ extends PanelContainer
 const House = preload("res://scripts/world/residence.gd")
 const Ui = preload("res://scripts/presentation/lab_ui.gd")
 
+signal objectives_requested
 signal care_requested
 signal view_requested(level: int)
 signal focus_requested(id: int)
@@ -14,6 +15,7 @@ var toggle: Button
 var inspect: Button
 var stairs: Button
 var care: Button
+var objectives: Button
 var _action: StringName
 
 
@@ -30,14 +32,17 @@ func _ready() -> void:
 		button.toggle_mode = true
 		floors.append(button)
 	row.add_child(VSeparator.new())
+	row.add_theme_constant_override("separation", 3)
 	focus_button = Ui.button(row, "", focus_requested.emit.bind(-2), "Cycle doors or click a map label", true)
-	focus_button.custom_minimum_size.x = 160
+	focus_button.custom_minimum_size.x = 139
 	stairs = Ui.button(row, "Stairs", focus_requested.emit.bind(-1), "Select the stair landing", true)
 	stairs.toggle_mode = true
 	approach = Ui.button(row, "Approach", action_requested.emit.bind(&"Approach"), "Move to selected feature", true)
 	toggle = Ui.button(row, "", _toggle, "", true)
 	toggle.custom_minimum_size.x = 78
 	inspect = Ui.button(row, "Inspect", action_requested.emit.bind(House.INSPECT), "Observe an open doorway without crossing", true)
+	objectives = Ui.button(row, "Objectives", objectives_requested.emit, "View objectives and end mission", true)
+	Ui.semantic_text(objectives, Ui.CYAN)
 	care = Ui.button(row, "Care   K", care_requested.emit, "K   Medical assistance and evacuation", true)
 
 
