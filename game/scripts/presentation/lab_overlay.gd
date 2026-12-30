@@ -158,9 +158,10 @@ func _draw_features() -> void:
 	for item: Report in contacts:
 		if item.level == level:
 			occupied.append(Rect2(_screen(item.position, 1.04), Vector2.ZERO).expand(_screen(item.position)).grow(12))
-	for index: int in range(4):
-		var id := level * 3 + index if index < 3 else -1
-		var point := Session.House.door(id).get_center() if id >= 0 else Vector2(6.2, 2.3)
+	var ids := session.house.layout.on_floor(level)
+	ids.append(-1)
+	for id: int in ids:
+		var point := session.house.door(id).get_center() if id >= 0 else Vector2(6.2, 2.3)
 		var at := _screen(point, 0.55)
 		var opened := session.house.is_open(id)
 		var color := Ui.CYAN if id == -1 else (Ui.GREEN if opened else Ui.AMBER)

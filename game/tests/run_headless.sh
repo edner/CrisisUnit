@@ -54,5 +54,6 @@ run_suite test_crisis 'Crisis'
 run_suite test_crisis_hud 'Crisis HUD'
 run_suite test_residence 'Residence'
 run_suite test_residence_hud 'Residence HUD'
+run_suite test_scenario Scenario
 run_godot --quit-after 10 res://scenes/residence.tscn
 run_godot --quit-after 10

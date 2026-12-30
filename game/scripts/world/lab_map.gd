@@ -1,6 +1,6 @@
 extends RefCounted
 ## Immutable session geometry in X/Z. All walkable positions are cell centers.
-const FLOOR := Rect2(-7, -5, 14, 10)
+const DEFAULT_BOUNDS := Rect2(-7, -5, 14, 10)
 const CELL := 0.5
 const RADIUS := 0.34
 const HEIGHT := 0.85
@@ -17,18 +17,20 @@ const BLOCKS: Array[Rect2] = [
 ]
 const SPAWNS: Array[Vector2] = [Vector2(-4, 2), Vector2(-2, 2), Vector2(0, 2), Vector2(2, 2)]
 
+var bounds: Rect2
 var walls: Array[Rect2] = []
 var _grid := AStarGrid2D.new()
 var _occluders: Array[AABB] = []
 
 
-func _init(blocks: Array[Rect2] = BLOCKS) -> void:
+func _init(blocks: Array[Rect2] = BLOCKS, area := DEFAULT_BOUNDS) -> void:
+	bounds = area
 	walls = blocks.duplicate()
 	walls.make_read_only()
 	for block: Rect2 in blocks:
 		_occluders.append(AABB(world(block.position), world(block.size, HEIGHT)))
-	var region := Rect2i(Vector2i(FLOOR.position / CELL) + Vector2i.ONE,
-			Vector2i(FLOOR.size / CELL) - Vector2i.ONE)
+	var region := Rect2i(Vector2i(bounds.position / CELL) + Vector2i.ONE,
+			Vector2i(bounds.size / CELL) - Vector2i.ONE)
 	_grid.region = region
 	_grid.cell_size = Vector2.ONE * CELL
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES

@@ -57,7 +57,7 @@ func _ready() -> void:
 
 
 func _floor() -> void:
-	var floor_rect := LabMap.FLOOR
+	var floor_rect := LabMap.DEFAULT_BOUNDS
 	_box(self, Vector3(0, -0.21, 0), LabMap.world(floor_rect.size, 0.42), Color("#23394a"))
 	_box(self, Vector3(0, -0.045, 0), LabMap.world(floor_rect.size, 0.09), Color("#425964"))
 	for x: int in range(-6, 7):

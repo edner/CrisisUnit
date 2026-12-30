@@ -30,7 +30,7 @@ var crisis: Crisis
 var _talk_orders: Dictionary[int, int] = {}
 var groups := Groups.new(LabMap.SPAWNS.size())
 var house: House
-var _residential := false
+var _layout: House.Layout
 var map := LabMap.new():
 	get:
 		return house.boards[0] if house else map
@@ -77,8 +77,8 @@ var _knowledge := Knowledge.new()
 var _seed: int
 
 
-func _init(seed_value := 5, residence := false) -> void:
-	_residential = residence
+func _init(seed_value := 5, residence := false, scenario: House.Layout = null) -> void:
+	_layout = scenario if scenario else (House.Layout.new() if residence else null)
 	_seed = seed_value
 	plan.mission = clock
 	clock.on_tick = _tick_crisis
@@ -105,7 +105,7 @@ func _on_clear() -> void:
 	_corners.clear()
 	_new_slots.clear()
 	_peeks.clear()
-	_positions = LabMap.SPAWNS.duplicate()
+	_positions = _layout.spawns.duplicate() if _layout else LabMap.SPAWNS.duplicate()
 	low.resize(_positions.size())
 	low.fill(false)
 	_initial_headings.clear()
@@ -113,8 +113,8 @@ func _on_clear() -> void:
 	_headings = [west, west, Vector2.RIGHT, Vector2.RIGHT]
 	_people = Npc.scenario(_seed)
 	crisis = Crisis.new(_seed, _people[2], clock)
-	if _residential:
-		house = House.new()
+	if _layout:
+		house = House.new(_layout)
 		house.place(_people)
 		_headings.fill(Vector2.UP)
 		crisis.path = [Vector2(1.5, -2), Vector2(0, -2)]
@@ -149,9 +149,9 @@ func _split(actors: Array[int]) -> bool:
 func approach(actors: Array[int], id: int, live: bool, options: Order.Options = null) -> String:
 	if not house or actors.size() != 1 or not groups.valid_members(actors):
 		return "Select one agent."
-	if id != -1 and (id < 0 or id >= 6 or floori(id / 3.0) != level_of(actors[0])):
+	if id != -1 and id not in _layout.on_floor(level_of(actors[0])):
 		return "Select an opening on this floor."
-	var point := House.approach(id, _move_origin(actors[0]) if live else _origin(actors[0]))
+	var point := House.approach(id, _move_origin(actors[0]) if live else _origin(actors[0]), _layout)
 	return live_move(actors, point) if live else queue_move(actors, point, options)
 
 
@@ -253,7 +253,7 @@ func preview_cover(actors: Array[int], point: Vector2, live: bool, alternate := 
 	for actor: int in actors:
 		var slot := layout.slots[actor]
 		var goal := slot.point
-		if house and slot.wall not in House.PARTITIONS:
+		if house and slot.wall not in _layout.floors[level_of(actor)].partitions:
 			layout.error = "Choose a permanent wall."
 			return layout
 		if board.route(_origin(actor), goal).is_empty():
@@ -353,7 +353,7 @@ func switch_posture(actors: Array[int]) -> String:
 
 
 func _valid_face(origin: Vector2, point: Vector2) -> bool:
-	return point.is_finite() and LabMap.FLOOR.has_point(point) and origin.distance_to(point) >= 0.1
+	return point.is_finite() and map.bounds.has_point(point) and origin.distance_to(point) >= 0.1
 
 
 func face(actors: Array[int], point: Vector2, live: bool, options: Order.Options = null) -> String:

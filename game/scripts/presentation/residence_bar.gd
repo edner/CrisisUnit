@@ -47,7 +47,7 @@ func display(house: House, level: int, id: int, enabled: bool) -> void:
 		floors[i].set_pressed_no_signal(level == i)
 	var landing := id == -1
 	var opened := house.is_open(id)
-	focus_button.text = "Doors   ›" if landing else "D%d · %s   ›" % [id + 1, House.ROOMS[level][id % 3]]
+	focus_button.text = "Doors   ›" if landing else "D%d · %s   ›" % [id + 1, house.layout.doors[id].label]
 	Ui.semantic_text(focus_button, Ui.MUTED if landing else (Ui.GREEN if opened else Ui.AMBER))
 	stairs.set_pressed_no_signal(landing)
 	_action = House.STAIRS if landing else (House.CLOSE if opened else House.OPEN)

@@ -16,6 +16,7 @@ var _zoom := 1.0
 func _ready() -> void:
 	projection = PROJECTION_ORTHOGONAL
 	current = true
+	focus = map.bounds.get_center()
 	position = OFFSET
 	look_at(Vector3.ZERO)
 	get_viewport().size_changed.connect(_frame)
@@ -27,12 +28,13 @@ func _frame() -> void:
 	# Leave room for the roster, header and command dock at the home zoom.
 	var height := maxf(viewport_size.y - Ui.HEADER - Ui.DOCK - toolbar_height - (32.0 if toolbar_height else 16.0), 300.0)
 	var width := maxf(viewport_size.x - 368.0, 500.0)
-	size = maxf(10.5 / height, 17.5 / width) * viewport_size.y / _zoom
+	var span := (map.bounds.size.x + map.bounds.size.y) / 24.0
+	size = maxf(10.5 / height, 17.5 / width) * span * viewport_size.y / _zoom
 	_place()
 
 
 func _place() -> void:
-	focus = focus.clamp(LabMap.FLOOR.position, LabMap.FLOOR.end)
+	focus = focus.clamp(map.bounds.position, map.bounds.end)
 	# Center the board slightly above viewport center, between the two HUD bars.
 	var shift := (Ui.DOCK - Ui.HEADER - toolbar_height) * 0.5 * size / get_viewport().get_visible_rect().size.y
 	position = OFFSET + LabMap.world(focus) - basis.y * shift
@@ -41,7 +43,7 @@ func _place() -> void:
 
 func home() -> void:
 	_zoom = 1.0
-	focus = Vector2.ZERO
+	focus = map.bounds.get_center()
 	_frame()
 
 

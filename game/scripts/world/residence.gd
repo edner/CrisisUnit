@@ -13,70 +13,55 @@ const STAIRS := &"Stairs"
 const ACTIONS := [OPEN, CLOSE, INSPECT, STAIRS]
 const LANDING := Vector2(5, 2)
 const LEVELS := ["Ground", "Upper"]
-const ROOMS := [["Garage", "Dining", "Lounge"], ["West suite", "Study", "East suite"]]
-const CENTERS := [-4.5, 0.0, 4.5]
-const PARTITIONS: Array[Rect2] = [
-	Rect2(-7, -5, 14, 0.15), Rect2(-7, 4.85, 14, 0.15),
-	Rect2(-7, -5, 0.15, 10), Rect2(6.85, -5, 0.15, 10),
-	Rect2(-2.4, -5, 0.3, 5), Rect2(2.1, -5, 0.3, 5),
-	Rect2(-7, -0.15, 1.75, 0.3), Rect2(-3.75, -0.15, 3, 0.3),
-	Rect2(0.75, -0.15, 3, 0.3), Rect2(5.25, -0.15, 1.75, 0.3),
-	Rect2(5.65, 1.25, 1.1, 2.4)
-]
-# Fixed architectural features on the public plan. Their footprints block both sight and movement.
-const GROUND: Array[Rect2] = [
-	Rect2(-6.65, -4.3, 1.25, 3), Rect2(-1.9, -4.2, 1.15, 2.4),
-	Rect2(2.75, -4.55, 3.55, 0.95), Rect2(-6.6, 3.2, 3, 1),
-	Rect2(0.75, 3.35, 2.8, 0.8)
-]
-const UPPER: Array[Rect2] = [
-	Rect2(-6.3, -4.65, 2.4, 1.75), Rect2(-1.65, -4.4, 3.3, 0.8),
-	Rect2(3.9, -4.65, 2.4, 1.75), Rect2(-5.8, 1.65, 1.15, 2.4),
-	Rect2(-1.5, 3.25, 3, 0.95)
-]
+const Layout = preload("res://scripts/world/residence_layout.gd")
 
+var layout: Layout
 var boards: Array[Board] = []
 var levels: Array[int] = [0, 0, 0, 0]
-var _open: Array[bool] = [false, false, false, false, false, false]
+var _open: Array[bool] = []
 var inspecting: Dictionary[int, Order] = {}
 
 
-func _init() -> void:
+func _init(scenario: Layout = null) -> void:
+	layout = scenario if scenario else Layout.new()
+	_open.resize(layout.doors.size())
+	_open.fill(false)
 	for level: int in range(2):
 		boards.append(_board(level))
 
 
 func place(people: Array[Npc]) -> void:
+	var sites: Array[Vector2] = [Vector2(-4.5, -2), Vector2(4.5, -2), Vector2(0, -2), Vector2(4.5, -2)]
+	var site_levels: Array[int] = [0, 0, 1, 1]
 	# Test silhouettes only. No story roles or objectives are inferred from these positions.
-	var points := [Vector2(-4.5, -2), Vector2(4.5, -2), Vector2(0, -2), Vector2(4.5, -2)]
 	for index: int in range(people.size()):
-		people[index].position = points[index]
-		people[index].level = 1 if index >= 2 else 0
+		people[index].position = sites[index]
+		people[index].level = site_levels[index]
 
 
 func _board(level: int) -> Board:
-	var blocks := PARTITIONS.duplicate()
-	blocks.append_array(GROUND if level == 0 else UPPER)
-	for id: int in range(level * 3, level * 3 + 3):
+	var data := layout.floors[level]
+	var blocks := data.partitions.duplicate()
+	blocks.append_array(data.fixtures)
+	for id: int in layout.on_floor(level):
 		if not _open[id]:
 			blocks.append(door(id))
-	return Board.new(blocks)
+	return Board.new(blocks, layout.bounds)
 
 
-static func door(id: int) -> Rect2:
-	return Rect2(CENTERS[id % 3] - 0.75, -0.15, 1.5, 0.3)
+func door(id: int) -> Rect2:
+	return layout.doors[id].rect
 
 
 func is_open(id: int) -> bool:
 	return id >= 0 and id < _open.size() and _open[id]
 
 
-static func approach(id: int, origin: Vector2) -> Vector2:
+static func approach(id: int, origin: Vector2, scenario: Layout = null) -> Vector2:
 	if id == -1:
 		return LANDING
-	var x: float = CENTERS[id % 3]
-	var inside := origin.y < 0 and absf(origin.x - x) < 2.25
-	return Vector2(x, -1 if inside else 1)
+	var data := scenario if scenario else Layout.new()
+	return data.doors[id].approach(origin)
 
 
 func problem(actor: int, origin: Vector2, action: StringName, id: int) -> String:
@@ -85,12 +70,11 @@ func problem(actor: int, origin: Vector2, action: StringName, id: int) -> String
 	if action == STAIRS:
 		return "" if id == -1 and origin == LANDING else "Move to the stair landing first."
 	var level := levels[actor]
-	if id < level * 3 or id >= level * 3 + 3:
+	if id < 0 or id >= layout.doors.size() or layout.doors[id].level != level:
 		return "Select a door on this floor."
 	if action not in [OPEN, CLOSE, INSPECT] or (action == OPEN) == is_open(id):
 		return "Door already open." if is_open(id) else "Open this door first."
-	var center := door(id).get_center()
-	if absf(origin.x - center.x) > 0.5 or absf(origin.y) > 1.01 or absf(origin.y) < 0.5:
+	if not layout.doors[id].near(origin):
 		return "Use Approach to reach D%d first." % (id + 1)
 	return ""
 

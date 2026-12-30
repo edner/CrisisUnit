@@ -63,6 +63,7 @@ func _ready() -> void:
 	get_window().focus_exited.connect(_release_on_focus_loss)
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	add_child(world)
+	camera.map = session.map
 	add_child(camera)
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -81,6 +82,7 @@ func _ready() -> void:
 	if residential:
 		hud.scenario.text = "Lab"
 		hud.scenario.tooltip_text = "Return to the command lab after Reset"
+		overlay.fixture = session.house.layout.next_door(0)
 		bar = ResidenceBar.new()
 		hud.add_child(bar)
 		hud.move_child(bar, hud.line_panel.get_index())
@@ -140,7 +142,7 @@ func _view_floor(level: int) -> void:
 	_drag_button = MOUSE_BUTTON_NONE
 	overlay.marquee = Rect2()
 	overlay.level = level
-	overlay.fixture = level * 3
+	overlay.fixture = session.house.layout.next_door(level)
 	overlay.contact_tags.clear()
 	overlay.features.clear()
 	overlay.cover_tags.clear()
@@ -149,7 +151,7 @@ func _view_floor(level: int) -> void:
 
 func _focus_feature(id: int) -> void:
 	if id == -2:
-		id = overlay.level * 3 + (overlay.fixture + 1) % 3
+		id = session.house.layout.next_door(overlay.level, overlay.fixture)
 	overlay.fixture = id
 	_aim = &""
 	_refresh()
@@ -471,7 +473,7 @@ func _target_changed(id: int) -> void:
 		overlay.target_cell = session.routes[id].points[-1]
 		if residential:
 			overlay.level = session.level_of(session.plan.orders[id].actor)
-			overlay.fixture = overlay.level * 3
+			overlay.fixture = session.house.layout.next_door(overlay.level)
 			_sync_floor()
 			_sync_units()
 	overlay.queue_redraw()
@@ -499,7 +501,7 @@ func _target_key(event: InputEventKey) -> bool:
 			direction = Vector2.DOWN
 		_:
 			return false
-	var limits := LabMap.FLOOR.grow(-LabMap.CELL)
+	var limits := camera.map.bounds.grow(-LabMap.CELL)
 	var cell := overlay.target_cell + direction * LabMap.CELL
 	if cell != cell.clamp(limits.position, limits.end):
 		_reject_target("Outside the map. Move the cross or click open ground.")
@@ -768,7 +770,7 @@ func _reset() -> void:
 	_mouse_peeks.clear()
 	session.reset()
 	overlay.level = 0
-	overlay.fixture = 0
+	overlay.fixture = session.house.layout.next_door(0) if residential else 0
 	hud.line_panel.reset()
 	_pick_low = false
 	_group_line = false
