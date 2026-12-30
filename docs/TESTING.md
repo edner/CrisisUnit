@@ -1,5 +1,5 @@
 # Testing
-Run the import, 22 headless suites and ten-frame smoke test from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, 24 headless suites and ten-frame smoke tests for both scenes from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -12,6 +12,12 @@ The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messag
 The suites cover the original scheduler contract, the command graph, world routing and input through the viewport. The graph suite checks FIFO exclusivity, independent progress, joins and barriers, cycle rejection, deadlines, failure propagation, selective cancellation and matching event sequences across frame sizes. The world suite covers reservation rules, group edits, route failure and replanning from an interrupted position.
 
 The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
+
+## CU-006B
+
+The [residence suite](../game/tests/test_residence.gd) covers all six doors from both sides, retargeting, closure across a route, active and delayed inspections, hidden movement, floor separation, overlapping landings, cancellation, return and Reset. Four step sizes exercise a shared start and an external call. The [viewport suite](../game/tests/test_residence_hud.gd) switches scenes, checks floor selection, issues commands, pauses on the stairs and returns to the lab.
+
+Use `sh game/tests/run_hud_review.sh` with a desktop session. Nine suites at three sizes produce 117 PNG files including frames 36–39 for the residence. For a human check, follow the [controls](HUD_SPECIFICATION.md#cu-006b-residence), close D1 after identification, switch floors and confirm that the last sighting stays downstairs. Try cancelling a transfer and repeating it. Compare with the [technical report](reviews/CU-006B_TECHNICAL_REPORT.md).
 
 ## CU-006A
 

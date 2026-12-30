@@ -1,6 +1,6 @@
 # Roadmap — 30 dias de férias
 
-**Marco de desenvolvimento em 29/12/2026.** A [base consolidada](docs/PROJECT_STATUS.md#development-baseline) de `develop/holiday-foundation` inclui o laboratório até a CU-005CR. A validação humana com trackpad continua pendente. A CU-006A abre o ciclo de [Fractured Trust](docs/missions/001_FRACTURED_TRUST.md) no laboratório. As etapas B a E permanecem planejadas.
+**Marco de desenvolvimento em 30/12/2026.** A [base consolidada](docs/PROJECT_STATUS.md#development-baseline) de `develop/holiday-foundation` inclui o laboratório até a CU-005CR. A validação humana com trackpad continua pendente. A CU-006A abre o ciclo de [Fractured Trust](docs/missions/001_FRACTURED_TRUST.md) no laboratório. A [CU-006B](docs/reviews/CU-006B_TECHNICAL_REPORT.md) acrescenta uma residência jogável para revisão. A próxima etapa prevista é a CU-006C.
 
 Meta: uma vertical slice v0.1 de 5–10 minutos; não um jogo comercial completo. Os dias são uma estimativa, não garantia. Priorizar P0 e suspender P1 se a base atrasar.
 | Dias | Entrega | Gate |
@@ -18,7 +18,7 @@ A janela original é uma estimativa. Reavaliar os dias após cada etapa com o pr
 | Etapa | Entrega |
 |---|---|
 | CU-006A | Negociação e comportamento dinâmico no laboratório, com tempo global e pausa |
-| CU-006B | Residência, portas e múltiplos pavimentos |
+| CU-006B | [Residência](docs/decisions/0010-residence.md) com seis portas, inspeção e escada entre dois pavimentos |
 | CU-006C | Assistência médica e evacuação |
 | CU-006D | Objetivos, consequências e avaliação |
 | CU-006E | Integração e playtest de Fractured Trust |

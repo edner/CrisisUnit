@@ -1,5 +1,17 @@
 # Shared status — 2026-12-30
 
+## CU-006B — Residence, doors and multiple floors
+
+**Ready for local review** on `feature/cu-006b-residence`, based on `e2d068f` from [PR #13](https://github.com/edner/CrisisUnit/pull/13). Implementation `761c0634a5e3c3c0dabd600f7a2579fb884b17ab` has game tree `dcc608f5823193e8e796b6d2ed9aa099ca9fd5df`.
+
+**Scope and files.** Start the original lab and choose **House**. The new `game/scenes/residence.tscn` shares the command controller. Under `game/scripts`, `world/residence.gd` owns both boards, six openings, inspections and transfers. The session, order edits, NPC state, crisis path and team reports track the actor’s floor. The residence bar and view, camera, HUD, world, overlay and order text project one floor at a time. [ADR 0010](decisions/0010-residence.md) records the decision. See the [technical report](reviews/CU-006B_TECHNICAL_REPORT.md) for controls and four captures.
+
+**Verification.** Both test runners include the new residence checks. Import, all 24 headless suites, 400 seeds × four scheduler steps and ten-frame launches of both scenes passed in the worktree and a clean game archive. All 27 graphical runs passed. All 117 PNG dimensions matched the three requested sizes.
+
+**Limits and next task.** Fixed furnishings are public. The exercise uses placeholder occupants. Wait for Open before planning a crossing. A stair transfer ends one agent’s lane and reserves the destination landing. Human trackpad testing and Windows export remain pending. Next planned task is [CU-006C medical assistance and evacuation](BACKLOG.md).
+
+## Earlier milestones
+
 ## CU-006A — Crisis simulation, negotiation and dynamic NPC behavior
 
 **Ready for review** on `feature/cu-006a-crisis-simulation` against `develop/holiday-foundation`. Remote baseline verified at `4faec8563a206222a208c7bff3530a9998de5880`. Implementation [460e4f4](https://github.com/edner/CrisisUnit/commit/460e4f42f0a46460c133e2f3c5e5418651cba231) has game tree `ccb7f0e211c898b11808227d3809f4aed6c19ded`.

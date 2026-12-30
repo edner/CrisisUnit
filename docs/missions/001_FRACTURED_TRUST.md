@@ -1,6 +1,6 @@
 # Mission 01 — Fractured Trust
 
-**Documento de cenário · ficção original · CU-006A**
+**Documento de cenário · ficção original · CU-006A e CU-006B**
 
 Conteúdo sensível envolvendo crise familiar, risco à vida e uma criança. Apresentar a gravidade por relatos breves, mudanças de estado e resultados em texto. Omitir métodos, imagens gráficas e descrição de ferimentos.
 
@@ -25,4 +25,6 @@ Um relato verbal pode motivar a busca. Apenas a percepção da equipe cria marca
 
 ## Entregas
 
-O [laboratório](../AI_SYSTEM.md#cu-006a) continua sendo a cena inicial e o ambiente de regressão. Mira e Ari são nomes do exercício de linha externa. Os quatro marcadores e a rota de teste não definem o elenco ou a geografia da residência. A CU-006A valida o tempo, as conversas e a memória. A [divisão da CU-006](../BACKLOG.md) reserva residência, portas e andares à B, assistência e evacuação à C, objetivos, consequências e avaliação à D e integração e playtest à E.
+O [laboratório](../AI_SYSTEM.md#cu-006a) continua sendo a cena inicial e o ambiente de regressão. Mira e Ari são nomes do exercício de linha externa. Os quatro marcadores e a rota de teste não definem o elenco ou a geografia da residência. A CU-006A valida o tempo, as conversas e a memória. A [CU-006B](../reviews/CU-006B_TECHNICAL_REPORT.md) oferece a cena House com garagem, sala de jantar e sala de estar no térreo, duas suítes e um escritório no piso superior. As posições do exercício servem para testar circulação, portas e memória. A localização dos personagens da história continua em aberto.
+
+A [divisão da CU-006](../BACKLOG.md) reserva assistência e evacuação à C, objetivos, consequências e avaliação à D e integração e playtest à E.

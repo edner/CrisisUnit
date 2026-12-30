@@ -1,5 +1,17 @@
 # Sistema de comandos
 
+## CU-006B — Portas e escadas
+
+Na residência, use `session.approach(actors, id, live, options)` e `session.interact(actors, action, id, live, options)` com um agente. Os índices de porta vão de 0 a 5. O valor -1 indica a escada. O destino de Approach é uma ordem Move editável. A edição precisa conservar a validade das ações posteriores.
+
+| Ordem | Duração | Condições e efeito |
+|---|---|---|
+| Open ou Close | 0,8 s | Porta próxima no mesmo pavimento. A mudança só vale ao concluir. Close exige vão e rotas livres. |
+| Inspect | 1,2 s | Porta aberta. Observação temporária sem deslocamento. Revalida abertura no início e durante a execução. |
+| Stairs | 1,5 s | Última ordem da fila, patamar de origem alcançado, destino livre e nenhuma outra transferência pendente. |
+
+Em Planning, enfileire Approach seguido de Open ou Stairs. Em Live, aguarde a chegada antes da interação. Após a abertura, escolha a travessia ou a inspeção. Movimentos e coberturas de grupo exigem um mesmo pavimento. As [reservas](decisions/0010-residence.md) acompanham o plano validado.
+
 ## CU-006A — Tempo de missão
 
 A [ADR 0009](decisions/0009-mission-clock-and-negotiation.md) estende a execução sem filas. A cena chama somente `session.advance(delta)`. O plano consome o delta, mantém `plan.elapsed` relativo à rodada e avança `session.clock.elapsed` inclusive quando as ordens terminam antes do fim do quadro. O perfil autônomo e a negociação recebem índices inteiros no mesmo fluxo. O scheduler isolado continua disponível sem relógio de missão.
