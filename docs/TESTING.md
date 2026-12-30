@@ -1,5 +1,5 @@
 # Testing
-Run the import, 24 headless suites and ten-frame smoke tests for both scenes from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, 29 headless suites and ten-frame smoke tests for both scenes from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -12,6 +12,26 @@ The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messag
 The suites cover the original scheduler contract, the command graph, world routing and input through the viewport. The graph suite checks FIFO exclusivity, independent progress, joins and barriers, cycle rejection, deadlines, failure propagation, selective cancellation and matching event sequences across frame sizes. The world suite covers reservation rules, group edits, route failure and replanning from an interrupted position.
 
 The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
+
+## CU-006C
+
+The [technical report](reviews/CU-006C_TECHNICAL_REPORT.md) maps A–L to test methods, screenshots and a manual exercise. On Godot 4.8 Standard for macOS, the base at `de8068a` passed all 24 previous suites before changes. The worktree and a clean archive of `26101da` passed all 29 suites, import and both ten-frame smoke tests. The scheduler audit compared 400 seeds at 0.25, 0.5, 1 and 2 seconds with identical traces per seed and zero violations. The same runner covers 70 cover cases, 96 crisis replays, four residence steps and eight new care steps.
+
+Run the commands below from the root with GODOT_BIN set when Godot is outside PATH. The last command requires a desktop session.
+
+```sh
+sh game/tests/run_headless.sh
+dir=$(mktemp -d)
+git archive 26101da game | tar -x -C "$dir"
+sh "$dir/game/tests/run_headless.sh"
+sh game/tests/run_hud_review.sh
+```
+
+- [Scenario](../game/tests/test_scenario.gd) exercises larger instance bounds, non-sequential door floors, a vertical opening, new spawns and reset.
+- [Health](../game/tests/test_health.gd) checks deadline guards, two independent walkers, private progression, request deduplication, assignment and fractional mission starts.
+- [Assistance](../game/tests/test_assistance.gd) checks last-known information, concurrent negotiation, exclusive access, delayed failure, synchronization, pause edits and terminal outcomes.
+- [Evacuation](../game/tests/test_evacuation.gd) compares the same inputs at eight step sizes. It covers interruptions, cancellation, reset, two simultaneous escorts and sequential handoffs.
+- [Medical HUD](../game/tests/test_medical_hud.gd) drives actual viewport events. Inspect frames 41–44 for assessment, both panels during pause, separated silhouettes and confirmed evacuation. The complete graphical run passed 30/30, with 44 PNGs each at 1152×720, 1920×1080 and 2560×1080 and six stable pointer placements. Windows, export and a human trackpad session remain pending.
 
 ## CU-006BR
 

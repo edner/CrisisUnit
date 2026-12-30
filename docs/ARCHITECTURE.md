@@ -11,6 +11,14 @@ Godot 4.8 standard + typed GDScript; Compatibility renderer for early performanc
 
 [Tests](TESTING.md) cover the scheduler, the scene-independent world and viewport input separately.
 
+## CU-006C assistance and evacuation
+
+[ADR 0011](decisions/0011-assistance-and-evacuation.md) keeps the scheduler and MissionClock unchanged. Under `game/scripts/crisis/`, each NPC has a private `care_state.gd` and `health.gd`. `lab_crisis.gd` advances every condition and each registered walker's route using the actor's own board. `medical_support.gd` owns dispatch, assignment and handoff history. The separate negotiation line cannot confirm treatment.
+
+`world/medical_orders.gd` stages contact and transfer reservations, validates action eligibility and applies committed effects. Escort reuses MoveRoute and the existing destination and door checks. `world/team_knowledge.gd` holds assessment time and confirmed milestones in detached reports. The optional `presentation/medical_panel.gd` receives those reports, public order feedback and a support snapshot.
+
+`world/residence_layout.gd` supplies public bounds, agent spawns, partitions, fixtures, doors and exit rectangles. Each DoorSpec supplies a floor, label, opening, two approaches and the interior region. Door IDs index the descriptor array. `crisis/residence_exercise.gd` separately supplies private NPC positions, floors, route and injury durations for the four-person fixture. The layout still uses two levels, one stair connection and a half-unit grid.
+
 ## CU-006B residence
 
 The optional `game/scenes/residence.tscn` uses the same controller. [ADR 0010](decisions/0010-residence.md) describes the separate boards in `world/residence.gd`, validation across pending lanes, committed door changes and floor-aware reports. The controller maps toolbar intents to session calls. `presentation/residence_bar.gd` and `residence_view.gd` show the selected public plan. The session queries each actor’s board independently of camera state.

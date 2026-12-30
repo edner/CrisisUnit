@@ -12,6 +12,14 @@ States must use icons/text in addition to color. HUD must not reveal unobserved 
 
 ## Interaction modes
 
+### CU-006C medical exercise
+
+In **House**, click **Care** or press **K**. **Request medical support** becomes available after GO or the first Live action. The dispatch statement is unverified and has no target. **N** cycles team reports. The time beside the condition is the last confirmed assessment or assistance, independent of the last sighting. Hover over a disabled action for its reason.
+
+Use **A1 → D1 → Approach → Open → GO**. Request support. Once D1 opens, click the floor just inside the garage near C1 at (−4.5, −1.5). Face the contact with F if necessary. Select **Assess**, **Assist**, **Escort** and **Evacuate** in sequence, waiting for each order to finish. Teal squares mark handoff areas. Evacuate requires available support. The timeline shows the public target and the order result. After handoff, Contacts retains confirmation and the map removes the silhouette.
+
+**I** controls negotiation independently. Both temporary panels can cover the map. Close either panel to reach the floor. Closing a panel leaves the simulation running. Reset closes both. See the [review walkthrough](reviews/CU-006C_TECHNICAL_REPORT.md).
+
 ### CU-006B residence
 
 Choose **House** in the lab header. **Lab** returns to the original scene. Use **Reset** before switching once the clock has started or orders exist. **Ground** and **Upper** (Page Down and Page Up) select a cutaway. G and U on the roster and contact panel identify floors. Selecting a single agent or cycling contacts with N shows the corresponding floor.

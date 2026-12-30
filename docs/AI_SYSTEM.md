@@ -59,6 +59,12 @@ A ação `Communicate` aparece como Talk. O jogador escolhe um único agente com
 | `Compliant` | Acordo confirmado | `Resolved` no mesmo lote. Registrar uma única resolução pacífica |
 | `Resolved` | Nova tentativa | Impedir duplicação. Preservar o resultado |
 
+## CU-006C — Condição privada e confirmação
+
+Em House, o exercício começa com uma declaração de possível ferimento sem ID, contagem ou localização. A primeira detecção e Observe mantêm a condição em Unknown. Assess confirma a condição em um instante de missão. Assist confirma a estabilização. A última condição conhecida conserva sua própria hora mesmo que o contato volte a ser avistado. O término de uma escolta registra chegada. A evacuação confirmada retira o marcador e conserva o resultado para consulta por N. Um acordo na linha ou um Talk concluído não atende a pessoa.
+
+Os tempos seguintes são parâmetros fictícios privados do exercício. Sem intervenção, o primeiro participante passa de Injured a Critical aos 45 s e a Deceased aos 105 s. O segundo muda aos 90 e 180 s. A configuração usa durações em ticks, com 10 ticks por segundo. Nenhum prazo aparece na HUD. Uma pessoa sem resposta não conclui Talk. Só uma avaliação confirma a condição. O estado comportamental, as reservas de assistência e a saída permanecem independentes. [Testes de privacidade](../game/tests/test_assistance.gd) comparam cenários ocultos, falhas de contato e reavaliação.
+
 ## CU-006B
 
 A percepção exige coincidência de pavimento antes do teste de visão. O relatório guarda o andar do último avistamento, a posição e as fontes confirmadas. Apenas uma nova observação atualiza o registro. Um marcador antigo não autoriza Talk. Uma porta aberta permite detecção passiva e continua sujeita a orientação, paredes e móveis.

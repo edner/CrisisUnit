@@ -1,5 +1,15 @@
 # Shared status — 2026-12-30
 
+## CU-006C — Medical Assistance & Evacuation
+
+**Ready for independent review.** Branch `feature/cu-006c-medical-evacuation` starts from the fetched development baseline `de8068a` after verification of #13, #14, #15 and #16. No merge. [Technical report](reviews/CU-006C_TECHNICAL_REPORT.md) · [ADR 0011](decisions/0011-assistance-and-evacuation.md) · [Test protocol](TESTING.md#cu-006c).
+
+**Changes.** `854e8b4` introduces instance bounds, configurable spawns, floor geometry, DoorSpec and evacuation areas in the world and presentation scripts. `26101da` adds private condition, care state, support and residence exercise modules under `game/scripts/crisis/`, a medical order adapter, NPC and TeamKnowledge integration under `world/`, a Care panel, controller and marker changes, five suites and both runner updates. Use House and K. Assessment, assistance, escorted arrival and evacuation require separate local orders. External support and negotiation advance independently on MissionClock.
+
+**Validation.** Godot 4.8 Stable Standard on macOS. Base 24/24. Implementation 29/29 in the worktree and a clean archive, import and both ten-frame smokes. Zero violations and matching traces across 400 seeds × four steps. Passed 70 cover cases, 96 crisis runs, four residence steps and eight care steps. All 30 graphical runs passed, with 132 verified image dimensions and six stable pointer placements. Four examples are in `docs/screenshots/cu-006c-*.png`.
+
+**Limits and next task.** Same-floor escorts, one pending local action per person and one support team. The panels still cover parts of the map. Human trackpad testing, export and Windows validation remain pending. Await independent review before integration or any new milestone. Full DES-01 remains for CU-006E. Entries below describe earlier revisions.
+
 ## CU-006 consolidation
 
 **Integrated on `develop/holiday-foundation`.** The owner reported an independent GO for CU-006BR after reproducing R-01 through R-03 on the original version and verifying the corrections with all 24 suites. The [original review](reviews/CU-006B_TECHNICAL_REVIEW.md) and [correction report](reviews/CU-006BR_TECHNICAL_REPORT.md) preserve the evidence at each stage.
