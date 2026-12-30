@@ -63,9 +63,9 @@ do
             25-cover 26-peek 27-cover-preview 28-cover-pair 29-corner-join 30-corner-swap 31-held-peek \
             32-crisis-paused 33-crisis-partial 34-crisis-agreed 35-crisis-memory \
             36-residence 37-door-inspection 38-upper 39-study 40-house-line \
-            41-assessment 42-care-paused 43-escort 44-evacuated
+            41-assessment 42-care-paused 43-escort 44-evacuated 45-calling
     do
         test -s "$dir/$frame.png" || exit 1
     done
 done
-printf 'Review the 132 frames, pointer positions and actual sizes recorded in %s\n' "$output"
+printf 'Review the 135 frames, pointer positions and actual sizes recorded in %s\n' "$output"

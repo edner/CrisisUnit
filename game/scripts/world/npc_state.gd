@@ -42,8 +42,12 @@ func available() -> bool:
 	return state in [State.UNAWARE, State.CONCERNED, State.MOVING, State.RESTING]
 
 
+func deceased() -> bool:
+	return care.health.condition == Care.Health.Condition.DECEASED
+
+
 func begin(remote := false) -> bool:
-	if not available():
+	if deceased() or not available():
 		return false
 	_previous = state
 	state = State.LISTENING if remote else State.COMMUNICATING
@@ -58,7 +62,7 @@ func interrupt() -> bool:
 
 
 func complete() -> bool:
-	if state != State.COMMUNICATING:
+	if deceased() or state != State.COMMUNICATING:
 		return false
 	conversations += 1
 	if suspect and stressed and conversations == 1:
@@ -115,6 +119,8 @@ func receive(event: Stimulus) -> bool:
 
 
 func reaction(identified: bool) -> String:
+	if deceased():
+		return ""
 	match state:
 		State.COMMUNICATING:
 			return "Talking"

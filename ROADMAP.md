@@ -2,7 +2,7 @@
 
 **Marco de desenvolvimento em 30/12/2026.** A [base consolidada](docs/PROJECT_STATUS.md#cu-006-consolidation) de `develop/holiday-foundation` inclui a simulação de crise, a residência de dois pavimentos e as correções de confiabilidade. A [Art Bible v0.1](docs/design/ART_BIBLE.md) e as [propostas DES-01 a DES-14](docs/reviews/CU-006B_GAME_DESIGN_REVIEW.md) orientam as próximas entregas. O [PR #15](https://github.com/edner/CrisisUnit/pull/15) incorporou apenas documentação e mockups.
 
-A [CU-006C](docs/reviews/CU-006C_TECHNICAL_REPORT.md) aguarda revisão técnica independente. R-05 recebeu os limites por instância, posições configuráveis e descritores de portas. A planta final de DES-01 fica para a CU-006E. Continuam pendentes [R-04 e R-06 a R-08](docs/BACKLOG.md#cu-006br-follow-up), o playtest humano com trackpad e a validação da exportação para Windows.
+A [revisão da CU-006C](docs/reviews/CU-006C_TECHNICAL_REVIEW.md) emitiu CONDITIONAL GO. A CU-006CR aguarda revalidação e aprovação. R-05 recebeu os limites por instância, posições configuráveis e descritores de portas. A planta final de DES-01 fica para a CU-006E. Continuam pendentes [R-04 e R-06 a R-08](docs/BACKLOG.md#cu-006br-follow-up), o playtest humano com trackpad e a validação da exportação para Windows.
 
 Meta: uma vertical slice v0.1 de 5–10 minutos; não um jogo comercial completo. Os dias são uma estimativa, não garantia. Priorizar P0 e suspender P1 se a base atrasar.
 | Dias | Entrega | Gate |
@@ -23,8 +23,9 @@ A janela original é uma estimativa. Reavaliar os dias após cada etapa com o pr
 | CU-006B · Integrada | [Residência](docs/decisions/0010-residence.md) com seis portas, inspeção e escada entre dois pavimentos |
 | CU-006BR · Integrada | [Confiabilidade da residência](docs/reviews/CU-006BR_TECHNICAL_REPORT.md) com negociação acessível, movimentação por pavimento e rejeição de Face entre andares |
 | CU-006C · Em revisão | [Assistência e evacuação](docs/decisions/0011-assistance-and-evacuation.md) no exercício House |
-| CU-006D | Objetivos, consequências e avaliação |
-| CU-006E | Concluir a planta em L de DES-01, integrar e testar Fractured Trust |
+| CU-006CR · Em revalidação | [Confiabilidade da assistência e evacuação](docs/reviews/CU-006CR_TECHNICAL_REPORT.md) |
+| CU-006D | Após aprovação e modularização incremental, aplicar [CU6C-04 e CU6C-05](docs/BACKLOG.md#cu-006cr-follow-up) aos objetivos, consequências e avaliação |
+| CU-006E | Concluir DES-01 com escadas e mobiliário configuráveis, validar escolta entre pavimentos, integrar e testar Fractured Trust |
 
 ## Depois do gate P0
 Na CU-009 (P1), avaliar a transferência exclusiva de um agente entre RTS e FPS, preservando o relógio dos demais e reconciliando a fila ao devolver o controle. A CU-004L expõe a disponibilidade de cada agente. A perspectiva e o controle manual ficam para essa avaliação.

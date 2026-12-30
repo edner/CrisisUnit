@@ -867,14 +867,16 @@ func _sync_contacts() -> void:
 		if item.assisted:
 			world.markers[item.id - 1].position = LabMap.world(overlay.contact_point(item))
 	var conflict := session.talk_conflict(selection, contact_id, mode == Mode.LIVE_COMMAND)
-	hud.contact_panel.display(reports[contact_id - 1] if contact_id > 0 else null, reports.size(), conflict)
+	var order := session.pending_contact(contact_id)
+	var calling := residential and order != null and order.action == Session.TALK and order.state == Order.State.ACTIVE
+	hud.contact_panel.display(reports[contact_id - 1] if contact_id > 0 else null, reports.size(), conflict, calling)
 	if medical and medical.visible:
 		var reasons: Dictionary[StringName, String] = {}
+		var live := mode == Mode.LIVE_COMMAND
 		for action: StringName in Session.Care.ACTIONS:
-			reasons[action] = session.care_conflict(selection, action, contact_id, mode == Mode.LIVE_COMMAND)
+			reasons[action] = session.care_conflict(selection, action, contact_id, live, null if live else _next)
 			if not _on_view() or hud.timeline.picking():
 				reasons[action] = "Finish editing and select one agent on this floor."
-		var order := session.pending_contact(contact_id)
 		var pending := ""
 		if order:
 			pending = "%s   ·   %s   #%d" % [order.action, Order.State.keys()[order.state].capitalize(), order.id + 1]

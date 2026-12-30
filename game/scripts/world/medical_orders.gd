@@ -33,21 +33,16 @@ func _init(knowledge: Knowledge, people: Array[Npc], support: Support, clock: Su
 	_clock = clock
 
 
-static func destination(board: Board, zones: Array[Rect2], origin: Vector2) -> Vector2:
-	var best := Vector2.INF
-	var distance := INF
-	for zone: Rect2 in zones:
-		var goal := zone.get_center().snappedf(Board.CELL)
-		var path := board.route(origin, goal)
-		if not zone.has_point(goal) or path.is_empty():
-			continue
-		var length := 0.0
-		for i: int in range(1, path.size()):
-			length += path[i - 1].distance_to(path[i])
-		if length < distance:
-			distance = length
-			best = goal
-	return best
+func exit_free(id: int, level: int, goal: Vector2) -> bool:
+	# Never use a last sighting or private position as an obstacle.
+	for item: Knowledge.Report in _knowledge.reports():
+		if item.id != id and item.visible and item.level == level and item.position.distance_to(goal) < Board.RADIUS * 2:
+			return false
+	return true
+
+
+static func in_reach(item: Knowledge.Report, origin: Vector2, board: Board) -> bool:
+	return origin.distance_to(item.position) <= REACH and board.has_line_of_sight(origin, item.position)
 
 
 static func inside(zones: Array[Rect2], point: Vector2) -> bool:
@@ -64,7 +59,7 @@ func conflict(action: StringName, id: int, actor: int, level: int, origin: Vecto
 		return "Select a visible contact."
 	if item.level != level:
 		return "Select an agent on the contact's floor."
-	if origin.distance_to(item.position) > REACH or not board.has_line_of_sight(origin, item.position):
+	if not in_reach(item, origin, board):
 		return "Move closer to C%d." % id
 	if not _knowledge.faces(id, actor):
 		return "Face C%d with this agent." % id
@@ -92,7 +87,7 @@ func conflict(action: StringName, id: int, actor: int, level: int, origin: Vecto
 
 
 func reserve(candidate: Reservations, order: Order, fresh: bool, level: int, origin: Vector2,
-		board: Board, zones: Array[Rect2]) -> bool:
+		board: Board, zones: Array[Rect2], relocated: bool) -> bool:
 	var id := order.contact_id
 	if order.action not in Care.ACTIONS and order.action != &"Communicate":
 		return id == -1
@@ -107,6 +102,12 @@ func reserve(candidate: Reservations, order: Order, fresh: bool, level: int, ori
 			return false
 		if fresh and not conflict(order.action, id, order.actor, level, origin, board, zones).is_empty():
 			return false
+		if relocated:
+			# Only structural constraints change. Keep the existing support claim
+			# and leave the private condition and current pose to execution.
+			var item := _knowledge.report(id)
+			if item.level != level or not in_reach(item, origin, board):
+				return false
 	candidate.contacts[id] = order.id
 	return true
 

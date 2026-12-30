@@ -259,31 +259,63 @@ func pending_contact(id: int) -> Order:
 	return plan.orders[_medical.reservations.contacts[id]] if _medical.reservations.contacts.has(id) else null
 
 
-func care_conflict(actors: Array[int], action: StringName, id: int, live: bool) -> String:
+func care_conflict(actors: Array[int], action: StringName, id: int, live: bool,
+		options: Order.Options = null) -> String:
+	return _care(actors, action, id, live, options, true)
+
+
+func care(actors: Array[int], action: StringName, id: int, live: bool, options: Order.Options = null) -> String:
+	return _care(actors, action, id, live, options, false)
+
+
+func _care(actors: Array[int], action: StringName, id: int, live: bool, options: Order.Options, preview: bool) -> String:
 	if actors.size() != 1 or not groups.valid_members(actors):
 		return "Select one agent."
-	var problem := live_conflict(actors, action) if live else _validate(actors, null)
+	var problem := live_conflict(actors, action) if live else _validate(actors, options)
 	if not problem.is_empty():
 		return problem
 	if pending_contact(id):
 		return "C%d reserved by #%d." % [id, pending_contact(id).id + 1]
 	var actor := actors[0]
-	return _medical.conflict(action, id, actor, level_of(actor), _origin(actor), board_for(actor), _zones(actor))
-
-
-func care(actors: Array[int], action: StringName, id: int, live: bool, options: Order.Options = null) -> String:
-	var error := care_conflict(actors, action, id, live)
-	if not error.is_empty():
-		return error
-	var actor := actors[0]
-	if action == Care.ESCORT:
-		var goal := Medical.destination(board_for(actor), _zones(actor), _origin(actor))
-		if not goal.is_finite():
-			return "No route to an evacuation area."
-		_targets[plan.orders.size()] = goal
+	problem = _medical.conflict(action, id, actor, level_of(actor), _origin(actor), board_for(actor), _zones(actor))
+	if not problem.is_empty():
+		return problem
 	var op := Edit.insert(actor, action, Care.SECONDS.get(action, 1.0), options)
 	op.contact_id = id
-	return _submit(actors, [op], live)
+	# Probe the same public transaction as submission, without running live
+	# execution checks or publishing routes, claims or scheduler events.
+	var lanes: Dictionary[int, Array] = {}
+	for member: int in range(_positions.size()):
+		if plan.first_pending(member) >= 0:
+			lanes[member] = plan.queue_for(member)
+	var draft := Edit.new(plan.orders, lanes, plan.running or live, plan.elapsed, live)
+	if not (draft.stage_live(op) if live else draft.apply([op])) or (live and options != null):
+		return "Invalid plan or blocked route."
+	if action == Care.ESCORT:
+		var goal := _escort_destination(draft, actor)
+		if not goal.is_finite():
+			return "No route to a free evacuation area."
+		if not preview:
+			_targets[plan.orders.size()] = goal
+	elif not _stage_edit(draft, {}, false):
+		return "Invalid plan or blocked route."
+	return "" if preview else _submit(actors, [op], live)
+
+
+func _escort_destination(draft: Edit, actor: int) -> Vector2:
+	var order := draft.orders[-1]
+	var best := Vector2.INF
+	var duration := INF
+	# All candidates share the same speed and settle time. Layout order wins ties.
+	for zone: Rect2 in _zones(actor):
+		var goal := zone.get_center().snappedf(LabMap.CELL)
+		if not zone.has_point(goal):
+			continue
+		var targets: Dictionary[int, Vector2] = {order.id: goal}
+		if _stage_edit(draft, targets, false) and order.duration < duration:
+			best = goal
+			duration = order.duration
+	return best
 
 
 func preview_cover(actors: Array[int], point: Vector2, live: bool, alternate := false,
@@ -515,9 +547,10 @@ func _validate(actors: Array[int], options: Order.Options) -> String:
 	return ""
 
 
-func _origin(actor: int) -> Vector2:
+func _origin(actor: int, before := -1) -> Vector2:
 	var queue := plan.queue_for(actor)
-	for i: int in range(queue.size() - 1, -1, -1):
+	var end := queue.size() if before < 0 else queue.find(before)
+	for i: int in range(end - 1, -1, -1):
 		if routes.has(queue[i]):
 			return routes[queue[i]].points[-1]
 	return _positions[actor]
@@ -622,6 +655,10 @@ func retarget_move(id: int, target: Vector2) -> bool:
 
 
 func _prepare_edit(draft: Edit) -> bool:
+	return _stage_edit(draft, _targets, true)
+
+
+func _stage_edit(draft: Edit, targets: Dictionary[int, Vector2], publish: bool) -> bool:
 	# Stage every preview in the proposed FIFO order. Keep a moving agent's
 	# polyline and start time intact. Its endpoint anchors subsequent moves.
 	var staged: Dictionary[int, MoveRoute] = {}
@@ -640,26 +677,32 @@ func _prepare_edit(draft: Edit) -> bool:
 				return false
 			if order.action == TALK and id >= plan.orders.size() and not _can_reach(actor, order.contact_id):
 				return false
-			if not _medical.reserve(reserved, order, id >= plan.orders.size(), level_of(actor),
-					origin, board_for(actor), _zones(actor)):
+			var fresh := id >= plan.orders.size()
+			var relocated := not fresh and order.editable() and order.action in Care.ACTIONS \
+					and _origin(actor, id) != origin
+			if not _medical.reserve(reserved, order, fresh, level_of(actor),
+					origin, board_for(actor), _zones(actor), relocated):
 				return false
 			if order.action not in TRAVEL:
 				continue
-			if not _targets.has(id) and not routes.has(id):
+			if not targets.has(id) and not routes.has(id):
 				return false
-			if order.state == Plan.State.ACTIVE or (draft.live and not _targets.has(id)):
+			if order.state == Plan.State.ACTIVE or (draft.live and not targets.has(id)):
 				staged[id] = routes[id]
 				origin = routes[id].points[-1]
 				continue
-			var goal := _targets[id] if _targets.has(id) else routes[id].points[-1]
-			if order.action == Care.ESCORT and not Medical.inside(_zones(actor), goal):
-				return false
+			var goal := targets[id] if targets.has(id) else routes[id].points[-1]
+			if order.action == Care.ESCORT:
+				if not Medical.inside(_zones(actor), goal):
+					return false
+				if fresh and not _medical.exit_free(order.contact_id, level_of(actor), goal):
+					return false
 			var path := board_for(actor).route(origin, goal)
 			if path.is_empty():
 				return false
 			var route := MoveRoute.new(path)
 			if order.action == COVER:
-				route.slot = _new_slots.get(id) if _targets.has(id) else routes[id].slot
+				route.slot = _new_slots.get(id) if targets.has(id) else routes[id].slot
 				if not route.slot or route.slot.point != goal or not board_for(actor).walls.has(route.slot.wall):
 					return false
 			elif (route.duration <= 0 and order.action != Care.ESCORT) or (routes.has(id) and routes[id].slot):
@@ -669,7 +712,7 @@ func _prepare_edit(draft: Edit) -> bool:
 			origin = goal
 	for id: int in staged:
 		var actor := draft.orders[id].actor
-		if draft.orders[id].state == Plan.State.ACTIVE or (draft.live and not _targets.has(id)):
+		if draft.orders[id].state == Plan.State.ACTIVE or (draft.live and not targets.has(id)):
 			continue
 		var goal := staged[id].points[-1]
 		var slot := staged[id].slot
@@ -689,6 +732,8 @@ func _prepare_edit(draft: Edit) -> bool:
 				return false
 	if house and not house.validate(draft, staged, _positions):
 		return false
+	if not publish:
+		return true
 	# The transaction has passed all checks. Freeze replaced Moves at the
 	# exact redirect time before discarding their original polylines.
 	for id: int in draft.redirected:
@@ -867,7 +912,7 @@ func _execution_problem(order: Order) -> String:
 		# Time alone cannot report a loss. Only a completed, visible attempt can yield no reply.
 		if order.since >= 0 and plan.elapsed >= order.since + order.duration:
 			var npc := _people[_knowledge.subject(order.contact_id)]
-			if npc.care.health.condition == Care.Health.Condition.DECEASED:
+			if npc.deceased():
 				return "No reply"
 		return ""
 	if order.action not in TRAVEL:
@@ -947,8 +992,12 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 				Plan.State.DONE:
 					npc.complete()
 					order.result = npc.reaction(false)
+					if house:
+						_knowledge.record_reply(order.contact_id, order.result)
 				Plan.State.FAILED, Plan.State.CANCELLED:
 					npc.interrupt()
+					if house and order.failure_reason == "No reply":
+						_knowledge.record_reply(order.contact_id, "")
 		if order.action in TRAVEL or order.action == FACE:
 			if order.state == Plan.State.ACTIVE:
 				_initial_headings[id] = _headings[order.actor]

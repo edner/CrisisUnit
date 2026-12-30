@@ -28,3 +28,11 @@ Escort usa MoveRoute, inclusive para bloquear Close sobre a rota. A pessoa acomp
 Cada etapa local precisa da confirmação anterior. Não se pode reservar a pessoa para toda a sequência antecipadamente. A sincronização com outras filas permanece disponível. Solicitar apoio segue a linha externa como ação de missão, sem ocupar um agente ou alterar o GO. Usar o scheduler e a percepção existentes preserva as regras de pausa, cancelamento e replay.
 
 O protótipo tem duas áreas no térreo. Não há escolta pela escada nem previsão de portas futuras. A planta definitiva, a configuração narrativa e o playtest da missão ficam na CU-006E. A [matriz de validação](../reviews/CU-006C_TECHNICAL_REPORT.md) registra as evidências e limites.
+
+## Adendo CU-006CR
+
+A prévia e a submissão de Care simulam a mesma edição antes de publicar reservas. Escort testa o centro de cada área no andar atual com as regras do plano, inclusive portas, patamares, ocupantes visíveis e destinos reservados. Vence a rota válida mais curta, com desempate pela ordem das áreas na planta. Uma edição que muda a origem de uma ação local pendente precisa respeitar andar, alcance e linha de visão até a última posição pública. A execução continua responsável pela confirmação.
+
+Em House, a indicação de chamada vem da ordem ativa do agente. Enquanto a condição pode mudar privadamente, a equipe só publica resultados confirmados de diálogo. Uma tentativa sem resposta ocupa o intervalo normal de 1,2 s e não substitui uma avaliação. O laboratório mantém o comportamento anterior.
+
+O [backlog de continuidade](../BACKLOG.md#cu-006cr-follow-up) registra a separação futura entre área segura e entrega médica, a ocupação de portas, a transição entre pavimentos e a modularização.
