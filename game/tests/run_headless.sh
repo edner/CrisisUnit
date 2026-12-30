@@ -58,6 +58,7 @@ run_suite test_scenario Scenario
 run_suite test_health Health
 run_suite test_assistance Assistance
 run_suite test_evacuation Evacuation
+run_suite test_medical_reliability 'Medical reliability'
 run_suite test_medical_hud "Medical HUD"
 run_godot --quit-after 10 res://scenes/residence.tscn
 run_godot --quit-after 10

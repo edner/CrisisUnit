@@ -16,7 +16,7 @@ class Walker:
 	func step(tick: int, board: Board) -> bool:
 		if points.is_empty() or tick < depart or not npc.available() or npc.care.busy() \
 				or npc.care.evacuation != Npc.Care.Evacuation.NONE \
-				or npc.care.health.condition == Npc.Care.Health.Condition.DECEASED:
+				or npc.deceased():
 			return false
 		var goal := points[destination]
 		var point := npc.position.move_toward(goal, 1.0 / Clock.HZ)
@@ -70,6 +70,9 @@ func step_on_floors(tick: int, boards: Array[Board]) -> bool:
 	support.step(tick)
 	for npc: Npc in _people:
 		npc.care.health.step(tick)
+		if npc.deceased() and npc.state == Npc.State.COMMUNICATING:
+			# The agent still waits until the normal reply deadline.
+			npc.interrupt()
 	var moved := false
 	for walker: Walker in _walkers:
 		if walker.step(tick, boards[walker.npc.level]):

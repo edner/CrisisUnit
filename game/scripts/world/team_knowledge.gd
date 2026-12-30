@@ -54,6 +54,7 @@ class Report:
 # Unverified exercise statement, deliberately not linked to an observed identity.
 var injury_report := ""
 var _records: Array[Report] = []
+var _replies: Dictionary[int, String] = {}
 var _discovered: Array[int] = []
 
 
@@ -90,6 +91,10 @@ func confirm(id: int, actor: int, action: StringName, npc: Npc, at: float) -> St
 			item.frontal_sources.clear()
 			return "Evacuation confirmed"
 	return ""
+
+
+func record_reply(id: int, result: String) -> void:
+	_replies[id] = result
 
 
 func subject(id: int) -> int:
@@ -148,4 +153,13 @@ func sample(board: Board, agents: Array[Vector2], headings: Array[Vector2], peop
 			if frontal.has(actor):
 				item.role = "Suspect" if npc.suspect else "Civilian"
 				break
-		item.reaction = "" if frontal.is_empty() else npc.reaction(not item.role.is_empty())
+		# House contacts can deteriorate privately. Publish confirmed dialogue
+		# outcomes, never a change of posture that would reveal a private deadline.
+		if frontal.is_empty() or item.condition == "Deceased":
+			item.reaction = ""
+		elif house and item.condition not in ["Healthy", "Stabilized"]:
+			item.reaction = _replies.get(item.id, "")
+		elif house and npc.state == Npc.State.COMMUNICATING:
+			item.reaction = ""
+		else:
+			item.reaction = npc.reaction(not item.role.is_empty())
