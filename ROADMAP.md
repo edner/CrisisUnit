@@ -1,6 +1,6 @@
 # Roadmap — 30 dias de férias
 
-**Marco de desenvolvimento em 30/12/2026.** A [base consolidada](docs/PROJECT_STATUS.md#development-baseline) de `develop/holiday-foundation` inclui o laboratório até a CU-005CR. A validação humana com trackpad continua pendente. A CU-006A abre o ciclo de [Fractured Trust](docs/missions/001_FRACTURED_TRUST.md) no laboratório. A [CU-006B](docs/reviews/CU-006B_TECHNICAL_REPORT.md) acrescenta uma residência jogável para revisão. A próxima etapa prevista é a CU-006C.
+**Marco de desenvolvimento em 30/12/2026.** A [base consolidada](docs/PROJECT_STATUS.md#development-baseline) de `develop/holiday-foundation` inclui o laboratório até a CU-005CR. A validação humana com trackpad continua pendente. A CU-006A abre o ciclo de [Fractured Trust](docs/missions/001_FRACTURED_TRUST.md) no laboratório. A [CU-006B](docs/reviews/CU-006B_TECHNICAL_REPORT.md) está em revisão no [PR #14](https://github.com/edner/CrisisUnit/pull/14) e depende da CU-006A no [PR #13](https://github.com/edner/CrisisUnit/pull/13). A CU-006C permanece planejada.
 
 Meta: uma vertical slice v0.1 de 5–10 minutos; não um jogo comercial completo. Os dias são uma estimativa, não garantia. Priorizar P0 e suspender P1 se a base atrasar.
 | Dias | Entrega | Gate |

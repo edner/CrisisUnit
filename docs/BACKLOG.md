@@ -13,7 +13,7 @@
 | CU-005C | Prototype | [Contextual cover](decisions/0008-context-cover.md) | Pick a wall alone or as a group, preview placements without changing poses, share a corner with one Stand and one Low even on separate arrivals, switch idle postures immediately, reject invalid batches, tap Observe or hold Peek until release, preserve ghosts, reservations and deterministic replay. Verify [input and layouts](TESTING.md#cu-005c-cover). Door interaction follows in CU-006B |
 | CU-005CR | P0 | [Contextual Cover Reliability](decisions/0008-context-cover.md) | Maintain one occupant per corner height across independent starts, interruptions and exits. Commit pose and occupancy together. Verify custom map rendering, hits, perception and routing, focus loss, a stationary preview and posture availability with [regressions](TESTING.md#cu-005cr-contextual-cover-reliability) |
 | CU-006A | P0 | [Negociação e comportamento dinâmico](decisions/0009-mission-clock-and-negotiation.md) | Mission advances with empty queues. Planning freezes all time. GO, Resume and Reset are explicit. Seeded movement, memory, local Talk and independent negotiations coexist. Validate privacy, partial and adverse outcomes, replays and three layouts. |
-| CU-006B | P0 | [Residência, portas e múltiplos pavimentos](reviews/CU-006B_TECHNICAL_REPORT.md) | Two floors and doors affect navigation and sight consistently. Hidden rooms stay private. Keep the lab playable. |
+| CU-006B | P0 | [Residência, portas e múltiplos pavimentos](reviews/CU-006B_TECHNICAL_REPORT.md) | Both floors share consistent sight and routing rules. Hidden occupants stay private. The lab remains playable. See [acceptance and evidence](#cu-006b-acceptance). |
 | CU-006C | P0 | Assistência médica e evacuação | Model requests for medical support, assistance and evacuation as distinct abstract states. Avoid duplicate effects. |
 | CU-006D | P0 | Objetivos, consequências e avaliação | Track each person's outcome, distinguish reports from confirmed facts and summarize peaceful, partial and adverse endings. |
 | CU-006E | P0 | [Integração e playtest de Fractured Trust](missions/001_FRACTURED_TRUST.md) | Play from briefing through report, reset and replay the scenario. Record human playtest findings and regressions. |
@@ -23,6 +23,20 @@
 | CU-010 | P1 | Abstract recon equipment | Configurable camera/drone sensor and observation record; resource and visibility tests |
 | CU-011 | P1 | Equipment/style variety | Distinct abstract effects and trade-offs; no real procedural replication |
 | CU-012 | P2 | Campaign/editor | Deferred until vertical slice validated |
+
+## CU-006B acceptance
+
+**Technical checks passed.** Owner review is pending in [PR #14](https://github.com/edner/CrisisUnit/pull/14). The base is CU-006A from [PR #13](https://github.com/edner/CrisisUnit/pull/13). The [report](reviews/CU-006B_TECHNICAL_REPORT.md) records the tested revision, controls, limitations and screenshots.
+
+| Acceptance criterion | Evidence | Result |
+|---|---|---|
+| Open and close all six doors from the accessible side. Change navigation and sight together only on completion. Protect occupied openings and crossing routes. | [Domain tests](../game/tests/test_residence.gd) · `_openings`, `_clearance` | Pass |
+| Inspect without crossing. Cancel or close during observation, preserve the last sighting and reacquire the same ID. A delayed inspection must recheck the door. | `_interruptions`, `_delayed_inspection` | Pass |
+| Keep floors independent. Reject occupied or reserved landings. Pause, cancel, retry and descend without an early floor change. | `_landings` | Pass |
+| Hide unknown occupants and prevent cross-floor Talk. Keep negotiation running alongside orders. Reproduce the same history across four frame steps and reset both floors. | `_run_house` | Pass |
+| Keep the original lab playable. Switch scenes and views without revealing hidden people, moving agents or discarding an active plan. Check all three window sizes. | [Viewport tests](../game/tests/test_residence_hud.gd) and [regression runs](TESTING.md#cu-006b) | Pass |
+
+Human trackpad testing and Windows export validation are still pending.
 
 ## Follow-up from CU-005CR
 

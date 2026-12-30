@@ -2,6 +2,12 @@
 
 Implementação `761c0634a5e3c3c0dabd600f7a2579fb884b17ab` sobre `e2d068f` da CU-006A. Godot 4.8.stable.official.6b1d9928d Standard, macOS, Apple M4 e renderizador Compatibility.
 
+## Dependência e escopo da revisão
+
+O [PR #14](https://github.com/edner/CrisisUnit/pull/14) compara `feature/cu-006b-residence` com `feature/cu-006a-crisis-simulation`. O commit `e2d068f` é a ponta da CU-006A e ancestral direto da implementação da residência. O [PR #13](https://github.com/edner/CrisisUnit/pull/13) continua aberto para `develop/holiday-foundation` em `4faec85`. A CU-006B reutiliza o relógio de missão, a negociação e a memória de contatos da CU-006A. A comparação atual mostra somente as mudanças da residência. Após a integração do #13, conferir a base e o diff contra desenvolvimento antes de decidir sobre a CU-006B.
+
+A [matriz de aceite](../BACKLOG.md#cu-006b-acceptance) associa os critérios às suítes executadas. A validação técnica está concluída. A aprovação do proprietário permanece pendente.
+
 ## Como experimentar
 
 Abra [game/project.godot](../../game/project.godot), execute com F5 e escolha **House**. Para iniciar diretamente, abra [residence.tscn](../../game/scenes/residence.tscn) e pressione F6. O laboratório permanece como cena inicial.
@@ -13,13 +19,15 @@ Abra [game/project.godot](../../game/project.godot), execute com F5 e escolha **
 
 ## Evidência
 
+Em 30/12/2026, as duas baterias foram repetidas em uma extração limpa de `git archive aa7ebdb game`. O conteúdo de `game/` coincide com o da implementação `761c063` e tem identificador `dcc608f5823193e8e796b6d2ed9aa099ca9fd5df`. A atualização de publicação limita-se à documentação.
+
 | Verificação executada | Resultado |
 |---|---|
 | Importação, suítes sem janela e abertura por dez quadros de cada cena | 24 de 24 suítes na árvore de trabalho e 24 de 24 em uma extração limpa de `git archive HEAD game`. Ambas as cenas abriram nas duas execuções. |
 | Auditoria do agendador | 400 sementes × 4 passos, nenhuma violação e eventos idênticos por semente. |
 | Regressão de cobertura e crise | 70 combinações de cobertura e 96 replays de crise. |
 | Residência | Seis portas, oclusão, travessia explícita, reservas, inspeção interrompida e adiada, memória, ida e volta entre pisos e Reset. Quatro passos de simulação reproduziram os mesmos eventos, posições finais, histórico da chamada e relatos. |
-| Interface gráfica | 9 suítes × 3 resoluções, 27 de 27. Conferidos os cabeçalhos dos 117 PNGs, 39 por tamanho. Revisão visual das quatro capturas abaixo. |
+| Interface gráfica | 9 suítes × 3 resoluções, 27 de 27. Conferidos os cabeçalhos dos 117 PNGs, 39 por tamanho. As quatro capturas revisadas abaixo coincidem byte a byte com as da nova execução. |
 
 As [instruções de teste](../TESTING.md#cu-006b) reproduzem as duas baterias. As execuções finais terminaram sem avisos ou erros nos logs. Em sondagens preliminares, o ambiente restrito do macOS impediu a leitura de certificados pelo Godot. As baterias registradas rodaram com acesso normal ao sistema.
 

@@ -2,13 +2,15 @@
 
 ## CU-006B — Residence, doors and multiple floors
 
-**Ready for local review** on `feature/cu-006b-residence`, based on `e2d068f` from [PR #13](https://github.com/edner/CrisisUnit/pull/13). Implementation `761c0634a5e3c3c0dabd600f7a2579fb884b17ab` has game tree `dcc608f5823193e8e796b6d2ed9aa099ca9fd5df`.
+**Published for review in [PR #14](https://github.com/edner/CrisisUnit/pull/14).** The branch `feature/cu-006b-residence` targets `feature/cu-006a-crisis-simulation` at `e2d068f`. The open CU-006A [PR #13](https://github.com/edner/CrisisUnit/pull/13) targets `develop/holiday-foundation` at `4faec85`. This keeps the residence review separate. Recheck the base and comparison against development after #13 lands. Neither review was merged during this delivery.
+
+**Revisions.** [Implementation 761c063](https://github.com/edner/CrisisUnit/commit/761c0634a5e3c3c0dabd600f7a2579fb884b17ab) and [evidence aa7ebdb](https://github.com/edner/CrisisUnit/commit/aa7ebdb762e564474700d61380a6c1e9d9f8e9e7) share game tree `dcc608f5823193e8e796b6d2ed9aa099ca9fd5df`. The publication update changes documentation only.
 
 **Scope and files.** Start the original lab and choose **House**. The new `game/scenes/residence.tscn` shares the command controller. Under `game/scripts`, `world/residence.gd` owns both boards, six openings, inspections and transfers. The session, order edits, NPC state, crisis path and team reports track the actor’s floor. The residence bar and view, camera, HUD, world, overlay and order text project one floor at a time. [ADR 0010](decisions/0010-residence.md) records the decision. See the [technical report](reviews/CU-006B_TECHNICAL_REPORT.md) for controls and four captures.
 
-**Verification.** Both test runners include the new residence checks. Import, all 24 headless suites, 400 seeds × four scheduler steps and ten-frame launches of both scenes passed in the worktree and a clean game archive. All 27 graphical runs passed. All 117 PNG dimensions matched the three requested sizes.
+**Verification.** Both [test runners](TESTING.md#cu-006b) passed again on a clean archive of `aa7ebdb` on macOS with Godot 4.8 Standard. Import, 24 headless suites and ten-frame launches of both scenes passed. The scheduler reproduced identical traces across four steps for 400 seeds with zero violations. All 27 graphical runs passed. All 117 PNG dimensions matched the three window sizes. See the [acceptance matrix](BACKLOG.md#cu-006b-acceptance).
 
-**Limits and next task.** Fixed furnishings are public. The exercise uses placeholder occupants. Wait for Open before planning a crossing. A stair transfer ends one agent’s lane and reserves the destination landing. Human trackpad testing and Windows export remain pending. Next planned task is [CU-006C medical assistance and evacuation](BACKLOG.md).
+**Limits and next task.** Fixed furnishings are public. The exercise uses placeholder occupants. Wait for Open before planning a crossing. A stair transfer ends one agent’s lane and reserves the destination landing. Human trackpad testing and Windows export remain pending. The owner’s review of CU-006B remains open. CU-006C is planned and has not started.
 
 ## Earlier milestones
 

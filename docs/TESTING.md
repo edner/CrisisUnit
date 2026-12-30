@@ -15,6 +15,15 @@ The planning HUD suite drives real viewport events. It checks keyboard and point
 
 ## CU-006B
 
+On 2026-12-30 both runners passed from a fresh extraction of `git archive aa7ebdb game` using Godot 4.8.stable.official.6b1d9928d Standard on macOS, Apple M4, Compatibility. The [acceptance matrix](BACKLOG.md#cu-006b-acceptance) maps behaviors to test cases.
+
+| Run | Observed result |
+|---|---|
+| `sh game/tests/run_headless.sh` | Import, 24 of 24 suites, ten frames each for the residence and the lab. |
+| Scheduler audit | 400 seeds × four frame steps, zero violations and identical traces per seed. |
+| Replays | 70 cover combinations, 96 crisis runs and the residence scenario at four step sizes. |
+| `sh game/tests/run_hud_review.sh` | 27 of 27 graphical runs. Each of 1152×720, 1920×1080 and 2560×1080 yielded 39 PNGs with matching dimensions. |
+
 The [residence suite](../game/tests/test_residence.gd) covers all six doors from both sides, retargeting, closure across a route, active and delayed inspections, hidden movement, floor separation, overlapping landings, cancellation, return and Reset. Four step sizes exercise a shared start and an external call. The [viewport suite](../game/tests/test_residence_hud.gd) switches scenes, checks floor selection, issues commands, pauses on the stairs and returns to the lab.
 
 Use `sh game/tests/run_hud_review.sh` with a desktop session. Nine suites at three sizes produce 117 PNG files including frames 36–39 for the residence. For a human check, follow the [controls](HUD_SPECIFICATION.md#cu-006b-residence), close D1 after identification, switch floors and confirm that the last sighting stays downstairs. Try cancelling a transfer and repeating it. Compare with the [technical report](reviews/CU-006B_TECHNICAL_REPORT.md).
