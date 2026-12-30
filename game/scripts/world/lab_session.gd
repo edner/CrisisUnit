@@ -68,10 +68,11 @@ var _positions: Array[Vector2] = []
 var _headings: Array[Vector2] = []
 var _initial_headings: Dictionary[int, Vector2] = {}
 var routes: Dictionary[int, MoveRoute] = {}
-var cover: Dictionary[int, Layout.Slot] = {}
-var low: Array[bool] = []
+var _coverage := preload("res://scripts/world/cover_coordinator.gd").new()
+var cover := _coverage.cover
+var low := _coverage.low
 # Reaching the cell occupies a height. Only completing Cover grants protection.
-var _corners: Dictionary[int, Layout.Slot] = {}
+var _corners := _coverage.corners
 var _new_slots: Dictionary[int, Layout.Slot] = {}
 var _peeks: Dictionary[int, float] = {}
 # -1 means this actor was already at the requested endpoint.
@@ -110,13 +111,9 @@ func _on_clear() -> void:
 	_targets.clear()
 	groups.clear()
 	routes.clear()
-	cover.clear()
-	_corners.clear()
 	_new_slots.clear()
 	_peeks.clear()
 	_positions = _layout.spawns.duplicate() if _layout else LabMap.SPAWNS.duplicate()
-	low.resize(_positions.size())
-	low.fill(false)
 	_initial_headings.clear()
 	var west := Vector2(-1, -2).normalized()
 	_headings = [west, west, Vector2.RIGHT, Vector2.RIGHT]
@@ -129,6 +126,8 @@ func _on_clear() -> void:
 		_headings.fill(Vector2.UP)
 		crisis.path = _exercise.route.duplicate()
 		_knowledge.injury_report = _exercise.statement
+	var floors: Array[int] = []
+	_coverage.reset(_positions, house.levels if house else floors)
 	_medical = Medical.new(_knowledge, _people, crisis.support, clock)
 	_present()
 	_perceive()
@@ -331,35 +330,13 @@ func preview_cover(actors: Array[int], point: Vector2, live: bool, alternate := 
 	layout.arrange(board, actors, point, _origin(actors[0]), alternate, low_first)
 	if not layout.error.is_empty():
 		return layout
+	var origins: Dictionary[int, Vector2] = {}
 	for actor: int in actors:
-		var slot := layout.slots[actor]
-		var goal := slot.point
-		if house and slot.wall not in _layout.floors[level_of(actor)].partitions:
-			layout.error = "Choose a permanent wall."
-			return layout
-		if board.route(_origin(actor), goal).is_empty():
-			layout.error = "No route to cover for A%d." % (actor + 1)
-			break
-		for other: int in range(_positions.size()):
-			if not _same_level(actor, other) or other == actor or _positions[other].distance_to(goal) >= LabMap.RADIUS * 2:
-				continue
-			if _fits_occupant(slot, other):
-				if actors.size() == 1:
-					layout.joining = other
-				continue
-			# Pair may propose a new height for the occupant. This is only a
-			# reservation. Two occupants already here must use the atomic swap.
-			if slot.partner == other and _positions[other] == goal and _positions[actor] != goal:
-				continue
-			layout.error = "Corner needs one standing and one low agent." if slot.corner else "Cover position occupied."
-			return layout
-		for id: int in routes:
-			if not _same_level(actor, plan.orders[id].actor) or plan.orders[id].actor == actor or slot.shares(routes[id].slot):
-				continue
-			if routes[id].points[-1].distance_to(goal) < LabMap.RADIUS * 2:
-				layout.error = "Cover position reserved."
-				return layout
-	return layout
+		origins[actor] = _origin(actor)
+	var partitions: Array[Rect2] = []
+	if house:
+		partitions = _layout.floors[level_of(actors[0])].partitions
+	return _coverage.validate(layout, actors, board, partitions, origins, plan, routes)
 
 
 func take_cover(actors: Array[int], point: Vector2, live: bool, alternate := false,
@@ -377,30 +354,12 @@ func take_cover(actors: Array[int], point: Vector2, live: bool, alternate := fal
 	return _submit(actors, changes, live)
 
 
-func _fits_occupant(slot: Layout.Slot, actor: int) -> bool:
-	if not slot or not slot.corner or slot.point != _positions[actor]:
-		return false
-	if low[actor] == (slot.role == Layout.Role.LOW):
-		return false
-	if _corners.has(actor):
-		return slot.shares(_corners[actor])
-	# A Move can leave a crouched occupant without wall protection. A queued
-	# departure does not free that height until the body actually moves.
-	return not cover.has(actor)
-
-
 func partner_of(actor: int) -> int:
-	for peer: int in range(_positions.size()):
-		if peer != actor and _same_level(actor, peer) and (_fits_occupant(_corners.get(actor), peer) or _fits_occupant(_corners.get(peer), actor)):
-			return peer
-	return -1
+	return _coverage.partner_of(actor)
 
 
 func shared_normal(actor: int) -> Vector2:
-	var peer := partner_of(actor)
-	if peer < 0:
-		return Vector2.ZERO
-	return _corners[actor].normal if _corners.has(actor) else _corners[peer].normal
+	return _coverage.shared_normal(actor)
 
 
 func posture_conflict(actors: Array[int]) -> String:
@@ -409,28 +368,14 @@ func posture_conflict(actors: Array[int]) -> String:
 		return "Select agents first."
 	if plan.paused or clock.paused:
 		return "Paused • Resume or set the posture in a Cover preview."
-	for actor: int in actors:
-		if plan.first_pending(actor) >= 0:
-			return "A%d has an order. Finish or cancel it first." % (actor + 1)
-		var peer := partner_of(actor)
-		if peer >= 0 and not actors.has(peer):
-			return "Select both agents sharing the corner to swap postures."
-		for id: int in routes:
-			if _same_level(actor, plan.orders[id].actor) and _fits_occupant(routes[id].slot, actor):
-				return "Wait for the other agent to arrive before swapping."
-	return ""
+	return _coverage.posture_conflict(actors, plan, routes)
 
 
 func switch_posture(actors: Array[int]) -> String:
 	var conflict := posture_conflict(actors)
-	if not conflict.is_empty():
-		return conflict
-	for actor: int in actors:
-		low[actor] = not low[actor]
-		var slot: Layout.Slot = cover.get(actor, _corners.get(actor))
-		if slot and slot.role != Layout.Role.SUPPORT:
-			slot.role = Layout.Role.LOW if low[actor] else Layout.Role.STAND
-	return ""
+	if conflict.is_empty():
+		_coverage.swap(actors)
+	return conflict
 
 
 func _valid_face(origin: Vector2, point: Vector2) -> bool:
@@ -719,7 +664,7 @@ func _stage_edit(draft: Edit, targets: Dictionary[int, Vector2], publish: bool) 
 		for other: int in range(_positions.size()):
 			if not _same_level(actor, other) or other == actor or goal.distance_to(_positions[other]) >= LabMap.RADIUS * 2:
 				continue
-			if _fits_occupant(slot, other):
+			if _coverage.fits_occupant(slot, other):
 				continue
 			if slot and slot.partner == other and _positions[other] == goal and _positions[actor] != goal \
 					and _paired_route(slot, staged, draft):
@@ -829,14 +774,10 @@ func _commit_pose(order: Order, at: float) -> void:
 		var slot := route.slot
 		# A failed approach cannot publish an unsafe final sample, even when
 		# interrupted between two ticks or during the terminal event batch.
-		if not board_for(order.actor).walls.has(slot.wall) or not board_for(order.actor).walkable(slot.point) or _occupied(order, age):
+		if not board_for(order.actor).walls.has(slot.wall) or not board_for(order.actor).walkable(slot.point) or _coverage.occupied(order, age, plan, routes):
 			return
 		if age >= route.duration and slot.role != Layout.Role.SUPPORT:
-			low[order.actor] = slot.role == Layout.Role.LOW
-			if slot.corner:
-				_corners[order.actor] = slot
-			else:
-				_corners.erase(order.actor)
+			_coverage.settle(order.actor, slot)
 	var previous := _positions[order.actor]
 	_sample_pose(order, at, _positions, _headings)
 	if order.action == Care.ESCORT and at > order.since:
@@ -926,30 +867,7 @@ func _execution_problem(order: Order) -> String:
 	if not route.path_valid:
 		return "Route changed during execution"
 	var age := plan.elapsed - order.since if order.since >= 0 else 0.0
-	return "Destination occupied" if _occupied(order, age) else ""
-
-
-func _occupied(order: Order, age: float) -> bool:
-	var route := routes[order.id]
-	var goal := route.points[-1]
-	var clearance := LabMap.RADIUS * 2.0
-	for actor: int in range(_positions.size()):
-		if actor == order.actor or not _same_level(actor, order.actor) or _positions[actor].distance_to(goal) >= clearance:
-			continue
-		var id := plan.first_pending(actor)
-		# Crossing paths is allowed. Settling at the destination is occupancy.
-		if routes.has(id) and plan.orders[id].state == Plan.State.ACTIVE \
-				and _positions[actor] != goal and _positions[actor] != routes[id].points[-1]:
-			continue
-		if _fits_occupant(route.slot, actor):
-			continue
-		# An independent Pair may approach while the other member changes
-		# stance. Never enter its clearance radius on a promised height.
-		if route.slot and route.slot.partner == actor and _positions[actor] == goal \
-				and route.remaining(age)[0].distance_to(goal) >= clearance:
-			continue
-		return true
-	return false
+	return "Destination occupied" if _coverage.occupied(order, age, plan, routes) else ""
 
 
 func _commit_world(batch: Array[Plan.Event]) -> void:
