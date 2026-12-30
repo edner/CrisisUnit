@@ -12,7 +12,11 @@
 | CU-005R | P0 | [Agent facing and indoor sight](decisions/0007-agent-facing.md) | Follow turns, retain heading and turn in place with F in both modes. Use frontal and peripheral sight, wall occlusion and team memory with no distance cutoff or sight overlay. Verify [replay, the A2/C1 case and three layouts](TESTING.md#cu-005r-agent-facing) |
 | CU-005C | Prototype | [Contextual cover](decisions/0008-context-cover.md) | Pick a wall alone or as a group, preview placements without changing poses, share a corner with one Stand and one Low even on separate arrivals, switch idle postures immediately, reject invalid batches, tap Observe or hold Peek until release, preserve ghosts, reservations and deterministic replay. Verify [input and layouts](TESTING.md#cu-005c-cover). Doors remain a [proposal](GAME_DESIGN.md#proposta-para-portas) |
 | CU-005CR | P0 | [Contextual Cover Reliability](decisions/0008-context-cover.md) | Maintain one occupant per corner height across independent starts, interruptions and exits. Commit pose and occupancy together. Verify custom map rendering, hits, perception and routing, focus loss, a stationary preview and posture availability with [regressions](TESTING.md#cu-005cr-contextual-cover-reliability) |
-| CU-006 | P0 | Mission outcome • Fractured Trust | One fictional scenario with an objective, peaceful outcome and report. Restart clears state |
+| CU-006A | P0 | [Negociação e comportamento dinâmico](decisions/0009-mission-clock-and-negotiation.md) | Mission advances with empty queues. Planning freezes all time. GO, Resume and Reset are explicit. Seeded movement, memory, local Talk and independent negotiations coexist. Validate privacy, partial and adverse outcomes, replays and three layouts. |
+| CU-006B | P0 | Residência, portas e múltiplos pavimentos | Two floors and doors affect navigation and sight consistently. Hidden rooms stay private. Keep the lab playable. |
+| CU-006C | P0 | Assistência médica e evacuação | Model requests for medical support, assistance and evacuation as distinct abstract states. Avoid duplicate effects. |
+| CU-006D | P0 | Objetivos, consequências e avaliação | Track each person's outcome, distinguish reports from confirmed facts and summarize peaceful, partial and adverse endings. |
+| CU-006E | P0 | [Integração e playtest de Fractured Trust](missions/001_FRACTURED_TRUST.md) | Play from briefing through report, reset and replay the scenario. Record human playtest findings and regressions. |
 | CU-007 | P0 | UX and visual pass | Original greybox upgraded; three human playtests; prioritize readability and controls. Evaluate a collapsible command history that preserves order IDs and events |
 | CU-008 | P0 | Distribution | Build on macOS/Windows using 4.8 templates; verify clean launch, record test hardware/issues |
 | CU-009 | P1 | RTS/FPS handoff | Check lane ownership, transfer exclusive control of one actor, let the others continue and reconcile the position and queue on return |
@@ -22,6 +26,6 @@
 
 ## Follow-up from CU-005CR
 
-- **T-06 • Performance.** Profile hundreds of redirects and longer queues with fixed actor and contact counts. Measure allocations and frame time in `_sync_contacts`, `talk_conflict` and `control_state`. Publish contact snapshots on knowledge changes and index pending reservations if profiling confirms history scans dominate. Compare contact privacy, event traces and UI latency before and after each change.
-- **T-08 • Gradual modularization.** Keep the defensive eligibility check in `lean`. Add transition guards and invalid-state tests to `NpcState.begin` and `complete` before expanding NPC behavior. Extract corner occupancy and picking into separate, tested components one responsibility at a time. Keep scheduler ownership in the session and camera input in presentation.
-- **CU-006 • Fractured Trust.** This is the working mission context for the future fictional scenario, peaceful outcome, departure and report. Scope and narrative remain for the owner to decide. CU-005CR introduces no mission systems.
+- **T-06** · [Measured in CU-006A](reviews/CU-006A_TECHNICAL_REPORT.md). Pending Talk reservations are indexed and control checks visit pending lanes. Revisit snapshot allocation with a larger cast if frame profiling warrants it.
+- **T-08** · NPC transition guards and invalid-state tests implemented. The defensive lean check remains. Independent corner occupancy and picking extractions remain deferred.
+- **Next** · Review CU-006A before authorizing CU-006B. Final HUD styling and accessibility remain in CU-007.

@@ -3,7 +3,7 @@ Godot 4.8 standard + typed GDScript; Compatibility renderer for early performanc
 ## Current
 `game/scenes/command_lab.tscn` loads `scripts/command_lab.gd`, which handles input, selection, interaction mode and wiring. Both modes share one scheduler and one world adapter. [ADR 0005](decisions/0005-live-command.md) describes atomic live submissions, explicit GO and Resume, and the ownership checks for a future RTS/FPS handoff. The remaining modules live under `game/scripts/`.
 
-- `command_plan.gd` owns actor queues, the shared simulation clock, conditions and state transitions. It publishes start, completion, failure and cancellation signals after the transition batch and world updates commit. Listener requests settle before the next clock advance. The plan has no scene or pathfinding dependencies.
+- `command_plan.gd` owns actor queues, the round clock, conditions and state transitions. It publishes start, completion, failure and cancellation signals after the transition batch and world updates commit. Listener requests settle before the next clock advance. The plan has no scene or pathfinding dependencies.
 - `commands/` contains typed orders and options, named agent groups, event records and graph validation. `plan_edit.gd` builds candidate queues and copies editable orders. The scheduler validates the final graph and the session validates staged routes before publication. [ADR 0003](decisions/0003-command-graph.md) describes shared starts and propagation. The [command contract](COMMAND_SYSTEM.md) documents scheduling semantics.
 - `world/lab_session.gd` validates intents, expands selections into orders and advances positions and headings from scheduler time. It validates queued routes from the proposed FIFO order, samples active paths at scheduler boundaries and consumes a batch of transitions before external listeners run. `world/lab_map.gd` defines geometry and routing. `world/move_route.gd` samples the planned path. See [ADR 0002](decisions/0002-lab-navigation.md).
 - `presentation/lab_camera.gd` projects screen input onto the board. `lab_world.gd` builds the greybox and meshes. `lab_overlay.gd` draws paths and selection markers and handles projected hit tests. `lab_hud.gd` emits intents and renders the roster and main controls.
@@ -25,6 +25,10 @@ The controller tracks keyboard and mouse presses by order reference. The session
 - [ADR 0007](decisions/0007-agent-facing.md) defines heading, automatic path turns and stationary Face orders. The session snapshots the initial heading on activation. Route segments or the fixed target and elapsed time determine the current direction. The scene projects this direction onto the ground and rotates each model. Only personal frontal sight qualifies for Observe and Talk.
 - Pending Communicate orders reserve a public contact ID. The session validates those reservations together with candidate routes, rechecks sight at departure and during execution, and publishes observations, responses and terminal changes before public signals. The scheduler still operates on generic actions.
 - `presentation/contact_marker.gd`, `contact_panel.gd` and the map overlay consume public reports. The controller owns contact focus separately from the team and the inspected order. There are no hidden NPC models, click targets or route blockers.
+
+## CU-006A mission time
+
+[ADR 0009](decisions/0009-mission-clock-and-negotiation.md) specifies the optional mission clock driven by CommandPlan. The session binds its ticks to `crisis/lab_crisis.gd`, which drives a fixture route and an independent `crisis/negotiation.gd` line. The panel in `presentation/negotiation_panel.gd` reads detached reports. Voice events cannot create map observations or occupy actor queues.
 
 ## Target modules
 - Domain: typed Order, ActorState, MissionState, Plan, simulation clock, events; no scene/UI dependencies.

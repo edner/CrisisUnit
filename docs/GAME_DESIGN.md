@@ -10,7 +10,10 @@ IP original de estratégia tática em tempo real com câmera 3D ortográfica. Co
 ## Loop
 Briefing fictício → equipe e equipamento → observar → planejar → GO → adaptar/pausar → assegurar objetivos → relatório. Não exigir reflexos para a melhor pontuação.
 ## Primeira missão
-Laboratório fictício de treinamento, quatro operadores, duas áreas, pontos de interesse e informação parcial; depois introduzir dois NPCs civis e dois suspeitos estilizados, um objetivo de proteção, comunicação e saída segura. Ações de equipamentos são abstrações com custo, disponibilidade, sinalização e efeitos simulados, sem reproduzir procedimentos reais. Sucesso também via resolução não violenta; reportar civis assistidos, resolução, danos e ordens canceladas.
+[Fractured Trust](missions/001_FRACTURED_TRUST.md) coloca a equipe em uma crise familiar fictícia. O jogador precisa localizar e proteger civis, obter apoio médico, assistir um ferido e buscar uma resolução pacífica. O resultado de uma conversa é apenas uma parte da avaliação. Relatos, descobertas e proteção efetiva são registros distintos. Consequências negativas permanecem abstratas.
+
+Na [CU-006A](AI_SYSTEM.md#cu-006a), o laboratório conserva quatro agentes e quatro contatos de mapa. A equipe pode agir durante uma conversa conduzida por Mira. Em Live o tempo importa mesmo sem ordens. Planejar congela também o interlocutor e o movimento autônomo. A pessoa ouvida pode aceitar ajuda, recusar uma proposta ou encerrar a chamada. Repetir comandos não garante acordo. A [sequência B–E](../ROADMAP.md) reserva o cenário completo e a avaliação para outras entregas.
+
 ## Visão futura
 Variações de abordagem discreta/dinâmica/emergencial, câmera de inspeção/microdrone fictícios, ferramentas de interação, controle manual, clima urbano e campanha com reputação. Nenhuma delas é prometida na v0.1.
 

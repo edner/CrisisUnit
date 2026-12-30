@@ -59,8 +59,30 @@ A ação `Communicate` aparece como Talk. O jogador escolhe um único agente com
 | `Compliant` | Acordo confirmado | `Resolved` no mesmo lote. Registrar uma única resolução pacífica |
 | `Resolved` | Nova tentativa | Impedir duplicação. Preservar o resultado |
 
-`Moving` fica reservado para o deslocamento de NPCs na saída da CU-006. Em CU-005, `Resolved` encerra a interação do personagem. A avaliação da missão pertence à CU-006.
+## CU-006A
 
-### Limites do laboratório
+A [ADR 0009](decisions/0009-mission-clock-and-negotiation.md) amplia o laboratório com um exercício de linha externa e deslocamento autônomo. As posições da tabela anterior são as iniciais. O relógio usa passos globais de 100 ms, inclusive depois da última ordem. O tempo de rodada e a amostragem de movimento dos agentes continuam separados.
 
-Os quatro personagens ficam em posições fixas e não bloqueiam rotas. Os testes mudam a posição e a reação de um NPC fora de vista para verificar que não há vazamento. A cena jogável produz perdas de visão e reencontros ao mover os agentes. A saída dos NPCs, os objetivos e o relatório de missão ficam na CU-006.
+### Movimento e percepção
+
+Aos 15 s, o civil leste inicia um percurso de ida e volta entre (3, 2) e (3, −1,5). Move-se até 0,1 unidade por passo, verifica o mapa e descansa por três ou quatro segundos conforme a semente. Na vista inicial o muro interrompe a visão dos agentes. A posição, reação, identidade e horários da última amostra ficam congelados. O retorno recupera o mesmo ID. Apenas uma observação frontal válida identifica o perfil.
+
+Moving e Resting admitem Talk local. A comunicação suspende a caminhada. Interromper restaura o estado anterior e concluir com sucesso encerra o contato conforme a tabela anterior. Uma nova partida durante uma conversa, uma conclusão fora dela e outra resolução são rejeitadas. Os marcadores permanecem sem colisão com rotas de agentes.
+
+### Linha externa
+
+O exercício simula Mira, negociadora externa, e Ari, uma voz sem posição no tabuleiro. O sorteio local define a disposição inicial, a possibilidade de recusar a primeira conexão e a resistência a um acordo final. Uma pessoa reage somente às mensagens entregues e ao silêncio percebido na linha. Agitação, confiança, abertura ao diálogo e estabilidade são parâmetros privados de ficção. Nenhum representa diagnóstico ou previsão de violência.
+
+| Evento | Efeito |
+|---|---|
+| Call ou Reconnect | Offline, Interrupted ou Lost → Calling. Após um segundo, conexão aberta ou recusada. |
+| Send | Open → Waiting. Uma única resposta é esperada após dois segundos. O prazo arredonda para o próximo passo. |
+| Keep talking | A primeira aceitação reduz agitação e aumenta confiança e abertura. |
+| Ask for information | Pode produzir uma declaração sem confirmação. O conhecimento da equipe permanece independente. |
+| Offer assistance | Pode gerar compromisso parcial. Aceitar uma oferta não confirma atendimento. |
+| Seek agreement | Exige compromisso e disposição compatíveis. Mesmo com progresso, a pessoa pode recusar. Agreed encerra a linha uma vez. |
+| Repetição ou recusa | O mesmo benefício não se acumula. A pressão pode elevar agitação, reduzir estabilidade e resultar em Lost. |
+| Interrupt | Descarta a resposta pendente sem desfazer o que foi dito. Reconnect conserva o histórico. |
+| Silêncio | Trinta segundos de simulação em Open sem mensagem levam a Lost. A pausa conserva o saldo. |
+
+O relatório público registra eventos em ordem, falas com tempo de missão, estimativas da última resposta, declarações e compromissos. A estimativa só muda ao ouvir uma resposta. O teste de negociação não cria contatos de mapa, objetivos ou consequências médicas. A integração do elenco da [missão](missions/001_FRACTURED_TRUST.md) permanece futura.
