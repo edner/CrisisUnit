@@ -8,7 +8,7 @@ const EVACUATE := &"Evacuate"
 const ACTIONS := [ASSESS, ASSIST, ESCORT, EVACUATE]
 const SECONDS := {ASSESS: 1.0, ASSIST: 3.0, EVACUATE: 2.0}
 enum Assistance { NONE, IN_PROGRESS, CONFIRMED }
-enum Evacuation { NONE, ESCORTING, AT_EXIT, TRANSFERRING, CONFIRMED }
+enum Evacuation { NONE, ESCORTING, AT_EXIT, TRANSFERRING, CONFIRMED, PROTECTED }
 
 var health := Health.new()
 var assistance := Assistance.NONE
@@ -21,8 +21,12 @@ func busy() -> bool:
 	return _owner >= 0
 
 
-func can_begin(action: StringName) -> bool:
-	if busy() or evacuation == Evacuation.CONFIRMED:
+func safe() -> bool:
+	return evacuation in [Evacuation.CONFIRMED, Evacuation.PROTECTED]
+
+
+func can_begin(action: StringName, cooperative_civilian := false) -> bool:
+	if busy() or safe():
 		return false
 	match action:
 		ASSESS:
@@ -30,14 +34,20 @@ func can_begin(action: StringName) -> bool:
 		ASSIST:
 			return health.needs_help() and assistance == Assistance.NONE
 		ESCORT:
-			return assistance == Assistance.CONFIRMED and evacuation == Evacuation.NONE
+			return evacuation == Evacuation.NONE and escort_ready(cooperative_civilian)
 		EVACUATE:
 			return evacuation == Evacuation.AT_EXIT
 	return false
 
 
-func begin(id: int, action: StringName) -> bool:
-	if id < 0 or not can_begin(action):
+func escort_ready(cooperative_civilian: bool) -> bool:
+	if health.condition == Health.Condition.HEALTHY:
+		return cooperative_civilian
+	return assistance == Assistance.CONFIRMED and health.condition == Health.Condition.STABILIZED
+
+
+func begin(id: int, action: StringName, cooperative_civilian := false) -> bool:
+	if id < 0 or not can_begin(action, cooperative_civilian):
 		return false
 	_owner = id
 	_action = action
@@ -63,7 +73,9 @@ func finish(id: int, completed: bool) -> bool:
 		ASSIST:
 			assistance = Assistance.CONFIRMED if success and health.stabilize() else Assistance.NONE
 		ESCORT:
-			evacuation = Evacuation.AT_EXIT if success else Evacuation.NONE
+			evacuation = Evacuation.NONE
+			if success:
+				evacuation = Evacuation.AT_EXIT if assistance == Assistance.CONFIRMED else Evacuation.PROTECTED
 		EVACUATE:
 			evacuation = Evacuation.CONFIRMED if success else Evacuation.AT_EXIT
 	_owner = -1

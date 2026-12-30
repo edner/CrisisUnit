@@ -74,13 +74,18 @@ func display(item: Report, support: Medical.Support.Report, statement: String,
 	if item and item.evacuated:
 		stage = "Confirmed"
 	evacuation.text = "Evacuation   ·   " + stage
-	evacuation.add_theme_color_override("font_color", Ui.GREEN if item and item.evacuated else Ui.MUTED)
+	evacuation.add_theme_color_override("font_color", Ui.GREEN if item and item.safe else Ui.MUTED)
+	if item and item.condition == "Healthy":
+		assistance.text = "Assistance   ·   Not required"
+		evacuation.text = "Protection   ·   " + ("Confirmed" if item.protected else "Pending")
 	for action: StringName in actions:
 		var button := actions[action]
 		button.disabled = not reasons[action].is_empty()
 		button.tooltip_text = reasons[action] if button.disabled else "%s   ·   %s" % [action, contact]
 	if not pending.is_empty():
 		feedback.text = pending
+	elif item and item.protected:
+		feedback.text = "Protected at the safe area."
 	elif item and item.evacuated:
 		feedback.text = "Evacuation confirmed."
 	elif item and not item.visible:
@@ -89,7 +94,7 @@ func display(item: Report, support: Medical.Support.Report, statement: String,
 		feedback.text = reasons[Care.ASSESS]
 	elif item and item.at_exit:
 		feedback.text = reasons[Care.EVACUATE] if actions[Care.EVACUATE].disabled else "Ready for evacuation."
-	elif item and item.assisted:
+	elif item and (item.assisted or item.condition == "Healthy"):
 		feedback.text = reasons[Care.ESCORT] if actions[Care.ESCORT].disabled else "Escort to the nearest exit."
 	elif item and item.assessed_at >= 0:
 		feedback.text = reasons[Care.ASSIST] if actions[Care.ASSIST].disabled else "Assistance available."

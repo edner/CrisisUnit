@@ -42,6 +42,10 @@ func available() -> bool:
 	return state in [State.UNAWARE, State.CONCERNED, State.MOVING, State.RESTING]
 
 
+func cooperative_civilian() -> bool:
+	return not suspect and state == State.RESOLVED
+
+
 func deceased() -> bool:
 	return care.health.condition == Care.Health.Condition.DECEASED
 

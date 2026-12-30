@@ -72,12 +72,17 @@ func conflict(action: StringName, id: int, actor: int, level: int, origin: Vecto
 			if item.condition not in ["Injured", "Critical"]:
 				return "No assistance indicated."
 		Care.ESCORT:
-			if not item.assisted or item.at_exit:
-				return "Requires assistance and a pending escort."
+			if item.at_exit:
+				return "Already at exit."
+			if not item.assisted:
+				if item.condition != "Healthy" or item.assessed_at < 0:
+					return "Confirm health or complete assistance."
+				if item.role != "Civilian" or not item.cooperative:
+					return "Identify a civilian and confirm cooperation with Talk."
 			if zones.is_empty():
 				return "No evacuation area on this floor."
 		Care.EVACUATE:
-			if not item.at_exit or not inside(zones, item.position):
+			if not item.assisted or not item.at_exit or not inside(zones, item.position):
 				return "Escort to an evacuation area first."
 			if not _support.available() or reservations.transfer >= 0:
 				return "Medical support unavailable."
@@ -125,14 +130,17 @@ func check(order: Order, origin: Vector2, heading: Vector2, level: int, board: B
 	if order.action == Care.EVACUATE:
 		if not inside(zones, npc.position) or not (_support.assigned(order.id) if active else _support.available()):
 			return "Handoff unavailable"
+	if order.action == Care.ESCORT:
+		if not npc.care.escort_ready(npc.cooperative_civilian()):
+			return "Reassess contact"
 	if active:
 		return "" if npc.care.valid(order.id) else "Reassess contact"
-	return "" if npc.care.can_begin(order.action) else "Reassess contact"
+	return "" if npc.care.can_begin(order.action, npc.cooperative_civilian()) else "Reassess contact"
 
 
 func follow(order: Order, previous: Vector2, point: Vector2, level: int, board: Board) -> void:
 	var npc := _people[_knowledge.subject(order.contact_id)]
-	if npc.care.valid(order.id) and npc.level == level and previous.distance_to(npc.position) <= REACH \
+	if npc.care.valid(order.id) and npc.care.escort_ready(npc.cooperative_civilian()) and npc.level == level and previous.distance_to(npc.position) <= REACH \
 			and board.has_line_of_sight(previous, npc.position):
 		npc.position = point
 
@@ -140,11 +148,13 @@ func follow(order: Order, previous: Vector2, point: Vector2, level: int, board: 
 func commit(order: Order) -> void:
 	var npc := _people[_knowledge.subject(order.contact_id)]
 	if order.state == Order.State.ACTIVE:
-		if npc.care.begin(order.id, order.action) and order.action == Care.EVACUATE:
+		if npc.care.begin(order.id, order.action, npc.cooperative_civilian()) and order.action == Care.EVACUATE:
 			_support.assign(order.id)
 		return
 	var success := npc.care.finish(order.id, order.state == Order.State.DONE)
 	if order.action == Care.EVACUATE:
 		_support.release(order.id, success)
+	if not success and order.action == Care.ESCORT:
+		_knowledge.interrupt_escort(order.contact_id)
 	if success:
 		order.result = _knowledge.confirm(order.contact_id, order.actor, order.action, npc, _clock.elapsed)

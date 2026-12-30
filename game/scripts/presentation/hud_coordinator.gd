@@ -44,7 +44,7 @@ func contacts(selection: Array[int], contact_id: int, live: bool, on_view: bool,
 	overlay.focused = contact_id
 	world.show_contacts(reports, overlay.level)
 	for item: Session.Knowledge.Report in reports:
-		if item.assisted:
+		if item.visible:
 			world.markers[item.id - 1].position = LabMap.world(overlay.contact_point(item))
 	var conflict := session.talk_conflict(selection, contact_id, live)
 	var order := session.pending_contact(contact_id)

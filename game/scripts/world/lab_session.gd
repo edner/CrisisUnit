@@ -230,7 +230,9 @@ func talk_conflict(actors: Array[int], contact_id: int, live: bool) -> String:
 		return error
 	if _knowledge.sees(contact_id, actors[0]) and not _knowledge.faces(contact_id, actors[0]):
 		return "Peripheral view • Press F and face C%d first." % contact_id
-	if not _can_reach(actors[0], contact_id) or _knowledge.report(contact_id).condition == "Deceased":
+	var item := _knowledge.report(contact_id)
+	if not item or not _knowledge.faces(contact_id, actors[0]) or item.condition == "Deceased" \
+			or item.cooperative or item.reaction == "Resolved":
 		return "Select a visible, unresolved contact seen by this agent."
 	if pending_contact(contact_id):
 		return "Contact C%d already reserved by #%d." % [contact_id, pending_contact(contact_id).id + 1]
@@ -620,13 +622,15 @@ func _stage_edit(draft: Edit, targets: Dictionary[int, Vector2], publish: bool) 
 					return false
 			elif order.face_point != Vector2.INF:
 				return false
-			if order.action == TALK and id >= plan.orders.size() and not _can_reach(actor, order.contact_id):
+			if order.action == TALK and id >= plan.orders.size() and not _knowledge.faces(order.contact_id, actor):
 				return false
 			var fresh := id >= plan.orders.size()
 			var relocated := not fresh and order.editable() and order.action in Care.ACTIONS \
 					and _origin(actor, id) != origin
 			if not _medical.reserve(reserved, order, fresh, level_of(actor),
 					origin, board_for(actor), _zones(actor), relocated):
+				return false
+			if order.action == House.CLOSE and _doorway_occupied(order):
 				return false
 			if order.action not in TRAVEL:
 				continue
@@ -833,7 +837,17 @@ func _check_care(order: Order) -> String:
 	var actor := order.actor
 	if actor < 0 or actor >= _positions.size():
 		return "Invalid agent"
+	if order.action == Care.ESCORT and order.state == Order.State.ACTIVE and plan.elapsed >= order.since + order.duration:
+		var person := _people[_knowledge.subject(order.contact_id)]
+		if not Medical.inside(_zones(actor), person.position) or person.position != routes[order.id].points[-1]:
+			return "Arrival unconfirmed"
 	return _medical.check(order, _positions[actor], _headings[actor], level_of(actor), board_for(actor), _zones(actor))
+
+
+func _doorway_occupied(order: Order) -> bool:
+	if not house or not house.is_open(order.door_id):
+		return false
+	return _knowledge.doorway_occupied(level_of(order.actor), house.door(order.door_id).grow(LabMap.RADIUS))
 
 
 func _execution_problem(order: Order) -> String:
@@ -844,6 +858,8 @@ func _execution_problem(order: Order) -> String:
 	if order.action in House.ACTIONS:
 		if not house or order.actor < 0 or order.actor >= _positions.size():
 			return "Invalid location"
+		if order.action == House.CLOSE and _doorway_occupied(order):
+			return "Doorway occupied"
 		return house.problem(order.actor, _positions[order.actor], order.action, order.door_id)
 	if order.action == &"Observe" and _peeks.has(order.actor) and not can_peek(order.actor):
 		return "Cover wall unavailable"
