@@ -1,5 +1,8 @@
 extends Node3D
 
+const ResidenceControls = preload("res://scripts/presentation/residence_controls.gd")
+const HudCoordinator = preload("res://scripts/presentation/hud_coordinator.gd")
+
 const MedicalPanel = preload("res://scripts/presentation/medical_panel.gd")
 const ResidenceBar = preload("res://scripts/presentation/residence_bar.gd")
 const LabMap = preload("res://scripts/world/lab_map.gd")
@@ -15,6 +18,8 @@ const RELEASE := &"release"
 
 enum Mode { TACTICAL_PLANNING, LIVE_COMMAND }
 @export var residential := false
+var _residence: ResidenceControls
+var _display: HudCoordinator
 var bar: ResidenceBar
 var medical: MedicalPanel
 var mode := Mode.TACTICAL_PLANNING
@@ -82,20 +87,16 @@ func _ready() -> void:
 	add_child(hud)
 	hud.switch_scenario.connect(_switch_scenario)
 	if residential:
-		hud.scenario.text = "Lab"
-		hud.scenario.tooltip_text = "Return to the command lab after Reset"
-		overlay.fixture = session.house.layout.next_door(0)
-		bar = ResidenceBar.new()
-		hud.add_child(bar)
-		hud.move_child(bar, hud.line_panel.get_index())
+		_residence = ResidenceControls.new(hud, overlay, session)
+		bar = _residence.bar
+		medical = _residence.medical
 		bar.view_requested.connect(_view_floor)
 		bar.focus_requested.connect(_focus_feature)
 		bar.action_requested.connect(_feature_action)
-		medical = MedicalPanel.new()
-		hud.add_child(medical)
 		bar.care_requested.connect(_toggle_care)
 		medical.action_requested.connect(_feature_action)
 		medical.support_requested.connect(_request_support)
+	_display = HudCoordinator.new(hud, session, overlay, world, medical)
 	hud.selected.connect(_select)
 	hud.select_all.connect(_all)
 	hud.action_requested.connect(_queue)
@@ -148,18 +149,12 @@ func _view_floor(level: int) -> void:
 	_aim = &""
 	_drag_button = MOUSE_BUTTON_NONE
 	overlay.marquee = Rect2()
-	overlay.level = level
-	overlay.fixture = session.house.layout.next_door(level)
-	overlay.contact_tags.clear()
-	overlay.features.clear()
-	overlay.cover_tags.clear()
+	_residence.view(level)
 	_refresh()
 
 
 func _focus_feature(id: int) -> void:
-	if id == -2:
-		id = session.house.layout.next_door(overlay.level, overlay.fixture)
-	overlay.fixture = id
+	_residence.focus(id)
 	_aim = &""
 	_refresh()
 
@@ -185,12 +180,7 @@ func _feature_action(action: StringName) -> void:
 	_aim = &""
 	var live := mode == Mode.LIVE_COMMAND
 	var options := null if live else _next
-	if action in Session.Care.ACTIONS:
-		_submitted(session.care(selection, action, contact_id, live, options))
-	elif action == &"Approach":
-		_submitted(session.approach(selection, overlay.fixture, live, options))
-	else:
-		_submitted(session.interact(selection, action, overlay.fixture, live, options))
+	_submitted(_residence.submit(action, selection, contact_id, live, options))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -829,94 +819,25 @@ func _process(delta: float) -> void:
 
 
 func _sync_floor() -> void:
-	var board := session.house.boards[overlay.level]
-	if camera.map != board:
-		overlay.features.clear()
-		overlay.contact_tags.clear()
-		overlay.cover_tags.clear()
-		camera.map = board
-		world.set_map(board, session.house, overlay.level)
-	var available := selection.size() == 1 and _on_view()
-	if mode == Mode.LIVE_COMMAND:
-		available = available and session.plan.can_dispatch()
-	bar.display(session.house, overlay.level, overlay.fixture, available)
+	_residence.sync(camera, world, selection.size() == 1 and _on_view(), mode == Mode.LIVE_COMMAND)
 
 
 func _sync_units() -> void:
-	for i: int in range(session.positions.size()):
-		world.units[i].visible = session.level_of(i) == overlay.level
-		world.units[i].position = LabMap.world(overlay.display_point(i))
-		var heading := session.headings[i]
-		world.units[i].rotation.y = atan2(heading.x, heading.y)
-		# A Cover pick previews future destinations only. Bodies show actual poses.
-		world.pose(i, session.cover.get(i), session.lean(i), session.low[i])
-	# A departing partner can free a height before its Move finishes.
-	if _aim != Session.COVER:
-		hud.update_posture(session.posture_conflict(selection))
+	_display.units(selection, _aim)
 	_sync_contacts()
 
 
 func _sync_contacts() -> void:
-	var reports := session.contacts()
-	if contact_id <= 0 or contact_id > reports.size():
-		contact_id = -1 if reports.is_empty() else 1
-	overlay.contacts = reports
-	overlay.focused = contact_id
-	world.show_contacts(reports, overlay.level)
-	for item: Session.Knowledge.Report in reports:
-		if item.assisted:
-			world.markers[item.id - 1].position = LabMap.world(overlay.contact_point(item))
-	var conflict := session.talk_conflict(selection, contact_id, mode == Mode.LIVE_COMMAND)
-	var order := session.pending_contact(contact_id)
-	var calling := residential and order != null and order.action == Session.TALK and order.state == Order.State.ACTIVE
-	hud.contact_panel.display(reports[contact_id - 1] if contact_id > 0 else null, reports.size(), conflict, calling)
-	if medical and medical.visible:
-		var reasons: Dictionary[StringName, String] = {}
-		var live := mode == Mode.LIVE_COMMAND
-		for action: StringName in Session.Care.ACTIONS:
-			reasons[action] = session.care_conflict(selection, action, contact_id, live, null if live else _next)
-			if not _on_view() or hud.timeline.picking():
-				reasons[action] = "Finish editing and select one agent on this floor."
-		var pending := ""
-		if order:
-			pending = "%s   ·   %s   #%d" % [order.action, Order.State.keys()[order.state].capitalize(), order.id + 1]
-		medical.display(reports[contact_id - 1] if contact_id > 0 else null, session.crisis.support.report(),
-				session.injury_report(), reasons, pending)
-	if residential and contact_id > 0:
-		hud.contact_panel.title.text += " · " + ("G" if reports[contact_id - 1].level == 0 else "U")
-	overlay.queue_redraw()
+	contact_id = _display.contacts(selection, contact_id, mode == Mode.LIVE_COMMAND, _on_view(), _next)
 
 
 func _refresh(message: String = "") -> void:
 	_orders_changed = false
+	var live := mode == Mode.LIVE_COMMAND
 	if residential:
 		_sync_floor()
 	_refresh_line()
 	_sync_units()
-	overlay.selection = selection
-	var live := mode == Mode.LIVE_COMMAND
-	# A remembered prerequisite can fail or be cancelled while Next Order is
-	# hidden. Revalidate the whole join before offering it to the player again.
-	if not live and not _next.dependencies.is_empty() and not session.plan.valid_options(_next):
-		_next.dependencies.clear()
-		if message.is_empty():
-			message = "Join cleared • A prerequisite failed or was cancelled."
-	var observe := Hud.ObserveMode.NORMAL
-	if live and selection.any(session.can_peek):
-		observe = Hud.ObserveMode.PEEK
-		for actor: int in selection:
-			var id := session.plan.first_pending(actor)
-			if id >= 0 and session.plan.orders[id].held:
-				observe = Hud.ObserveMode.HELD
-				break
-	if live and message.is_empty():
-		if observe == Hud.ObserveMode.HELD and not session.plan.paused:
-			message = "Peeking    •    Release to return    •    Identify on release after 1.2 s"
-		else:
-			message = session.live_conflict(selection)
-	hud.refresh(session.plan, selection, message, _next, live, _aim, _group_line, _first_low,
-			session.cover, session.low, observe)
-	if residential:
-		hud.show_levels(session.house.levels)
+	var show_preview := _display.refresh(selection, message, _next, live, _aim, _group_line, _first_low)
 	if _aim == Session.COVER:
-		_preview_cover(_preview_screen, message.is_empty())
+		_preview_cover(_preview_screen, show_preview)
