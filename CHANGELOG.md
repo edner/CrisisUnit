@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — CU-006CR • 2026-12-30
+
+- House checks reachable evacuation areas against public occupancy, reservations and route conflicts. Escort previews and submissions choose the same shortest valid alternative.
+- House shows “Calling…” during Talk and keeps unconfirmed conditions private through the full response interval. A terminal contact cannot answer or animate a reply.
+- Replanning rejects moves that put local care out of reach or behind an obstruction. Rejected batches preserve the original orders, links, reservations and history.
+- Added a [regression suite](game/tests/test_medical_reliability.gd) and a graphical checkpoint for pending dialogue. See the [before and after results](docs/reviews/CU-006CR_TECHNICAL_REPORT.md).
+
+## Unreleased — CU-006C • 2026-12-30
+
+- House now supports independent private NPC conditions, one external support request and four local orders. Use Care or K to inspect confirmed information and act while negotiation continues.
+- Added configurable residence bounds, floor geometry, DoorSpec descriptors, initial positions and handoff areas. The original lab remains the starting scene.
+- Added five suites and four graphical checkpoints per resolution. [Technical report](docs/reviews/CU-006C_TECHNICAL_REPORT.md) and [ADR 0011](docs/decisions/0011-assistance-and-evacuation.md) cover replay, privacy and limits.
+
 ## Unreleased — CU-006BR • 2026-12-30
 
 - Integrated CU-006A through [#13](https://github.com/edner/CrisisUnit/pull/13) into `develop/holiday-foundation` at `38aa449`, retaining the approved history.

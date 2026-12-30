@@ -2,6 +2,7 @@ extends PanelContainer
 const House = preload("res://scripts/world/residence.gd")
 const Ui = preload("res://scripts/presentation/lab_ui.gd")
 
+signal care_requested
 signal view_requested(level: int)
 signal focus_requested(id: int)
 signal action_requested(action: StringName)
@@ -12,6 +13,7 @@ var approach: Button
 var toggle: Button
 var inspect: Button
 var stairs: Button
+var care: Button
 var _action: StringName
 
 
@@ -36,6 +38,7 @@ func _ready() -> void:
 	toggle = Ui.button(row, "", _toggle, "", true)
 	toggle.custom_minimum_size.x = 78
 	inspect = Ui.button(row, "Inspect", action_requested.emit.bind(House.INSPECT), "Observe an open doorway without crossing", true)
+	care = Ui.button(row, "Care   K", care_requested.emit, "K   Medical assistance and evacuation", true)
 
 
 func _toggle() -> void:
@@ -47,7 +50,7 @@ func display(house: House, level: int, id: int, enabled: bool) -> void:
 		floors[i].set_pressed_no_signal(level == i)
 	var landing := id == -1
 	var opened := house.is_open(id)
-	focus_button.text = "Doors   ›" if landing else "D%d · %s   ›" % [id + 1, House.ROOMS[level][id % 3]]
+	focus_button.text = "Doors   ›" if landing else "D%d · %s   ›" % [id + 1, house.layout.doors[id].label]
 	Ui.semantic_text(focus_button, Ui.MUTED if landing else (Ui.GREEN if opened else Ui.AMBER))
 	stairs.set_pressed_no_signal(landing)
 	_action = House.STAIRS if landing else (House.CLOSE if opened else House.OPEN)

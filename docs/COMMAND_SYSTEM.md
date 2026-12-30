@@ -1,5 +1,18 @@
 # Sistema de comandos
 
+## CU-006C — Assistência e evacuação
+
+Use `session.care(actors, action, contact_id, live, options)` com um agente. `care_conflict` explica a indisponibilidade usando o relato público. Talk e as quatro ações disputam uma reserva por ID desde o rascunho. Aguarde a conclusão de cada etapa para ordenar a seguinte. Cada uma aceita fila, dependências, condição, atraso, sincronização e edição em pausa. Em execução, o agente precisa manter visão frontal, o mesmo andar e distância de até 1,25 unidade. O scheduler revalida a ordem inclusive no término.
+
+| Ação | Duração no exercício | Efeito confirmado |
+|---|---|---|
+| Assess | 1 s | Registra condição e hora de missão da avaliação. Pode ser repetida. |
+| Assist | 3 s | Requer avaliação Injured ou Critical. Estabiliza se ainda for possível e confirma assistência. |
+| Escort | Rota a 4 unidades/s + 0,25 s | Leva o agente e o contato assistido ao centro da área acessível mais próxima no mesmo andar. O destino é fixo. Libera a rota na interrupção. |
+| Evacuate | 2 s | Exige chegada confirmada e apoio disponível. Reserva uma entrega. Cancelar permite tentar de novo. |
+
+`session.crisis.support.request(response_seconds)` exige missão em curso e aceita uma solicitação. A resposta padrão demora 5 s, arredondada ao próximo tick da missão. A ação independe das filas, da seleção e dos modificadores. A equipe continua no local após a entrega. [ADR 0011](decisions/0011-assistance-and-evacuation.md) registra a ordem dos efeitos e as restrições.
+
 ## CU-006B — Portas e escadas
 
 Na residência, use `session.approach(actors, id, live, options)` e `session.interact(actors, action, id, live, options)` com um agente. Os índices de porta vão de 0 a 5. O valor -1 indica a escada. O destino de Approach é uma ordem Move editável. A edição precisa conservar a validade das ações posteriores.

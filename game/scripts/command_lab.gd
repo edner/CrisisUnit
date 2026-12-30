@@ -1,5 +1,6 @@
 extends Node3D
 
+const MedicalPanel = preload("res://scripts/presentation/medical_panel.gd")
 const ResidenceBar = preload("res://scripts/presentation/residence_bar.gd")
 const LabMap = preload("res://scripts/world/lab_map.gd")
 const Session = preload("res://scripts/world/lab_session.gd")
@@ -15,6 +16,7 @@ const RELEASE := &"release"
 enum Mode { TACTICAL_PLANNING, LIVE_COMMAND }
 @export var residential := false
 var bar: ResidenceBar
+var medical: MedicalPanel
 var mode := Mode.TACTICAL_PLANNING
 var session := Session.new()
 var camera := LabCamera.new()
@@ -63,6 +65,7 @@ func _ready() -> void:
 	get_window().focus_exited.connect(_release_on_focus_loss)
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	add_child(world)
+	camera.map = session.map
 	add_child(camera)
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -81,12 +84,18 @@ func _ready() -> void:
 	if residential:
 		hud.scenario.text = "Lab"
 		hud.scenario.tooltip_text = "Return to the command lab after Reset"
+		overlay.fixture = session.house.layout.next_door(0)
 		bar = ResidenceBar.new()
 		hud.add_child(bar)
 		hud.move_child(bar, hud.line_panel.get_index())
 		bar.view_requested.connect(_view_floor)
 		bar.focus_requested.connect(_focus_feature)
 		bar.action_requested.connect(_feature_action)
+		medical = MedicalPanel.new()
+		hud.add_child(medical)
+		bar.care_requested.connect(_toggle_care)
+		medical.action_requested.connect(_feature_action)
+		medical.support_requested.connect(_request_support)
 	hud.selected.connect(_select)
 	hud.select_all.connect(_all)
 	hud.action_requested.connect(_queue)
@@ -140,7 +149,7 @@ func _view_floor(level: int) -> void:
 	_drag_button = MOUSE_BUTTON_NONE
 	overlay.marquee = Rect2()
 	overlay.level = level
-	overlay.fixture = level * 3
+	overlay.fixture = session.house.layout.next_door(level)
 	overlay.contact_tags.clear()
 	overlay.features.clear()
 	overlay.cover_tags.clear()
@@ -149,7 +158,7 @@ func _view_floor(level: int) -> void:
 
 func _focus_feature(id: int) -> void:
 	if id == -2:
-		id = overlay.level * 3 + (overlay.fixture + 1) % 3
+		id = session.house.layout.next_door(overlay.level, overlay.fixture)
 	overlay.fixture = id
 	_aim = &""
 	_refresh()
@@ -159,6 +168,16 @@ func _on_view() -> bool:
 	return not residential or selection.all(func(a: int) -> bool: return session.level_of(a) == overlay.level)
 
 
+func _request_support() -> void:
+	session.crisis.support.request()
+	_sync_contacts()
+
+
+func _toggle_care() -> void:
+	medical.visible = not medical.visible
+	_sync_contacts()
+
+
 func _feature_action(action: StringName) -> void:
 	if not _on_view() or hud.timeline.picking():
 		_refresh("Finish editing and select one agent on this floor.")
@@ -166,7 +185,9 @@ func _feature_action(action: StringName) -> void:
 	_aim = &""
 	var live := mode == Mode.LIVE_COMMAND
 	var options := null if live else _next
-	if action == &"Approach":
+	if action in Session.Care.ACTIONS:
+		_submitted(session.care(selection, action, contact_id, live, options))
+	elif action == &"Approach":
 		_submitted(session.approach(selection, overlay.fixture, live, options))
 	else:
 		_submitted(session.interact(selection, action, overlay.fixture, live, options))
@@ -200,6 +221,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_reset()
 		elif residential and event.keycode in [KEY_PAGEUP, KEY_PAGEDOWN]:
 			_view_floor(1 if event.keycode == KEY_PAGEUP else 0)
+		elif residential and event.keycode == KEY_K:
+			_toggle_care()
 		elif event.keycode == KEY_I:
 			hud.toggle_line()
 		elif event.keycode == KEY_N:
@@ -471,7 +494,7 @@ func _target_changed(id: int) -> void:
 		overlay.target_cell = session.routes[id].points[-1]
 		if residential:
 			overlay.level = session.level_of(session.plan.orders[id].actor)
-			overlay.fixture = overlay.level * 3
+			overlay.fixture = session.house.layout.next_door(overlay.level)
 			_sync_floor()
 			_sync_units()
 	overlay.queue_redraw()
@@ -499,7 +522,7 @@ func _target_key(event: InputEventKey) -> bool:
 			direction = Vector2.DOWN
 		_:
 			return false
-	var limits := LabMap.FLOOR.grow(-LabMap.CELL)
+	var limits := camera.map.bounds.grow(-LabMap.CELL)
 	var cell := overlay.target_cell + direction * LabMap.CELL
 	if cell != cell.clamp(limits.position, limits.end):
 		_reject_target("Outside the map. Move the cross or click open ground.")
@@ -768,8 +791,10 @@ func _reset() -> void:
 	_mouse_peeks.clear()
 	session.reset()
 	overlay.level = 0
-	overlay.fixture = 0
+	overlay.fixture = session.house.layout.next_door(0) if residential else 0
 	hud.line_panel.reset()
+	if medical:
+		medical.hide()
 	_pick_low = false
 	_group_line = false
 	contact_id = -1
@@ -838,8 +863,25 @@ func _sync_contacts() -> void:
 	overlay.contacts = reports
 	overlay.focused = contact_id
 	world.show_contacts(reports, overlay.level)
+	for item: Session.Knowledge.Report in reports:
+		if item.assisted:
+			world.markers[item.id - 1].position = LabMap.world(overlay.contact_point(item))
 	var conflict := session.talk_conflict(selection, contact_id, mode == Mode.LIVE_COMMAND)
-	hud.contact_panel.display(reports[contact_id - 1] if contact_id > 0 else null, reports.size(), conflict)
+	var order := session.pending_contact(contact_id)
+	var calling := residential and order != null and order.action == Session.TALK and order.state == Order.State.ACTIVE
+	hud.contact_panel.display(reports[contact_id - 1] if contact_id > 0 else null, reports.size(), conflict, calling)
+	if medical and medical.visible:
+		var reasons: Dictionary[StringName, String] = {}
+		var live := mode == Mode.LIVE_COMMAND
+		for action: StringName in Session.Care.ACTIONS:
+			reasons[action] = session.care_conflict(selection, action, contact_id, live, null if live else _next)
+			if not _on_view() or hud.timeline.picking():
+				reasons[action] = "Finish editing and select one agent on this floor."
+		var pending := ""
+		if order:
+			pending = "%s   ·   %s   #%d" % [order.action, Order.State.keys()[order.state].capitalize(), order.id + 1]
+		medical.display(reports[contact_id - 1] if contact_id > 0 else null, session.crisis.support.report(),
+				session.injury_report(), reasons, pending)
 	if residential and contact_id > 0:
 		hud.contact_panel.title.text += " · " + ("G" if reports[contact_id - 1].level == 0 else "U")
 	overlay.queue_redraw()

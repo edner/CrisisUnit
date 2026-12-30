@@ -27,7 +27,7 @@ func show_contacts(reports: Array[Report], level := 0) -> void:
 			var marker := Marker.new()
 			add_child(marker)
 			markers.append(marker)
-		markers[report.id - 1].visible = report.level == level
+		markers[report.id - 1].visible = report.level == level and not report.evacuated
 		markers[report.id - 1].display(report)
 
 
@@ -57,7 +57,7 @@ func _ready() -> void:
 
 
 func _floor() -> void:
-	var floor_rect := LabMap.FLOOR
+	var floor_rect := LabMap.DEFAULT_BOUNDS
 	_box(self, Vector3(0, -0.21, 0), LabMap.world(floor_rect.size, 0.42), Color("#23394a"))
 	_box(self, Vector3(0, -0.045, 0), LabMap.world(floor_rect.size, 0.09), Color("#425964"))
 	for x: int in range(-6, 7):

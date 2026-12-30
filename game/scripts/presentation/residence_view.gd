@@ -33,12 +33,34 @@ func _slab(rect: Rect2, bottom: float, height: float, color: Color) -> void:
 
 
 func build(house: House, level: int) -> void:
-	_slab(Board.FLOOR, -0.39, 0.38, INK)
-	_slab(Board.FLOOR, -0.09, 0.09, OAK)
-	for i: int in range(24):
-		_block(Vector3(0, 0.002, i * 0.4 - 4.6), Vector3(14, 0.004, 0.014), WALNUT)
+	_slab(house.layout.bounds, -0.39, 0.38, INK)
+	_slab(house.layout.bounds, -0.09, 0.09, OAK)
+	var area := house.layout.bounds
+	for i: int in range(1, ceili(area.size.y / 0.4)):
+		_block(Vector3(area.get_center().x, 0.002, area.position.y + i * 0.4), Vector3(area.size.x, 0.004, 0.014), WALNUT)
+	var data := house.layout.floors[level]
+	for zone: Rect2 in data.exits:
+		_slab(zone, 0.01, 0.02, LIME)
+		_slab(zone.grow(-0.06), 0.03, 0.01, TEAL)
+	for id: int in house.layout.on_floor(level):
+		_door(house, id)
+	if data.partitions == House.Layout.PARTITIONS:
+		_decorate(level)
+	for i: int in range(data.partitions.size()):
+		var wall := data.partitions[i]
+		if wall == House.Layout.PARTITIONS[-1]:
+			_staircase()
+			continue
+		var height := 0.28 if i == 1 or i == 3 else Board.HEIGHT
+		_slab(wall, 0, height, Color("#b5aa98"))
+		_slab(wall, height - 0.08, 0.09, INK)
+		_slab(wall.grow(-0.035), height + 0.01, 0.02, CREAM)
+	_furniture(data.fixtures, level)
+
+
+func _decorate(level: int) -> void:
 	for index: int in range(3):
-		var x: float = House.CENTERS[index]
+		var x: float = [-4.5, 0.0, 4.5][index]
 		var rug := Rect2(x - 1.65, -4.15, 3.3, 3.15)
 		if level == 0 and index == 0:
 			_slab(Rect2(-7, -5, 4.75, 5), 0, 0.01, Color("#72838c"))
@@ -50,15 +72,9 @@ func build(house: House, level: int) -> void:
 			_slab(rug.grow(-0.09), 0.02, 0.01, fabric)
 			_slab(rug.grow(-0.24), 0.03, 0.004, fabric.lightened(0.15))
 			_slab(rug.grow(-0.29), 0.034, 0.004, fabric)
-		_door(house, level * 3 + index)
-	for i: int in range(House.PARTITIONS.size() - 1):
-		var wall := House.PARTITIONS[i]
-		var height := 0.28 if i == 1 or i == 3 else Board.HEIGHT
-		_slab(wall, 0, height, Color("#b5aa98"))
-		_slab(wall, height - 0.08, 0.09, INK)
-		_slab(wall.grow(-0.035), height + 0.01, 0.02, CREAM)
-	_staircase()
-	var fixtures := House.GROUND if level == 0 else House.UPPER
+
+
+func _furniture(fixtures: Array[Rect2], level: int) -> void:
 	for i: int in range(fixtures.size()):
 		var rect := fixtures[i]
 		if level == 0 and i == 0:
@@ -72,17 +88,20 @@ func build(house: House, level: int) -> void:
 
 
 func _door(house: House, id: int) -> void:
-	var rect := House.door(id)
+	var rect := house.door(id)
 	var center := rect.get_center()
 	var opened := house.is_open(id)
 	_slab(rect, 0.01, 0.025, LIME if opened else BRASS)
+	var across := rect.size.x > rect.size.y
+	var axis := Vector2.RIGHT if across else Vector2.DOWN
+	var post := Vector3(0.09, 0.92, 0.38) if across else Vector3(0.38, 0.92, 0.09)
 	for side: int in [-1, 1]:
-		_block(Board.world(center + Vector2(side * 0.76, 0), 0.46), Vector3(0.09, 0.92, 0.38), WALNUT)
+		_block(Board.world(center + axis * side * rect.size.dot(axis) * 0.5, 0.46), post, WALNUT)
 	if opened:
 		return
 	_slab(rect, 0.04, 0.8, WALNUT)
 	_slab(rect, 0.84, 0.035, BRASS)
-	_block(Board.world(center + Vector2(0.48, 0.17), 0.45), Vector3(0.22, 0.08, 0.09), BRASS)
+	_block(Board.world(center + axis * 0.48 - axis.orthogonal() * 0.17, 0.45), Vector3(0.22, 0.08, 0.09), BRASS)
 
 
 func _staircase() -> void:

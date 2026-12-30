@@ -1,5 +1,25 @@
 # Shared status — 2026-12-30
 
+## CU-006CR — Medical & Evacuation Reliability
+
+**Awaiting independent revalidation and owner approval.** Branch `fix/cu-006cr-medical-reliability` targets `feature/cu-006c-medical-evacuation` at `e8ac9b6` for [#17](https://github.com/edner/CrisisUnit/pull/17). Commit `fffc5a0` preserves the [original review](reviews/CU-006C_TECHNICAL_REVIEW.md) from `d27d187`. Its conditional GO supersedes the CU-006C status below. [Correction report and screenshots](reviews/CU-006CR_TECHNICAL_REPORT.md) · [Reproduction](TESTING.md#cu-006cr).
+
+**Implementation in `fabe127`.** Under `game/scripts/`, `world/lab_session.gd` and `world/medical_orders.gd` validate alternative exits and projected care origins. `world/npc_state.gd`, `crisis/lab_crisis.gd`, `world/team_knowledge.gd`, `command_lab.gd` and `presentation/contact_panel.gd` keep pending House dialogue neutral. Under `game/tests/`, both runners include the new checks in `test_medical_reliability.gd` and `test_medical_hud.gd`.
+
+**Verification.** Base 29/29, then 31 failing assertions with the added regression suite. Patch 30/30 in the worktree and a clean archive, including 400 seeds × four steps, matching replays and both smokes. Graphical runs 30/30 with 135 verified frame dimensions. Only the archived review contributes whitespace warnings to the full branch comparison.
+
+**Next.** Revalidate CU6C-01–03. The [deferred work](BACKLOG.md#cu-006cr-follow-up) includes doorway cancellation, civilian safe areas, configurable stairs and furniture, cross-floor escorts and incremental modularization. Current escorts stay on one floor. Trackpad, Windows and export remain pending. No integration or CU-006D work yet.
+
+## CU-006C — Medical Assistance & Evacuation
+
+**Ready for independent review.** Branch `feature/cu-006c-medical-evacuation` starts from the fetched development baseline `de8068a` after verification of #13, #14, #15 and #16. No merge. [Technical report](reviews/CU-006C_TECHNICAL_REPORT.md) · [ADR 0011](decisions/0011-assistance-and-evacuation.md) · [Test protocol](TESTING.md#cu-006c).
+
+**Changes.** `854e8b4` introduces instance bounds, configurable spawns, floor geometry, DoorSpec and evacuation areas in the world and presentation scripts. `26101da` adds private condition, care state, support and residence exercise modules under `game/scripts/crisis/`, a medical order adapter, NPC and TeamKnowledge integration under `world/`, a Care panel, controller and marker changes, five suites and both runner updates. Use House and K. Assessment, assistance, escorted arrival and evacuation require separate local orders. External support and negotiation advance independently on MissionClock.
+
+**Validation.** Godot 4.8 Stable Standard on macOS. Base 24/24. Implementation 29/29 in the worktree and a clean archive, import and both ten-frame smokes. Zero violations and matching traces across 400 seeds × four steps. Passed 70 cover cases, 96 crisis runs, four residence steps and eight care steps. All 30 graphical runs passed, with 132 verified image dimensions and six stable pointer placements. Four examples are in `docs/screenshots/cu-006c-*.png`.
+
+**Limits and next task.** Same-floor escorts, one pending local action per person and one support team. The panels still cover parts of the map. Human trackpad testing, export and Windows validation remain pending. Await independent review before integration or any new milestone. Full DES-01 remains for CU-006E. Entries below describe earlier revisions.
+
 ## CU-006 consolidation
 
 **Integrated on `develop/holiday-foundation`.** The owner reported an independent GO for CU-006BR after reproducing R-01 through R-03 on the original version and verifying the corrections with all 24 suites. The [original review](reviews/CU-006B_TECHNICAL_REVIEW.md) and [correction report](reviews/CU-006BR_TECHNICAL_REPORT.md) preserve the evidence at each stage.

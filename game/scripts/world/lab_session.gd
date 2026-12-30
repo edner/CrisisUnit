@@ -8,8 +8,13 @@ const Order = preload("res://scripts/commands/command_order.gd")
 const Edit = preload("res://scripts/commands/plan_edit.gd")
 const Groups = preload("res://scripts/commands/agent_groups.gd")
 const Npc = preload("res://scripts/world/npc_state.gd")
+const Exercise = preload("res://scripts/crisis/residence_exercise.gd")
 const Crisis = preload("res://scripts/crisis/lab_crisis.gd")
 const Knowledge = preload("res://scripts/world/team_knowledge.gd")
+const Medical = preload("res://scripts/world/medical_orders.gd")
+const Care = Medical.Care
+const NO_ZONES: Array[Rect2] = []
+const TRAVEL := [&"Move", &"Cover", Care.ESCORT]
 const TALK := &"Communicate"
 const FACE := &"Face"
 const COVER := &"Cover"
@@ -27,10 +32,11 @@ signal map_changed(board: LabMap)
 var plan := Plan.new()
 var clock := Plan.Clock.new()
 var crisis: Crisis
-var _talk_orders: Dictionary[int, int] = {}
+var _medical: Medical
 var groups := Groups.new(LabMap.SPAWNS.size())
 var house: House
-var _residential := false
+var _exercise: Exercise
+var _layout: House.Layout
 var map := LabMap.new():
 	get:
 		return house.boards[0] if house else map
@@ -77,8 +83,11 @@ var _knowledge := Knowledge.new()
 var _seed: int
 
 
-func _init(seed_value := 5, residence := false) -> void:
-	_residential = residence
+func _init(seed_value := 5, residence := false, scenario: House.Layout = null,
+		exercise: Exercise = null) -> void:
+	_layout = scenario if scenario else (House.Layout.new() if residence else null)
+	if _layout:
+		_exercise = exercise if exercise else Exercise.new()
 	_seed = seed_value
 	plan.mission = clock
 	clock.on_tick = _tick_crisis
@@ -105,21 +114,22 @@ func _on_clear() -> void:
 	_corners.clear()
 	_new_slots.clear()
 	_peeks.clear()
-	_positions = LabMap.SPAWNS.duplicate()
+	_positions = _layout.spawns.duplicate() if _layout else LabMap.SPAWNS.duplicate()
 	low.resize(_positions.size())
 	low.fill(false)
 	_initial_headings.clear()
 	var west := Vector2(-1, -2).normalized()
 	_headings = [west, west, Vector2.RIGHT, Vector2.RIGHT]
 	_people = Npc.scenario(_seed)
-	crisis = Crisis.new(_seed, _people[2], clock)
-	if _residential:
-		house = House.new()
-		house.place(_people)
-		_headings.fill(Vector2.UP)
-		crisis.path = [Vector2(1.5, -2), Vector2(0, -2)]
-	_talk_orders.clear()
+	crisis = Crisis.new(_seed, _people, clock)
 	_knowledge = Knowledge.new()
+	if _layout:
+		house = House.new(_layout)
+		_exercise.place(_people)
+		_headings.fill(Vector2.UP)
+		crisis.path = _exercise.route.duplicate()
+		_knowledge.injury_report = _exercise.statement
+	_medical = Medical.new(_knowledge, _people, crisis.support, clock)
 	_present()
 	_perceive()
 
@@ -149,9 +159,9 @@ func _split(actors: Array[int]) -> bool:
 func approach(actors: Array[int], id: int, live: bool, options: Order.Options = null) -> String:
 	if not house or actors.size() != 1 or not groups.valid_members(actors):
 		return "Select one agent."
-	if id != -1 and (id < 0 or id >= 6 or floori(id / 3.0) != level_of(actors[0])):
+	if id != -1 and id not in _layout.on_floor(level_of(actors[0])):
 		return "Select an opening on this floor."
-	var point := House.approach(id, _move_origin(actors[0]) if live else _origin(actors[0]))
+	var point := House.approach(id, _move_origin(actors[0]) if live else _origin(actors[0]), _layout)
 	return live_move(actors, point) if live else queue_move(actors, point, options)
 
 
@@ -221,10 +231,10 @@ func talk_conflict(actors: Array[int], contact_id: int, live: bool) -> String:
 		return error
 	if _knowledge.sees(contact_id, actors[0]) and not _knowledge.faces(contact_id, actors[0]):
 		return "Peripheral view • Press F and face C%d first." % contact_id
-	if not _can_reach(actors[0], contact_id):
+	if not _can_reach(actors[0], contact_id) or _knowledge.report(contact_id).condition == "Deceased":
 		return "Select a visible, unresolved contact seen by this agent."
-	if _talk_orders.has(contact_id):
-		return "Contact C%d already reserved by #%d." % [contact_id, _talk_orders[contact_id] + 1]
+	if pending_contact(contact_id):
+		return "Contact C%d already reserved by #%d." % [contact_id, pending_contact(contact_id).id + 1]
 	return ""
 
 
@@ -235,6 +245,77 @@ func communicate(actors: Array[int], contact_id: int, live: bool, options: Order
 	var op := Edit.insert(actors[0], TALK, 1.2, options)
 	op.contact_id = contact_id
 	return _submit(actors, [op], live)
+
+
+func _zones(actor: int) -> Array[Rect2]:
+	return _layout.floors[level_of(actor)].exits if house else NO_ZONES
+
+
+func injury_report() -> String:
+	return _knowledge.injury_report
+
+
+func pending_contact(id: int) -> Order:
+	return plan.orders[_medical.reservations.contacts[id]] if _medical.reservations.contacts.has(id) else null
+
+
+func care_conflict(actors: Array[int], action: StringName, id: int, live: bool,
+		options: Order.Options = null) -> String:
+	return _care(actors, action, id, live, options, true)
+
+
+func care(actors: Array[int], action: StringName, id: int, live: bool, options: Order.Options = null) -> String:
+	return _care(actors, action, id, live, options, false)
+
+
+func _care(actors: Array[int], action: StringName, id: int, live: bool, options: Order.Options, preview: bool) -> String:
+	if actors.size() != 1 or not groups.valid_members(actors):
+		return "Select one agent."
+	var problem := live_conflict(actors, action) if live else _validate(actors, options)
+	if not problem.is_empty():
+		return problem
+	if pending_contact(id):
+		return "C%d reserved by #%d." % [id, pending_contact(id).id + 1]
+	var actor := actors[0]
+	problem = _medical.conflict(action, id, actor, level_of(actor), _origin(actor), board_for(actor), _zones(actor))
+	if not problem.is_empty():
+		return problem
+	var op := Edit.insert(actor, action, Care.SECONDS.get(action, 1.0), options)
+	op.contact_id = id
+	# Probe the same public transaction as submission, without running live
+	# execution checks or publishing routes, claims or scheduler events.
+	var lanes: Dictionary[int, Array] = {}
+	for member: int in range(_positions.size()):
+		if plan.first_pending(member) >= 0:
+			lanes[member] = plan.queue_for(member)
+	var draft := Edit.new(plan.orders, lanes, plan.running or live, plan.elapsed, live)
+	if not (draft.stage_live(op) if live else draft.apply([op])) or (live and options != null):
+		return "Invalid plan or blocked route."
+	if action == Care.ESCORT:
+		var goal := _escort_destination(draft, actor)
+		if not goal.is_finite():
+			return "No route to a free evacuation area."
+		if not preview:
+			_targets[plan.orders.size()] = goal
+	elif not _stage_edit(draft, {}, false):
+		return "Invalid plan or blocked route."
+	return "" if preview else _submit(actors, [op], live)
+
+
+func _escort_destination(draft: Edit, actor: int) -> Vector2:
+	var order := draft.orders[-1]
+	var best := Vector2.INF
+	var duration := INF
+	# All candidates share the same speed and settle time. Layout order wins ties.
+	for zone: Rect2 in _zones(actor):
+		var goal := zone.get_center().snappedf(LabMap.CELL)
+		if not zone.has_point(goal):
+			continue
+		var targets: Dictionary[int, Vector2] = {order.id: goal}
+		if _stage_edit(draft, targets, false) and order.duration < duration:
+			best = goal
+			duration = order.duration
+	return best
 
 
 func preview_cover(actors: Array[int], point: Vector2, live: bool, alternate := false,
@@ -253,7 +334,7 @@ func preview_cover(actors: Array[int], point: Vector2, live: bool, alternate := 
 	for actor: int in actors:
 		var slot := layout.slots[actor]
 		var goal := slot.point
-		if house and slot.wall not in House.PARTITIONS:
+		if house and slot.wall not in _layout.floors[level_of(actor)].partitions:
 			layout.error = "Choose a permanent wall."
 			return layout
 		if board.route(_origin(actor), goal).is_empty():
@@ -353,7 +434,7 @@ func switch_posture(actors: Array[int]) -> String:
 
 
 func _valid_face(origin: Vector2, point: Vector2) -> bool:
-	return point.is_finite() and LabMap.FLOOR.has_point(point) and origin.distance_to(point) >= 0.1
+	return point.is_finite() and map.bounds.has_point(point) and origin.distance_to(point) >= 0.1
 
 
 func face(actors: Array[int], point: Vector2, live: bool, options: Order.Options = null) -> String:
@@ -466,9 +547,10 @@ func _validate(actors: Array[int], options: Order.Options) -> String:
 	return ""
 
 
-func _origin(actor: int) -> Vector2:
+func _origin(actor: int, before := -1) -> Vector2:
 	var queue := plan.queue_for(actor)
-	for i: int in range(queue.size() - 1, -1, -1):
+	var end := queue.size() if before < 0 else queue.find(before)
+	for i: int in range(end - 1, -1, -1):
 		if routes.has(queue[i]):
 			return routes[queue[i]].points[-1]
 	return _positions[actor]
@@ -564,7 +646,7 @@ func skipped(actor: int) -> bool:
 func retarget_move(id: int, target: Vector2) -> bool:
 	if not plan.can_edit_timing(id) or not routes.has(id) or not board_for(plan.orders[id].actor).walkable(target):
 		return false
-	if routes[id].slot:
+	if plan.orders[id].action != &"Move":
 		return false
 	_targets[id] = target.snappedf(LabMap.CELL)
 	var ok := plan.apply_edits([Edit.replace_action(id, &"Move", routes[id].duration)])
@@ -573,11 +655,15 @@ func retarget_move(id: int, target: Vector2) -> bool:
 
 
 func _prepare_edit(draft: Edit) -> bool:
+	return _stage_edit(draft, _targets, true)
+
+
+func _stage_edit(draft: Edit, targets: Dictionary[int, Vector2], publish: bool) -> bool:
 	# Stage every preview in the proposed FIFO order. Keep a moving agent's
 	# polyline and start time intact. Its endpoint anchors subsequent moves.
 	var staged: Dictionary[int, MoveRoute] = {}
 	# Pending orders are the reservation ledger, including paused insertions.
-	var reserved: Dictionary[int, int] = {}
+	var reserved := Medical.Reservations.new()
 	for actor: int in draft.queues:
 		if actor >= _positions.size():
 			return false
@@ -589,39 +675,44 @@ func _prepare_edit(draft: Edit) -> bool:
 					return false
 			elif order.face_point != Vector2.INF:
 				return false
-			if order.action != TALK and order.contact_id != -1:
+			if order.action == TALK and id >= plan.orders.size() and not _can_reach(actor, order.contact_id):
 				return false
-			if order.action == TALK:
-				if reserved.has(order.contact_id) or _knowledge.subject(order.contact_id) < 0:
-					return false
-				if id >= plan.orders.size() and not _can_reach(actor, order.contact_id):
-					return false
-				reserved[order.contact_id] = id
-			if order.action not in [&"Move", COVER]:
+			var fresh := id >= plan.orders.size()
+			var relocated := not fresh and order.editable() and order.action in Care.ACTIONS \
+					and _origin(actor, id) != origin
+			if not _medical.reserve(reserved, order, fresh, level_of(actor),
+					origin, board_for(actor), _zones(actor), relocated):
+				return false
+			if order.action not in TRAVEL:
 				continue
-			if not _targets.has(id) and not routes.has(id):
+			if not targets.has(id) and not routes.has(id):
 				return false
-			if order.state == Plan.State.ACTIVE or (draft.live and not _targets.has(id)):
+			if order.state == Plan.State.ACTIVE or (draft.live and not targets.has(id)):
 				staged[id] = routes[id]
 				origin = routes[id].points[-1]
 				continue
-			var goal := _targets[id] if _targets.has(id) else routes[id].points[-1]
+			var goal := targets[id] if targets.has(id) else routes[id].points[-1]
+			if order.action == Care.ESCORT:
+				if not Medical.inside(_zones(actor), goal):
+					return false
+				if fresh and not _medical.exit_free(order.contact_id, level_of(actor), goal):
+					return false
 			var path := board_for(actor).route(origin, goal)
 			if path.is_empty():
 				return false
 			var route := MoveRoute.new(path)
 			if order.action == COVER:
-				route.slot = _new_slots.get(id) if _targets.has(id) else routes[id].slot
+				route.slot = _new_slots.get(id) if targets.has(id) else routes[id].slot
 				if not route.slot or route.slot.point != goal or not board_for(actor).walls.has(route.slot.wall):
 					return false
-			elif route.duration <= 0 or (routes.has(id) and routes[id].slot):
+			elif (route.duration <= 0 and order.action != Care.ESCORT) or (routes.has(id) and routes[id].slot):
 				return false
 			staged[id] = route
-			order.duration = route.duration + (Layout.SETTLE if route.slot else 0.0)
+			order.duration = route.duration + (Layout.SETTLE if route.slot or order.action == Care.ESCORT else 0.0)
 			origin = goal
 	for id: int in staged:
 		var actor := draft.orders[id].actor
-		if draft.orders[id].state == Plan.State.ACTIVE or (draft.live and not _targets.has(id)):
+		if draft.orders[id].state == Plan.State.ACTIVE or (draft.live and not targets.has(id)):
 			continue
 		var goal := staged[id].points[-1]
 		var slot := staged[id].slot
@@ -641,11 +732,13 @@ func _prepare_edit(draft: Edit) -> bool:
 				return false
 	if house and not house.validate(draft, staged, _positions):
 		return false
+	if not publish:
+		return true
 	# The transaction has passed all checks. Freeze replaced Moves at the
 	# exact redirect time before discarding their original polylines.
 	for id: int in draft.redirected:
 		_commit_pose(plan.orders[id], plan.elapsed)
-	_talk_orders = reserved
+	_medical.reservations = reserved
 	routes = staged
 	return true
 
@@ -744,7 +837,10 @@ func _commit_pose(order: Order, at: float) -> void:
 				_corners[order.actor] = slot
 			else:
 				_corners.erase(order.actor)
+	var previous := _positions[order.actor]
 	_sample_pose(order, at, _positions, _headings)
+	if order.action == Care.ESCORT and at > order.since:
+		_medical.follow(order, previous, _positions[order.actor], level_of(order.actor), board_for(order.actor))
 	if _corners.has(order.actor) and _positions[order.actor] != _corners[order.actor].point:
 		_corners.erase(order.actor)
 
@@ -771,9 +867,14 @@ func _start_problem(order: Order) -> String:
 		return "Only a corner peek can be held."
 	if order.action == FACE:
 		return "" if _valid_face(_positions[order.actor], order.face_point) else "Invalid facing point"
-	if order.action == TALK or order.action in House.ACTIONS:
+	if order.action == Care.ESCORT and order.immediate:
+		var reason := _check_care(order)
+		if not reason.is_empty():
+			return reason
+	if order.action == TALK or order.action in House.ACTIONS \
+			or (order.action in Care.ACTIONS and order.action != Care.ESCORT):
 		return _execution_problem(order)
-	if order.action not in [&"Move", COVER]:
+	if order.action not in TRAVEL:
 		return ""
 	if order.immediate:
 		# The live start and its full world validation share one transaction.
@@ -787,7 +888,18 @@ func _start_problem(order: Order) -> String:
 	return _execution_problem(order)
 
 
+func _check_care(order: Order) -> String:
+	var actor := order.actor
+	if actor < 0 or actor >= _positions.size():
+		return "Invalid agent"
+	return _medical.check(order, _positions[actor], _headings[actor], level_of(actor), board_for(actor), _zones(actor))
+
+
 func _execution_problem(order: Order) -> String:
+	if order.action in Care.ACTIONS:
+		var reason := _check_care(order)
+		if not reason.is_empty() or order.action != Care.ESCORT:
+			return reason
 	if order.action in House.ACTIONS:
 		if not house or order.actor < 0 or order.actor >= _positions.size():
 			return "Invalid location"
@@ -795,8 +907,15 @@ func _execution_problem(order: Order) -> String:
 	if order.action == &"Observe" and _peeks.has(order.actor) and not can_peek(order.actor):
 		return "Cover wall unavailable"
 	if order.action == TALK:
-		return "" if _can_reach(order.actor, order.contact_id) else "Contact unavailable"
-	if order.action not in [&"Move", COVER]:
+		if not _can_reach(order.actor, order.contact_id):
+			return "Contact unavailable"
+		# Time alone cannot report a loss. Only a completed, visible attempt can yield no reply.
+		if order.since >= 0 and plan.elapsed >= order.since + order.duration:
+			var npc := _people[_knowledge.subject(order.contact_id)]
+			if npc.deceased():
+				return "No reply"
+		return ""
+	if order.action not in TRAVEL:
 		return ""
 	var route := routes[order.id]
 	if route.slot and not board_for(order.actor).walls.has(route.slot.wall):
@@ -839,8 +958,8 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 	for event: Plan.Event in batch:
 		var id := event.order_id
 		var order := plan.orders[id]
-		if order.action == TALK and not order.pending() and _talk_orders.get(order.contact_id) == id:
-			_talk_orders.erase(order.contact_id)
+		if order.contact_id > 0 and not order.pending():
+			_medical.reservations.release(order)
 		if order.since < 0:
 			# An aborted waiting Move owns a preview, even before departure.
 			routes.erase(id)
@@ -873,9 +992,13 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 				Plan.State.DONE:
 					npc.complete()
 					order.result = npc.reaction(false)
+					if house:
+						_knowledge.record_reply(order.contact_id, order.result)
 				Plan.State.FAILED, Plan.State.CANCELLED:
 					npc.interrupt()
-		if order.action in [&"Move", COVER, FACE]:
+					if house and order.failure_reason == "No reply":
+						_knowledge.record_reply(order.contact_id, "")
+		if order.action in TRAVEL or order.action == FACE:
 			if order.state == Plan.State.ACTIVE:
 				_initial_headings[id] = _headings[order.actor]
 				if order.action != FACE:
@@ -892,6 +1015,8 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 						order.result = routes[id].slot.label()
 				_initial_headings.erase(id)
 				routes.erase(id)
+		if order.action in Care.ACTIONS:
+			_medical.commit(order)
 	if not changed:
 		return
 	if house:

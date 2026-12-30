@@ -28,7 +28,7 @@ func _ready() -> void:
 	speak = Ui.button(column, "Talk     V", talk.emit, "", true)
 
 
-func display(item: Report, count: int, conflict: String) -> void:
+func display(item: Report, count: int, conflict: String, calling := false) -> void:
 	next.disabled = count < 2
 	next.tooltip_text = "N   Next contact   •   %d known" % count
 	speak.disabled = not conflict.is_empty()
@@ -45,12 +45,18 @@ func display(item: Report, count: int, conflict: String) -> void:
 	sources.tooltip_text = "*   Peripheral view. Press F and click the contact label to face it."
 	var role := "Unknown" if item.role.is_empty() else item.role
 	title.text = "C%d   %s" % [item.id, role]
-	if item.confidence != Report.Confidence.LAST_SEEN:
+	if item.evacuated:
+		title.add_theme_color_override("font_color", Ui.GREEN)
+		sources.text = "Evacuated"
+		details.text = "Confirmed"
+	elif item.confidence != Report.Confidence.LAST_SEEN:
 		title.add_theme_color_override("font_color", Ui.GREEN if item.reaction == "Resolved" else Ui.AMBER)
 		sources.text = " ".join(names)
 		details.text = item.reaction if not item.reaction.is_empty() else "O   Observe"
 		if item.frontal_sources.is_empty():
 			details.text = "Peripheral  •  F"
+		elif calling:
+			details.text = "Calling…"
 	else:
 		sources.text = "Last seen" if item.round_id == 0 else "Last seen   R%d" % item.round_id
 		details.text = "Mission %.1f s" % item.mission_at

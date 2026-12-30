@@ -54,7 +54,7 @@ func _nearest(board: Board, point: Vector2, origin: Vector2) -> void:
 
 func arrange(board: Board, actors: Array[int], point: Vector2, origin: Vector2, alternate: bool,
 		low_first := false) -> void:
-	if not point.is_finite() or not Board.FLOOR.has_point(point):
+	if not point.is_finite() or not board.bounds.has_point(point):
 		error = "Choose a wall on the map."
 		return
 	_nearest(board, point, origin)
@@ -101,7 +101,7 @@ func arrange(board: Board, actors: Array[int], point: Vector2, origin: Vector2, 
 			var outward := along if placement >= 0 else -along
 			var lean := outward * (gap + 0.35)
 			var eye := slot.point + lean
-			if Board.FLOOR.has_point(eye) and board.has_line_of_sight(slot.point, eye):
+			if board.bounds.has_point(eye) and board.has_line_of_sight(slot.point, eye):
 				slot.corner = true
 				slot.lean = lean
 				slot.heading = (outward - normal * 0.5).normalized()
