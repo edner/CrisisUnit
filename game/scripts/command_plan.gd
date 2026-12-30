@@ -1,5 +1,6 @@
 extends RefCounted
 ## Deterministic scheduler. All graph mutations finish before observers run.
+const Clock = preload("res://scripts/crisis/mission_clock.gd")
 const Order = preload("res://scripts/commands/command_order.gd")
 const Graph = preload("res://scripts/commands/command_graph.gd")
 const Event = preload("res://scripts/commands/command_event.gd")
@@ -19,6 +20,7 @@ signal failed(id: int)
 signal cancelled(id: int)
 signal cleared
 
+var mission: Clock
 var orders: Array[Order] = []
 var events: Array[Event] = []
 var running := false
@@ -30,6 +32,8 @@ var paused := false:
 		if paused == value or (value and not running):
 			return
 		paused = value
+		if running and mission:
+			mission.paused = value
 		if running:
 			_dirty = true
 			_record(&"pause" if value else &"resume")
@@ -161,14 +165,15 @@ func control_state(actor: int) -> ControlState:
 	if not head.immediate or head.state != State.ACTIVE or head.action != &"Move" \
 			or _queues[actor].size() != 1 or not head.dependencies.is_empty():
 		return ControlState.COMMITTED
-	for order: Order in orders:
-		if order.pending() and order.explicit_dependencies.has(id):
-			return ControlState.COMMITTED
+	for owner: int in _queues:
+		for pending_id: int in _queues[owner]:
+			if orders[pending_id].explicit_dependencies.has(id):
+				return ControlState.COMMITTED
 	return ControlState.REDIRECTABLE
 
 
 func can_dispatch() -> bool:
-	return not _busy and not paused and (running or _queues.is_empty())
+	return not _busy and not paused and (not mission or not mission.paused) and (running or _queues.is_empty())
 
 
 func accepts_live(actor: int, action: StringName) -> bool:
@@ -304,6 +309,8 @@ func execute() -> bool:
 
 
 func _begin_round(kind: StringName) -> void:
+	if mission:
+		mission.begin_round()
 	round_id += 1
 	elapsed = 0.0
 	running = true
@@ -311,19 +318,39 @@ func _begin_round(kind: StringName) -> void:
 
 
 func advance(delta: float) -> void:
-	if _busy or not running or paused or not is_finite(delta) or delta <= 0.0:
+	if _busy or paused or not is_finite(delta) or delta <= 0.0:
+		return
+	if not running and (not mission or not mission.active or not _queues.is_empty()):
 		return
 	_busy = true
 	var end := elapsed + delta
+	var target := 0.0
+	if mission:
+		target = mission.round_origin + end if running else mission.elapsed + delta
 	if _dirty:
 		_settle()
 	while running and not paused and elapsed < end:
 		var boundary := _next_boundary()
+		# A mission tick between two scheduler checks samples the last
+		# committed pose without adding off-grid order checks.
+		if mission:
+			var next_tick := (mission.tick + 1.0) / Clock.HZ
+			var relative := next_tick - mission.round_origin
+			if relative < boundary - Clock.EPSILON and relative <= end + TIME_EPSILON:
+				elapsed = relative
+				mission.advance_to(next_tick)
+				continue
 		if boundary > end + TIME_EPSILON:
 			elapsed = end
 			break
 		elapsed = boundary
+		if mission:
+			mission.advance_to(mission.round_origin + elapsed)
 		_settle()
+	# A completed round leaves the tail of this frame to the mission. A
+	# listener that paused or reset the session discards that tail instead.
+	if mission and mission.active:
+		mission.advance_to(target)
 	_busy = false
 
 
@@ -589,6 +616,8 @@ func clear() -> void:
 
 
 func _reset() -> void:
+	if mission:
+		mission.reset()
 	running = false
 	paused = false
 	elapsed = 0.0

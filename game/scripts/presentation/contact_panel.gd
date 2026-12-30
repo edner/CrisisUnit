@@ -52,6 +52,6 @@ func display(item: Report, count: int, conflict: String) -> void:
 		if item.frontal_sources.is_empty():
 			details.text = "Peripheral  •  F"
 	else:
-		sources.text = "Last seen   R%d" % item.round_id
-		details.text = "%.2f s" % item.seen_at
+		sources.text = "Last seen" if item.round_id == 0 else "Last seen   R%d" % item.round_id
+		details.text = "Mission %.1f s" % item.mission_at
 	title.tooltip_text = "C%d   %s   •   %s" % [item.id, role, ", ".join(names)]
