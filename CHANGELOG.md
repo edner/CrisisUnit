@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — CU-006C consolidation • 2026-12-30
+
+- Merged [#18](https://github.com/edner/CrisisUnit/pull/18) into the medical feature at `9e0da89`, then [#17](https://github.com/edner/CrisisUnit/pull/17) into `develop/holiday-foundation` at `44899f5` after independent GO and owner approval.
+- Verified the [integrated build](docs/PROJECT_STATUS.md#cu-006c-consolidation) against the reviewed tree. Both headless runs passed 30 suites and two scene smokes. [CU6C-04 through CU6C-07](docs/BACKLOG.md#cu-006cr-follow-up) remain open.
+
 ## Unreleased — CU-006CR • 2026-12-30
 
 - House checks reachable evacuation areas against public occupancy, reservations and route conflicts. Escort previews and submissions choose the same shortest valid alternative.

@@ -1,6 +1,6 @@
 # Backlog and acceptance
 
-**[Integrated on development](PROJECT_STATUS.md#cu-006-consolidation)** through CU-006A, CU-006B and CU-006BR. The [Art Bible](design/ART_BIBLE.md) and design references are available. [CU-006C](reviews/CU-006C_TECHNICAL_REPORT.md) received a [conditional GO](reviews/CU-006C_TECHNICAL_REVIEW.md). [CU-006CR](reviews/CU-006CR_TECHNICAL_REPORT.md) awaits independent revalidation and owner approval.
+**[Integrated on development](PROJECT_STATUS.md#cu-006c-consolidation)** through CU-006C and CU-006CR. Independent revalidation returned GO for CU6C-01 through CU6C-03. [CU6C-04 through CU6C-07](#cu-006cr-follow-up) remain open. The [Art Bible](design/ART_BIBLE.md) and design references are available.
 
 | ID | Priority | Task | Acceptance criteria |
 |---|---|---|---|
@@ -18,9 +18,9 @@
 | CU-006A | P0 | [Negociação e comportamento dinâmico](decisions/0009-mission-clock-and-negotiation.md) | Mission advances with empty queues. Planning freezes all time. GO, Resume and Reset are explicit. Seeded movement, memory, local Talk and independent negotiations coexist. Validate privacy, partial and adverse outcomes, replays and three layouts. |
 | CU-006B | P0 | [Residência, portas e múltiplos pavimentos](reviews/CU-006B_TECHNICAL_REPORT.md) | Both floors share consistent sight and routing rules. Hidden occupants stay private. The lab remains playable. See [acceptance and evidence](#cu-006b-acceptance). |
 | CU-006BR | P0 | [Residence Reliability](reviews/CU-006BR_TECHNICAL_REPORT.md) | Use both panels at three window sizes. Respect each walker's private floor and reject mixed-floor Face atomically in Live and Planning. |
-| CU-006C | P0 | Assistência médica e evacuação | Verify [A–L](reviews/CU-006C_TECHNICAL_REPORT.md#cenários-a-a-l) including separate medical and evacuation states, one dispatch, exclusive contact orders, privacy, pause, reset and deterministic replays in both modes. |
-| CU-006CR | P0 | Medical & Evacuation Reliability | Reproduce CU6C-01–03 on the head of #17. Match preview and submission for occupied or blocked exits. Keep pending dialogue neutral for the entire attempt. Reject unreachable care edits atomically. Verify [regressions](TESTING.md#cu-006cr) before approval. |
-| CU-006D | P0 | Objetivos, consequências e avaliação | Depends on approved CU-006C/CR and CU6C-07. Apply CU6C-04/05 to outcomes. Track each person's outcome, distinguish reports from confirmed facts and summarize peaceful, partial and adverse endings. |
+| CU-006C | P0 | Assistência médica e evacuação · [Integrated #17](https://github.com/edner/CrisisUnit/pull/17) | Verify [A–L](reviews/CU-006C_TECHNICAL_REPORT.md#cenários-a-a-l) including separate medical and evacuation states, one dispatch, exclusive contact orders, privacy, pause, reset and deterministic replays in both modes. |
+| CU-006CR | P0 | Medical & Evacuation Reliability · [Integrated #18](https://github.com/edner/CrisisUnit/pull/18) | Reproduce CU6C-01–03 on the original #17 head `e8ac9b6`. Match preview and submission for occupied or blocked exits. Keep pending dialogue neutral for the entire attempt. Reject unreachable care edits atomically. Keep [regressions](TESTING.md#cu-006cr) passing. |
+| CU-006D | P0 | Objetivos, consequências e avaliação | CU-006C/CR integrated. CU6C-07 still pending before expansion. Apply CU6C-04/05 to outcomes. Track each person's outcome, distinguish reports from confirmed facts and summarize peaceful, partial and adverse endings. |
 | CU-006E | P0 | [Integração e playtest de Fractured Trust](missions/001_FRACTURED_TRUST.md) | Depends on CU-006D and CU6C-04–06. Finish [DES-01](design/FRACTURED_TRUST_LEVEL_DESIGN.md) with exterior staging, garage accesses, social space and distinct upper rooms. Play from briefing through report, reset and replay the scenario. Record human playtest findings and regressions. |
 | CU-007 | P0 | UX and visual pass | Original greybox upgraded; three human playtests; prioritize readability and controls. Evaluate a collapsible command history that preserves order IDs and events |
 | CU-008 | P0 | Distribution | Build on macOS/Windows using 4.8 templates; verify clean launch, record test hardware/issues |
@@ -42,12 +42,12 @@ Agreed design scope after [independent review](reviews/CU-006C_TECHNICAL_REVIEW.
 
 ## CU-006BR follow-up
 
-[Independent findings](reviews/CU-006B_TECHNICAL_REVIEW.md) after the three required corrections. R-05 is under review in CU-006C. The other four findings remain deferred. Priorities indicate proposed scheduling, subject to owner review.
+[Independent findings](reviews/CU-006B_TECHNICAL_REVIEW.md) after the three required corrections. CU-006C delivered the structural part of R-05. DES-01 validation remains open. The other four findings remain deferred. Priorities indicate proposed scheduling, subject to owner review.
 
 | ID | Priority | Dependency and timing | Acceptance |
 |---|---|---|---|
 | R-04 | P1 | Door completion and scheduler transition ordering under ADR 0010, after CU-006BR | Fail an active Inspect at the instant Close commits. Eliminate the remaining 1/60 s delay without publishing a new sighting or changing other queues. |
-| R-05 | P1 | CU-006C · [structural work](../game/tests/test_scenario.gd) in review | Instance bounds, asymmetric door descriptors, initial positions and evacuation zones. Preserve the original lab. Verify the authored floor plan in CU-006E. |
+| R-05 | P1 | CU-006C · [structural work](../game/tests/test_scenario.gd) integrated | Instance bounds, asymmetric door descriptors, initial positions and evacuation zones. Preserve the original lab. Verify the authored floor plan in CU-006E. |
 | R-06 | P1 | CU-006BR regression coverage, before CU-006D | Extract cover state and residence input handling incrementally from LabSession and CommandLab. Keep replay traces and HUD behavior stable. |
 | R-07 | P2 | DES-03 and a decision on future openings, lane ownership and landing reservations, evaluate in CU-007 | Assess chained Approach → Open → Inspect, Open → Move and group stair transfers with cancellation and atomic rejection tests. |
 | R-08 | P2 | R-05 and representative DES-01 geometry, profile in CU-007 | Measure full board rebuilds first. If warranted, update only affected cells and occluders and compare routing and sight against a full rebuild. |
