@@ -1,6 +1,6 @@
 # Backlog and acceptance
 
-**[Integrated on development](PROJECT_STATUS.md#cu-006-consolidation)** through CU-006A, CU-006B and CU-006BR. The [Art Bible](design/ART_BIBLE.md) and design references are available. [CU-006C](reviews/CU-006C_TECHNICAL_REPORT.md) is ready for independent technical review.
+**[Integrated on development](PROJECT_STATUS.md#cu-006-consolidation)** through CU-006A, CU-006B and CU-006BR. The [Art Bible](design/ART_BIBLE.md) and design references are available. [CU-006C](reviews/CU-006C_TECHNICAL_REPORT.md) received a [conditional GO](reviews/CU-006C_TECHNICAL_REVIEW.md). [CU-006CR](reviews/CU-006CR_TECHNICAL_REPORT.md) awaits independent revalidation and owner approval.
 
 | ID | Priority | Task | Acceptance criteria |
 |---|---|---|---|
@@ -19,14 +19,26 @@
 | CU-006B | P0 | [Residência, portas e múltiplos pavimentos](reviews/CU-006B_TECHNICAL_REPORT.md) | Both floors share consistent sight and routing rules. Hidden occupants stay private. The lab remains playable. See [acceptance and evidence](#cu-006b-acceptance). |
 | CU-006BR | P0 | [Residence Reliability](reviews/CU-006BR_TECHNICAL_REPORT.md) | Use both panels at three window sizes. Respect each walker's private floor and reject mixed-floor Face atomically in Live and Planning. |
 | CU-006C | P0 | Assistência médica e evacuação | Verify [A–L](reviews/CU-006C_TECHNICAL_REPORT.md#cenários-a-a-l) including separate medical and evacuation states, one dispatch, exclusive contact orders, privacy, pause, reset and deterministic replays in both modes. |
-| CU-006D | P0 | Objetivos, consequências e avaliação | Track each person's outcome, distinguish reports from confirmed facts and summarize peaceful, partial and adverse endings. |
-| CU-006E | P0 | [Integração e playtest de Fractured Trust](missions/001_FRACTURED_TRUST.md) | Finish [DES-01](design/FRACTURED_TRUST_LEVEL_DESIGN.md) with exterior staging, garage accesses, social space and distinct upper rooms. Play from briefing through report, reset and replay the scenario. Record human playtest findings and regressions. |
+| CU-006CR | P0 | Medical & Evacuation Reliability | Reproduce CU6C-01–03 on the head of #17. Match preview and submission for occupied or blocked exits. Keep pending dialogue neutral for the entire attempt. Reject unreachable care edits atomically. Verify [regressions](TESTING.md#cu-006cr) before approval. |
+| CU-006D | P0 | Objetivos, consequências e avaliação | Depends on approved CU-006C/CR and CU6C-07. Apply CU6C-04/05 to outcomes. Track each person's outcome, distinguish reports from confirmed facts and summarize peaceful, partial and adverse endings. |
+| CU-006E | P0 | [Integração e playtest de Fractured Trust](missions/001_FRACTURED_TRUST.md) | Depends on CU-006D and CU6C-04–06. Finish [DES-01](design/FRACTURED_TRUST_LEVEL_DESIGN.md) with exterior staging, garage accesses, social space and distinct upper rooms. Play from briefing through report, reset and replay the scenario. Record human playtest findings and regressions. |
 | CU-007 | P0 | UX and visual pass | Original greybox upgraded; three human playtests; prioritize readability and controls. Evaluate a collapsible command history that preserves order IDs and events |
 | CU-008 | P0 | Distribution | Build on macOS/Windows using 4.8 templates; verify clean launch, record test hardware/issues |
 | CU-009 | P1 | RTS/FPS handoff | Check lane ownership, transfer exclusive control of one actor, let the others continue and reconcile the position and queue on return |
 | CU-010 | P1 | Abstract recon equipment | Configurable camera/drone sensor and observation record; resource and visibility tests |
 | CU-011 | P1 | Equipment/style variety | Distinct abstract effects and trade-offs; no real procedural replication |
 | CU-012 | P2 | Campaign/editor | Deferred until vertical slice validated |
+
+## CU-006CR follow-up
+
+Agreed design scope after [independent review](reviews/CU-006C_TECHNICAL_REVIEW.md). These items are pending. CU-006CR does not start the next milestone.
+
+| ID | Dependencies and timing | Acceptance |
+|---|---|---|
+| CU6C-04 | CU-006D/E after CU-006CR, with door reservations from ADR 0010 | Cancel an escort in a doorway, withdraw the agent and attempt Close. Keep the person recoverable and the doorway physically consistent. Base refusals on public occupancy only. Compare twins with different hidden positions, including cancellation and reopening. |
+| CU6C-05 | CU-006D outcomes and CU-006E integration, after CU-006CR | Distinguish safe arrival of a cooperative healthy civilian from medical handoff of an assisted casualty. Use public role, condition and cooperation for eligibility, with domain validation at execution. Verify safe arrival without requesting, reserving or consuming medical support even while it is assigned elsewhere. Require assistance and a support assignment for injured people. Reject unknown, uncooperative or ineligible cases without disclosing private facts. Test shared markers, interruption and separate outcome counts. |
+| CU6C-06 | R-05, CU6C-04/05 and DES-01 before CU-006E playtest | Describe stair connections, landing points, labels and furniture type/placement in layout data. Move landings and reorder furniture in fixtures to verify navigation and rendering. For a segmented escort, reserve contact and destination landing across an abstract stair transfer. Commit both floors, poses and knowledge together. On refusal or cancellation leave both actors on one floor with consistent reservations. Verify contention, retry, reset and equal replay traces. |
+| CU6C-07 | Extend R-06 after revalidation and before CU-006D expansion | Extract cover coordination from LabSession and HUD coordination from CommandLab incrementally, in separate reviewed changes. Preserve public APIs, input, transaction ordering, privacy and replay traces. Repeat the full runners at each step. |
 
 ## CU-006BR follow-up
 
