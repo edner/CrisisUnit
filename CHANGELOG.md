@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — CU-006BR • 2026-12-30
+
+- Integrated CU-006A through [#13](https://github.com/edner/CrisisUnit/pull/13) into `develop/holiday-foundation` at `38aa449`, retaining the approved history.
+- In House, use Ground, Upper and the door controls while negotiating. The panel keeps the timeline clear.
+- Mobile NPCs now use the obstacles on their own floor. Live and Planning reject a mixed-floor Face command for the entire selection.
+- Added [regressions and captures](docs/reviews/CU-006BR_TECHNICAL_REPORT.md) and archived the [independent review](docs/reviews/CU-006B_TECHNICAL_REVIEW.md).
+
 ## Unreleased — CU-006B • 2026-12-30
 
 - [PR #14](https://github.com/edner/CrisisUnit/pull/14) adds **House** alongside the command lab. Switch floors, coordinate four agents and open, inspect or close six doors. Stair transfers reserve the landing and preserve the original floor until completion.

@@ -13,6 +13,23 @@ The suites cover the original scheduler contract, the command graph, world routi
 
 The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
 
+## CU-006BR
+
+Godot 4.8 Standard on macOS, 2026-12-30. [Results and screenshots](reviews/CU-006BR_TECHNICAL_REPORT.md) compare the same tests on `1844b27` and `b446635`. To reproduce either revision without switching branches, set `GODOT_BIN` to the executable and run from the repository root. The two targeted suites are expected to fail on `1844b27`.
+
+```sh
+revision=b446635
+dir=$(mktemp -d)
+git archive "$revision" game | tar -x -C "$dir"
+"$GODOT_BIN" --headless --path "$dir/game" --editor --import --quit
+"$GODOT_BIN" --headless --path "$dir/game" --script res://tests/test_residence.gd
+"$GODOT_BIN" --headless --path "$dir/game" --script res://tests/test_residence_hud.gd
+```
+
+- `_walker_floors` uses two destinations blocked only on the opposite floor. Both walkers arrive without public contacts at 0.017 s and 2 s steps. `_split_face` tries A1 and A4 after ascent, checks rejection, orders, events, headings and last submission, then accepts A1 and A2 on the same floor.
+- `_house_line` opens the panel with I, checks layout, starts the call, switches floors, cycles the door and sends a reply through viewport clicks. In a desktop session run `sh game/tests/run_hud_review.sh`. Check `40-house-line.png` at each size. The bar, history and timeline must remain usable together.
+- On `b446635`, `sh game/tests/run_headless.sh` passed in the worktree and clean archive, including 24 suites, 400 seeds × four steps, 70 cover runs, 96 crisis runs, four residence steps and both ten-frame launches. The graphical runner passed 27 runs and all 120 PNG dimensions matched.
+
 ## CU-006B
 
 On 2026-12-30 both runners passed from a fresh extraction of `git archive aa7ebdb game` using Godot 4.8.stable.official.6b1d9928d Standard on macOS, Apple M4, Compatibility. The [acceptance matrix](BACKLOG.md#cu-006b-acceptance) maps behaviors to test cases.
@@ -26,7 +43,7 @@ On 2026-12-30 both runners passed from a fresh extraction of `git archive aa7ebd
 
 The [residence suite](../game/tests/test_residence.gd) covers all six doors from both sides, retargeting, closure across a route, active and delayed inspections, hidden movement, floor separation, overlapping landings, cancellation, return and Reset. Four step sizes exercise a shared start and an external call. The [viewport suite](../game/tests/test_residence_hud.gd) switches scenes, checks floor selection, issues commands, pauses on the stairs and returns to the lab.
 
-Use `sh game/tests/run_hud_review.sh` with a desktop session. Nine suites at three sizes produce 117 PNG files including frames 36–39 for the residence. For a human check, follow the [controls](HUD_SPECIFICATION.md#cu-006b-residence), close D1 after identification, switch floors and confirm that the last sighting stays downstairs. Try cancelling a transfer and repeating it. Compare with the [technical report](reviews/CU-006B_TECHNICAL_REPORT.md).
+Use `sh game/tests/run_hud_review.sh` with a desktop session. With CU-006BR, nine suites at three sizes produce 120 PNG files including frames 36–40 for the residence. For a human check, follow the [controls](HUD_SPECIFICATION.md#cu-006b-residence), close D1 after identification, switch floors and confirm that the last sighting stays downstairs. Try cancelling a transfer and repeating it. Compare with the [technical report](reviews/CU-006B_TECHNICAL_REPORT.md).
 
 ## CU-006A
 

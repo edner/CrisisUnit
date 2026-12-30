@@ -1,5 +1,15 @@
 # Shared status — 2026-12-30
 
+## CU-006BR — Residence Reliability
+
+[PR #13](https://github.com/edner/CrisisUnit/pull/13) merged into `develop/holiday-foundation` at [38aa449](https://github.com/edner/CrisisUnit/commit/38aa449932bac002c5838ba8dc94071fbacffccc) with both parents and the full approved tree of `e2d068f`. The entries below describe the earlier review state.
+
+**Correction under review.** Branch `fix/cu-006br-residence-reliability` starts at `050429d` and targets `feature/cu-006b-residence`. Tests in `1844b27` reproduce R-01–R-03 from [Claude’s independent review](reviews/CU-006B_TECHNICAL_REVIEW.md). Fixes in `b446635` keep the toolbar usable during calls, select the walker’s own board privately and reject mixed-floor Face before submission. Under `game/scripts/`, changes cover `command_lab.gd`, `presentation/negotiation_panel.gd`, `crisis/lab_crisis.gd` and `world/lab_session.gd`. Both residence suites and `run_hud_review.sh` include the new checks and capture.
+
+**Evidence.** [Before and after](reviews/CU-006BR_TECHNICAL_REPORT.md) and [validation](TESTING.md#cu-006br) cover 24 passing suites in the worktree and clean archive, two smoke launches, 400 seeds × four steps, 96 crisis runs, multi-floor replays and 27 graphical runs. No toolbar intersection at any of the three window sizes.
+
+**Next task.** Owner review of CU-006BR and then the integration decision for [#14](https://github.com/edner/CrisisUnit/pull/14). The open panel still covers part of the map. [R-04–R-08](BACKLOG.md#cu-006br-follow-up), human trackpad testing and Windows validation remain pending. [#15](https://github.com/edner/CrisisUnit/pull/15) remains a design reference. CU-006C has not started.
+
 ## CU-006B — Residence, doors and multiple floors
 
 **Published for review in [PR #14](https://github.com/edner/CrisisUnit/pull/14).** The branch `feature/cu-006b-residence` targets `feature/cu-006a-crisis-simulation` at `e2d068f`. The open CU-006A [PR #13](https://github.com/edner/CrisisUnit/pull/13) targets `develop/holiday-foundation` at `4faec85`. This keeps the residence review separate. Recheck the base and comparison against development after #13 lands. Neither review was merged during this delivery.
