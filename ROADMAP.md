@@ -2,7 +2,7 @@
 
 **Marco de desenvolvimento em 30/12/2026.** A [base consolidada](docs/PROJECT_STATUS.md#cu-006c-consolidation) de `develop/holiday-foundation` inclui a simulação de crise, a residência de dois pavimentos, assistência médica e evacuação. A [Art Bible v0.1](docs/design/ART_BIBLE.md) e as [propostas DES-01 a DES-14](docs/reviews/CU-006B_GAME_DESIGN_REVIEW.md) orientam as próximas entregas. O [PR #15](https://github.com/edner/CrisisUnit/pull/15) incorporou apenas documentação e mockups.
 
-Após o GO independente, o [PR #18](https://github.com/edner/CrisisUnit/pull/18) integrou a CU-006CR à CU-006C e o [PR #17](https://github.com/edner/CrisisUnit/pull/17) levou ambas a desenvolvimento. [CU6C-04 a CU6C-07](docs/BACKLOG.md#cu-006cr-follow-up) permanecem no backlog. R-05 recebeu os limites por instância, posições configuráveis e descritores de portas. A planta final de DES-01 fica para a CU-006E. Continuam pendentes [R-04 e R-06 a R-08](docs/BACKLOG.md#cu-006br-follow-up), o playtest humano com trackpad e a validação da exportação para Windows.
+Após o GO independente, o [PR #18](https://github.com/edner/CrisisUnit/pull/18) integrou a CU-006CR à CU-006C e o [PR #17](https://github.com/edner/CrisisUnit/pull/17) levou ambas a desenvolvimento. A [CU-006D](docs/reviews/CU-006D_TECHNICAL_REPORT.md) trata CU6C-04, CU6C-05, CU6C-07 e DES-04 em revisão. CU6C-06 continua para a CU-006E. R-05 recebeu os limites por instância, posições configuráveis e descritores de portas. A planta final de DES-01 fica para a CU-006E. Continuam pendentes [R-04, R-07 e R-08](docs/BACKLOG.md#cu-006br-follow-up), o playtest humano com trackpad e a validação da exportação para Windows.
 
 Meta: uma vertical slice v0.1 de 5–10 minutos; não um jogo comercial completo. Os dias são uma estimativa, não garantia. Priorizar P0 e suspender P1 se a base atrasar.
 | Dias | Entrega | Gate |
@@ -24,7 +24,7 @@ A janela original é uma estimativa. Reavaliar os dias após cada etapa com o pr
 | CU-006BR · Integrada | [Confiabilidade da residência](docs/reviews/CU-006BR_TECHNICAL_REPORT.md) com negociação acessível, movimentação por pavimento e rejeição de Face entre andares |
 | CU-006C · Integrada | [Assistência e evacuação](docs/decisions/0011-assistance-and-evacuation.md) no exercício House |
 | CU-006CR · Integrada | [Confiabilidade da assistência e evacuação](docs/reviews/CU-006CR_TECHNICAL_REPORT.md) |
-| CU-006D · Não iniciada | Após a modularização incremental de CU6C-07, aplicar [CU6C-04 e CU6C-05](docs/BACKLOG.md#cu-006cr-follow-up) aos objetivos, consequências e avaliação |
+| CU-006D · Em revisão | [Objetivos e avaliação](docs/decisions/0012-mission-outcomes.md), proteção, consequências e relatório final no exercício House |
 | CU-006E | Concluir DES-01 com escadas e mobiliário configuráveis, validar escolta entre pavimentos, integrar e testar Fractured Trust |
 
 ## Depois do gate P0

@@ -1,5 +1,5 @@
 # Testing
-Run the import, 30 headless suites and ten-frame smoke tests for both scenes from the repository root in a POSIX shell with Godot 4.8 standard installed.
+Run the import, 33 headless suites and ten-frame smoke tests for both scenes from the repository root in a POSIX shell with Godot 4.8 standard installed.
 
 ```sh
 sh game/tests/run_headless.sh
@@ -12,6 +12,14 @@ The runner checks Godot's exit status, rejects `ERROR` and `SCRIPT ERROR` messag
 The suites cover the original scheduler contract, the command graph, world routing and input through the viewport. The graph suite checks FIFO exclusivity, independent progress, joins and barriers, cycle rejection, deadlines, failure propagation, selective cancellation and matching event sequences across frame sizes. The world suite covers reservation rules, group edits, route failure and replanning from an interrupted position.
 
 The planning HUD suite drives real viewport events. It checks keyboard and pointer edits, cycle rejection, paused timing, progress, cancellation by ID, timeout reasons, scroll boundaries and reset. The graph suite also protects queue predecessors and checks changes to gate deadlines.
+
+## CU-006D
+
+Use the headless command above and run `sh game/tests/run_hud_review.sh` in a desktop session with GODOT_BIN set if needed. To reproduce the clean game check, extract `git archive 489b6e6 game` into an empty folder and run the same headless runner there.
+
+- [Civil protection](../game/tests/test_protection.gd) tests public eligibility, private revalidation, cancelled and concurrent escorts, support ownership and the D1 interruption at (−4.5, −0.2). It turns all sources away, compares two hidden positions, resumes and reopens the door at four step sizes.
+- [Mission outcomes](../game/tests/test_mission.gd) covers evidence, duplicate IDs, dependency order, hidden twins, all six outcomes, early closure, cancellation during handoff, Reset and defensive report copies. The full remote path compares objectives, events, duration, people and scores at 0.007, 0.017, 0.23, 0.5, 1, 2 and 10 s.
+- [Mission HUD](../game/tests/test_mission_hud.gd) uses scripted simulation inputs and viewport controls for Planning, Live, early confirmation, protection, debrief, Reset and return. At 1152×720, 1920×1080 and 2560×1080 inspect frames 46–49. Check that the tracker clears the dock, the early report preserves unresolved goals and the completed report fits. The runner now exercises 11 suites per size and saves 147 frames. [Results and human walkthrough](reviews/CU-006D_TECHNICAL_REPORT.md).
 
 ## CU-006CR
 

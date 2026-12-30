@@ -1,5 +1,11 @@
 # NPCs e informação parcial
 
+## CU-006D · Evidência pública e consequências
+
+O exercício jogável de House usa papéis de teste para a criança e a esposa. Um papel só se associa a um ID público após identificação frontal. O relato inicial não cria marcadores. A confirmação de cooperação permanece distinta de condição, proteção e evacuação. A seleção de Escort lê apenas o relato. A execução valida também o papel, a cooperação e a condição reais. A pessoa continua no último ponto confirmado se a ordem for interrompida.
+
+Os prazos do exercício médico original continuam nos testes. No novo treino há um ferido reportado e os papéis saudáveis permitem praticar proteção. Uma piora privada gera histórico separado, sem atualização do rastreador. No fechamento, uma perda ainda desconhecida pode ser informada apenas como fato agregado conforme a [política da ADR 0012](decisions/0012-mission-outcomes.md).
+
 ## Diretrizes do projeto
 
 Personagens usam estados finitos, eventos fictícios e variação reproduzível por semente. Civis e suspeitos têm comportamentos distintos. Cada observação tem fonte e confiança. Um NPC só reage ao que percebeu ou recebeu por um evento do cenário. A posição de agentes fora da sua percepção permanece desconhecida. A equipe executa ordens válidas, informa bloqueios e cancelamentos e conserva os objetivos definidos pelo jogador. O jogo funciona sem LLM ou serviço externo.

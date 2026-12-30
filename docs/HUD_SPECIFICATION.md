@@ -1,4 +1,13 @@
 # HUD
+
+## CU-006D · Objectives and debrief
+
+In **House**, select **Objectives** in the residence header. Its fraction counts resolved public objectives. The panel separates evidence from progress and stays above the timeline. Opening it closes Care and Negotiate without interrupting orders or the external line. Open either panel to dismiss Objectives. Use Tab to pause deliberately.
+
+For a healthy civilian use Observe, Assess and Talk, then **Care → Escort**. The Contacts panel retains Protected after safe arrival. The medical path still requires Assist, Escort and Evacuate. **Complete mission** becomes available when the essential goals are resolved. **End early → Confirm end** stops unfinished work. Close the tracker to disarm confirmation.
+
+The final report shows the last confirmed state for each known contact, any separate post-mission finding, the outcome, factors, score ceiling when applicable and scrollable events. **Reset exercise** or Shift + R restarts House. **Return to Lab** opens the original scene. [Captures and exercise](reviews/CU-006D_TECHNICAL_REPORT.md).
+
 Original mockups remain in README: dark navy/steel, cyan selected/friendly, amber unknown, clear readable typography. Designs are conceptual.
 | Region | Purpose |
 |---|---|
