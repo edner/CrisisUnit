@@ -10,6 +10,7 @@ class Change:
 	var index := -1
 	var actor := -1
 	var action: StringName
+	var door_id := -1
 	var contact_id := -1
 	var face_point := Vector2.INF
 	var duration: float
@@ -103,6 +104,7 @@ func _init(source: Array[Order], lanes: Dictionary[int, Array], running: bool, a
 			var copy := Order.new(id, old.actor, old.action, old.duration)
 			copy.state = old.state
 			copy.immediate = old.immediate
+			copy.door_id = old.door_id
 			copy.contact_id = old.contact_id
 			copy.face_point = old.face_point
 			copy.delay = old.delay
@@ -153,6 +155,7 @@ static func new_order(op: Change, source: Array[Order]) -> Order:
 	if not valid_options(op.options, source):
 		return null
 	var order := Order.new(source.size(), op.actor, op.action, op.duration)
+	order.door_id = op.door_id
 	order.contact_id = op.contact_id
 	order.face_point = op.face_point
 	if op.options:
@@ -226,6 +229,7 @@ func _apply_one(op: Change) -> bool:
 			if op.action.is_empty() or not is_finite(op.duration) or op.duration <= 0:
 				return false
 			if order.action != op.action:
+				order.door_id = -1
 				order.contact_id = -1
 				order.face_point = Vector2.INF
 			order.action = op.action

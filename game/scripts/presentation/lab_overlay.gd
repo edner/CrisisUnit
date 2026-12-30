@@ -9,6 +9,9 @@ const CYAN := Color("#5deaf2")
 const INK := Color("#091723")
 const COLORS: Array[Color] = [CYAN, Color("#a4f3b9"), Color("#bab3ff"), Color("#ffe58a")]
 
+var level := 0
+var fixture := 0
+var features: Dictionary[int, Rect2] = {}
 var camera: LabCamera
 var session: Session
 var selection: Array[int] = []
@@ -54,12 +57,16 @@ func _place_cover_tags() -> void:
 		for actor: int in cover_preview.slots:
 			occupied.append(Rect2(_marker_center(actor) - Vector2(12, 12), Vector2(24, 24)))
 	for i: int in range(session.positions.size()):
+		if session.level_of(i) != level:
+			continue
 		var point := display_point(i)
 		var head := _screen(point, 1.05)
 		occupied.append(Rect2(head - Vector2(11, 0), Vector2(22, 1)).expand(_screen(point)).grow(2))
 		if not previewing and not session.cover.has(i):
 			occupied.append(_tag(i))
 	for i: int in range(session.positions.size()):
+		if session.level_of(i) != level:
+			continue
 		if not previewing and not session.cover.has(i):
 			continue
 		var point := display_point(i)
@@ -81,6 +88,8 @@ func pick(screen: Vector2) -> int:
 	var nearest := -1
 	var best := INF
 	for i: int in range(session.positions.size()):
+		if session.level_of(i) != level:
+			continue
 		var point := display_point(i)
 		var body := Geometry2D.get_closest_point_to_segment(screen, _screen(point), _screen(point, 1.0))
 		var distance := screen.distance_to(body)
@@ -95,6 +104,8 @@ func pick(screen: Vector2) -> int:
 func enclosed() -> Array[int]:
 	var result: Array[int] = []
 	for i: int in range(session.positions.size()):
+		if session.level_of(i) != level:
+			continue
 		var point := display_point(i)
 		if marquee.has_point(_screen(point, 0.5)) or marquee.has_point(_screen(point)):
 			result.append(i)
@@ -104,11 +115,17 @@ func enclosed() -> Array[int]:
 func _draw() -> void:
 	for id: int in session.routes:
 		var actor: int = session.plan.orders[id].actor
+		if session.level_of(actor) != level:
+			continue
 		var slot := session.routes[id].slot
 		_draw_path(session.visible_path(id), actor, slot)
 	_place_cover_tags()
 	for i: int in range(session.positions.size()):
+		if session.level_of(i) != level:
+			continue
 		_draw_agent(i, display_point(i))
+	if session.house:
+		_draw_features()
 	_draw_contacts()
 	if cover_preview:
 		_draw_cover_preview()
@@ -125,8 +142,48 @@ func _draw() -> void:
 		draw_rect(marquee, CYAN, false, 1.5)
 
 
+func pick_feature(screen: Vector2) -> int:
+	for id: int in features:
+		if features[id].has_point(screen):
+			return id
+	return -2
+
+
+func _draw_features() -> void:
+	features.clear()
+	var occupied: Array[Rect2] = []
+	for actor: int in range(session.positions.size()):
+		if session.level_of(actor) == level:
+			occupied.append(_tag(actor).expand(_screen(display_point(actor))).grow(5))
+	for item: Report in contacts:
+		if item.level == level:
+			occupied.append(Rect2(_screen(item.position, 1.04), Vector2.ZERO).expand(_screen(item.position)).grow(12))
+	for index: int in range(4):
+		var id := level * 3 + index if index < 3 else -1
+		var point := Session.House.door(id).get_center() if id >= 0 else Vector2(6.2, 2.3)
+		var at := _screen(point, 0.55)
+		var opened := session.house.is_open(id)
+		var color := Ui.CYAN if id == -1 else (Ui.GREEN if opened else Ui.AMBER)
+		var label := "STAIRS" if id == -1 else "D%d %s" % [id + 1, "Open" if opened else "Shut"]
+		var tag := Rect2((at - Vector2(32, 38)).round(), Vector2(64, 20))
+		for offset: Vector2 in [Vector2.ZERO, Vector2(42, -16), Vector2(-42, -16), Vector2(-72, -22), Vector2(76, -18), Vector2(0, -40), Vector2(0, 54), Vector2(-66, 20), Vector2(66, 20)]:
+			var candidate := Rect2(tag.position + offset, tag.size)
+			if candidate.position.y > Ui.HEADER + 46 and not occupied.any(candidate.intersects):
+				tag = candidate
+				break
+		features[id] = tag
+		occupied.append(tag)
+		draw_line(at, tag.get_center(), color, 1.5, true)
+		draw_rect(tag, color if fixture == id else INK)
+		draw_rect(tag, color, false, 1)
+		draw_string(ThemeDB.fallback_font, tag.position + Vector2(0, 15), label,
+				HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 12, INK if fixture == id else color)
+
+
 func pick_contact(screen: Vector2) -> int:
 	for item: Report in contacts:
+		if item.level != level:
+			continue
 		if item.visible and contact_tags.has(item.id) and contact_tags[item.id].has_point(screen):
 			return item.id
 	return -1
@@ -135,16 +192,23 @@ func pick_contact(screen: Vector2) -> int:
 func _draw_contacts() -> void:
 	contact_tags.clear()
 	var occupied: Array[Rect2] = []
+	occupied.assign(features.values())
 	for i: int in range(session.positions.size()):
+		if session.level_of(i) != level:
+			continue
 		var point := display_point(i)
 		var area := _tag(i)
 		if session.cover.has(i):
 			area = area.grow_side(SIDE_LEFT, 18)
 		occupied.append(area.expand(_screen(point)).grow(2))
 	for item: Report in contacts:
+		if item.level != level:
+			continue
 		var head := _screen(item.position, 1.04)
 		occupied.append(Rect2(head - Vector2(8, 0), Vector2(16, 1)).expand(_screen(item.position)))
 	for item: Report in contacts:
+		if item.level != level:
+			continue
 		var head := _screen(item.position, 1.04)
 		var tag := Rect2((head - Vector2(17, 25)).round(), Vector2(34, 19))
 		for offset: Vector2 in [Vector2.ZERO, Vector2(39, 0), Vector2(-39, 0),

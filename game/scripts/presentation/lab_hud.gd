@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+signal switch_scenario
 signal selected(actor: int, toggle: bool)
 signal select_all
 signal action_requested(action: String)
@@ -27,6 +28,7 @@ const ContactPanel = preload("res://scripts/presentation/contact_panel.gd")
 
 enum ObserveMode { NORMAL, PEEK, HELD }
 
+var scenario: Button
 var timeline := Timeline.new()
 var contact_panel := ContactPanel.new()
 var line_panel := LinePanel.new()
@@ -78,9 +80,10 @@ func _header() -> void:
 	_mission = Ui.label(title, "", 13, Ui.MUTED)
 	_mission.custom_minimum_size.x = 172
 	Ui.button(row, "Negotiate   I", toggle_line, "I   External line", true)
+	scenario = Ui.button(row, "House", switch_scenario.emit, "Open the two-floor residence after Reset", true)
 	Ui.spacer(row)
 	_mode = Ui.button(row, "", toggle_mode.emit, "Tab   Switch modes without starting or resuming orders")
-	_mode.custom_minimum_size.x = 250
+	_mode.custom_minimum_size.x = 226
 	Ui.spacer(row)
 	_status = Ui.label(row, "", 16)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -251,6 +254,13 @@ func _update_status(plan: Plan) -> void:
 		_status.add_theme_stylebox_override("normal", Ui.style(color, 12, 6))
 		_status.add_theme_color_override("font_color", Ui.NAVY)
 	_status.text = "%s   %s     %05.1f s" % [icon, state, plan.elapsed]
+
+
+func show_levels(levels: Array[int]) -> void:
+	for i: int in range(levels.size()):
+		var button := _roster[i]
+		button.text = button.text.replace("A%d   " % (i + 1), "A%d·%s " % [i + 1, "G" if levels[i] == 0 else "U"])
+	_actions[0].tooltip_text = "M   Approach the selected door or stairs. Click ground for a free destination."
 
 
 func update_posture(conflict: String) -> void:

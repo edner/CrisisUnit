@@ -1,5 +1,6 @@
 extends Node3D
 
+const ResidenceBar = preload("res://scripts/presentation/residence_bar.gd")
 const LabMap = preload("res://scripts/world/lab_map.gd")
 const Session = preload("res://scripts/world/lab_session.gd")
 const LabCamera = preload("res://scripts/presentation/lab_camera.gd")
@@ -12,6 +13,8 @@ const DELAYS: Array[float] = [0.0, 1.0, 3.0, 5.0]
 const RELEASE := &"release"
 
 enum Mode { TACTICAL_PLANNING, LIVE_COMMAND }
+@export var residential := false
+var bar: ResidenceBar
 var mode := Mode.TACTICAL_PLANNING
 var session := Session.new()
 var camera := LabCamera.new()
@@ -52,6 +55,10 @@ var _aim: StringName = &"":
 
 
 func _ready() -> void:
+	if residential:
+		session = Session.new(5, true)
+		world.residential = true
+		camera.toolbar_height = 46
 	get_window().focus_exited.connect(_release_on_focus_loss)
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	add_child(world)
@@ -69,6 +76,16 @@ func _ready() -> void:
 	session.plan.failed.connect(_on_order_changed)
 	hud.layer = 2
 	add_child(hud)
+	hud.switch_scenario.connect(_switch_scenario)
+	if residential:
+		hud.scenario.text = "Lab"
+		hud.scenario.tooltip_text = "Return to the command lab after Reset"
+		bar = ResidenceBar.new()
+		hud.add_child(bar)
+		hud.move_child(bar, hud.line_panel.get_index())
+		bar.view_requested.connect(_view_floor)
+		bar.focus_requested.connect(_focus_feature)
+		bar.action_requested.connect(_feature_action)
 	hud.selected.connect(_select)
 	hud.select_all.connect(_all)
 	hud.action_requested.connect(_queue)
@@ -102,8 +119,56 @@ func _ready() -> void:
 
 func _set_map(board: LabMap) -> void:
 	camera.map = board
-	world.set_map(board)
+	world.set_map(board, session.house, overlay.level)
 	_refresh()
+
+
+func _switch_scenario() -> void:
+	if session.clock.started or not session.plan.orders.is_empty():
+		_refresh("Reset before changing scenarios.")
+		return
+	var path := "res://scenes/command_lab.tscn" if residential else "res://scenes/residence.tscn"
+	get_tree().change_scene_to_file(path)
+
+
+func _view_floor(level: int) -> void:
+	if level == overlay.level:
+		return
+	hud.timeline.stop_targeting()
+	_aim = &""
+	_drag_button = MOUSE_BUTTON_NONE
+	overlay.marquee = Rect2()
+	overlay.level = level
+	overlay.fixture = level * 3
+	overlay.contact_tags.clear()
+	overlay.features.clear()
+	overlay.cover_tags.clear()
+	_refresh()
+
+
+func _focus_feature(id: int) -> void:
+	if id == -2:
+		id = overlay.level * 3 + (overlay.fixture + 1) % 3
+	overlay.fixture = id
+	_aim = &""
+	_refresh()
+
+
+func _on_view() -> bool:
+	return not residential or selection.all(func(a: int) -> bool: return session.level_of(a) == overlay.level)
+
+
+func _feature_action(action: StringName) -> void:
+	if not _on_view() or hud.timeline.picking():
+		_refresh("Finish editing and select one agent on this floor.")
+		return
+	_aim = &""
+	var live := mode == Mode.LIVE_COMMAND
+	var options := null if live else _next
+	if action == &"Approach":
+		_submitted(session.approach(selection, overlay.fixture, live, options))
+	else:
+		_submitted(session.interact(selection, action, overlay.fixture, live, options))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -132,6 +197,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		elif event.keycode == KEY_R and event.shift_pressed:
 			_reset()
+		elif residential and event.keycode in [KEY_PAGEUP, KEY_PAGEDOWN]:
+			_view_floor(1 if event.keycode == KEY_PAGEUP else 0)
 		elif event.keycode == KEY_I:
 			hud.toggle_line()
 		elif event.keycode == KEY_N:
@@ -228,8 +295,11 @@ func _input(event: InputEvent) -> void:
 			elif event.position.distance_to(_origin) <= 5 and get_viewport().gui_get_hovered_control() == null:
 				var actor := overlay.pick(event.position)
 				var contact := overlay.pick_contact(event.position)
+				var feature := overlay.pick_feature(event.position)
 				if not _aim.is_empty():
 					_aim_at(event.position)
+				elif hud.timeline.target_id < 0 and feature != -2:
+					_focus_feature(feature)
 				elif hud.timeline.target_id < 0 and actor >= 0:
 					_select(actor, _additive)
 				elif hud.timeline.target_id < 0 and contact > 0:
@@ -251,6 +321,8 @@ func _select(actor: int, toggle: bool) -> void:
 		selection.erase(actor)
 	else:
 		selection.append(actor)
+	if residential and not toggle:
+		_view_floor(session.level_of(actor))
 	_refresh()
 
 
@@ -396,6 +468,11 @@ func _target_changed(id: int) -> void:
 	overlay.target_id = id
 	if id >= 0:
 		overlay.target_cell = session.routes[id].points[-1]
+		if residential:
+			overlay.level = session.level_of(session.plan.orders[id].actor)
+			overlay.fixture = overlay.level * 3
+			_sync_floor()
+			_sync_units()
 	overlay.queue_redraw()
 	hud.show_notice(session.plan, selection, "", _next)
 
@@ -473,6 +550,8 @@ func _move(screen: Vector2) -> void:
 			_reject_target("Route blocked. Click open ground or use arrows.")
 		else:
 			_apply_target(camera.ground_at(screen).snappedf(LabMap.CELL))
+	elif not _on_view():
+		_refresh("Select agents on the displayed floor.")
 	elif camera.hits_block(screen):
 		_refresh("Route blocked • Choose open ground.")
 	elif mode == Mode.LIVE_COMMAND:
@@ -485,6 +564,7 @@ func _cycle_contact() -> void:
 	var count := overlay.contacts.size()
 	if count > 0:
 		contact_id = (contact_id % count) + 1
+		_view_floor(overlay.contacts[contact_id - 1].level)
 		_sync_contacts()
 
 
@@ -551,6 +631,9 @@ func _cancel_aim() -> void:
 
 
 func _toggle_aim(action: StringName) -> void:
+	if not _on_view():
+		_refresh("Select agents on the displayed floor.")
+		return
 	if _aim == action:
 		_cancel_aim()
 		return
@@ -593,6 +676,9 @@ func _aim_at(screen: Vector2) -> void:
 
 
 func _queue(action: String, keyboard := false) -> void:
+	if residential and action == "Move":
+		_feature_action(&"Approach")
+		return
 	if action in ["Face", "Cover"]:
 		_toggle_aim(action)
 		return
@@ -680,6 +766,8 @@ func _reset() -> void:
 	_key_peeks.clear()
 	_mouse_peeks.clear()
 	session.reset()
+	overlay.level = 0
+	overlay.fixture = 0
 	hud.line_panel.reset()
 	_pick_low = false
 	_group_line = false
@@ -691,6 +779,13 @@ func _reset() -> void:
 
 
 func _on_order_changed(_id: int) -> void:
+	if residential:
+		var order := session.plan.orders[_id]
+		if order.action == Session.House.STAIRS and order.state == Order.State.DONE and selection == [order.actor]:
+			overlay.level = session.level_of(order.actor)
+			overlay.fixture = -1
+			_aim = &""
+			_drag_button = MOUSE_BUTTON_NONE
 	_orders_changed = true
 
 
@@ -707,8 +802,23 @@ func _process(delta: float) -> void:
 			hud.update_clock(session.plan)
 
 
+func _sync_floor() -> void:
+	var board := session.house.boards[overlay.level]
+	if camera.map != board:
+		overlay.features.clear()
+		overlay.contact_tags.clear()
+		overlay.cover_tags.clear()
+		camera.map = board
+		world.set_map(board, session.house, overlay.level)
+	var available := selection.size() == 1 and _on_view()
+	if mode == Mode.LIVE_COMMAND:
+		available = available and session.plan.can_dispatch()
+	bar.display(session.house, overlay.level, overlay.fixture, available)
+
+
 func _sync_units() -> void:
 	for i: int in range(session.positions.size()):
+		world.units[i].visible = session.level_of(i) == overlay.level
 		world.units[i].position = LabMap.world(overlay.display_point(i))
 		var heading := session.headings[i]
 		world.units[i].rotation.y = atan2(heading.x, heading.y)
@@ -726,14 +836,18 @@ func _sync_contacts() -> void:
 		contact_id = -1 if reports.is_empty() else 1
 	overlay.contacts = reports
 	overlay.focused = contact_id
-	world.show_contacts(reports)
+	world.show_contacts(reports, overlay.level)
 	var conflict := session.talk_conflict(selection, contact_id, mode == Mode.LIVE_COMMAND)
 	hud.contact_panel.display(reports[contact_id - 1] if contact_id > 0 else null, reports.size(), conflict)
+	if residential and contact_id > 0:
+		hud.contact_panel.title.text += " · " + ("G" if reports[contact_id - 1].level == 0 else "U")
 	overlay.queue_redraw()
 
 
 func _refresh(message: String = "") -> void:
 	_orders_changed = false
+	if residential:
+		_sync_floor()
 	_refresh_line()
 	_sync_units()
 	overlay.selection = selection
@@ -759,5 +873,7 @@ func _refresh(message: String = "") -> void:
 			message = session.live_conflict(selection)
 	hud.refresh(session.plan, selection, message, _next, live, _aim, _group_line, _first_low,
 			session.cover, session.low, observe)
+	if residential:
+		hud.show_levels(session.house.levels)
 	if _aim == Session.COVER:
 		_preview_cover(_preview_screen, message.is_empty())

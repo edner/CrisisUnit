@@ -1,6 +1,7 @@
 extends RefCounted
 ## Public contact IDs follow discovery order. A report is never a live NPC reference.
 const Board = preload("res://scripts/world/lab_map.gd")
+const House = preload("res://scripts/world/residence.gd")
 const Npc = preload("res://scripts/world/npc_state.gd")
 
 class Report:
@@ -8,6 +9,7 @@ class Report:
 
 	var id: int
 	var visible := false
+	var level := 0
 	var position: Vector2
 	var sources: Array[int] = []
 	var frontal_sources: Array[int] = []
@@ -27,6 +29,7 @@ class Report:
 		var result := Report.new()
 		result.id = id
 		result.visible = visible
+		result.level = level
 		result.position = position
 		result.sources = sources.duplicate()
 		result.frontal_sources = frontal_sources.duplicate()
@@ -65,13 +68,16 @@ func faces(id: int, actor: int) -> bool:
 
 
 func sample(board: Board, agents: Array[Vector2], headings: Array[Vector2], people: Array[Npc],
-		round_id: int, at: float, observers: Array[int] = [], mission_at := 0.0) -> void:
+		round_id: int, at: float, observers: Array[int] = [], mission_at := 0.0, house: House = null) -> void:
 	for index: int in range(people.size()):
 		var npc := people[index]
 		var sources: Array[int] = []
 		var frontal: Array[int] = []
 		for actor: int in range(agents.size()):
-			var zone := board.sight(agents[actor], headings[actor], npc.position)
+			if house and house.levels[actor] != npc.level:
+				continue
+			var floor_map := house.boards[npc.level] if house else board
+			var zone := floor_map.sight(agents[actor], headings[actor], npc.position)
 			if zone != Board.Sight.HIDDEN:
 				sources.append(actor)
 			if zone == Board.Sight.FRONT:
@@ -89,6 +95,7 @@ func sample(board: Board, agents: Array[Vector2], headings: Array[Vector2], peop
 		var item := _records[slot]
 		item.id = slot + 1
 		item.visible = true
+		item.level = npc.level
 		item.position = npc.position
 		item.sources = sources
 		item.frontal_sources = frontal
