@@ -63,7 +63,9 @@ var _aim: StringName = &"":
 
 func _ready() -> void:
 	if residential:
-		session = Session.new(5, true)
+		var exercise := Session.Exercise.new()
+		exercise.family_drill = true
+		session = Session.new(5, true, null, exercise)
 		world.residential = true
 		camera.toolbar_height = 46
 		hud.line_panel.toolbar_height = camera.toolbar_height

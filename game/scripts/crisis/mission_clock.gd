@@ -7,23 +7,27 @@ const EPSILON := 1.0e-12
 var elapsed := 0.0
 var tick := 0
 var started := false
+var finished := false
 var paused := false
 var round_origin := 0.0
 var on_tick: Callable
 var active: bool:
 	get:
-		return started and not paused
+		return started and not paused and not finished
 
 
 func reset() -> void:
 	elapsed = 0.0
 	tick = 0
 	round_origin = 0.0
+	finished = false
 	started = false
 	paused = false
 
 
 func resume() -> void:
+	if finished:
+		return
 	started = true
 	paused = false
 

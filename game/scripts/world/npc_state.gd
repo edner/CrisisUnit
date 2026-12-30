@@ -8,6 +8,7 @@ var care := Care.new()
 
 var level := 0
 var position: Vector2
+var identity := ""
 var suspect: bool
 var stressed: bool
 var state := State.UNAWARE

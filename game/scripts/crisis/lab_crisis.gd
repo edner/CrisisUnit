@@ -31,6 +31,8 @@ class Walker:
 		return true
 
 
+signal deteriorated(index: int, condition: String)
+
 var line: Negotiation
 var support: Support
 var _people: Array[Npc]
@@ -68,8 +70,12 @@ func add_route(index: int, points: Array[Vector2], depart := INTRO) -> bool:
 func step_on_floors(tick: int, boards: Array[Board]) -> bool:
 	line.step(tick)
 	support.step(tick)
-	for npc: Npc in _people:
+	for index: int in range(_people.size()):
+		var npc := _people[index]
+		var previous := npc.care.health.condition
 		npc.care.health.step(tick)
+		if previous != npc.care.health.condition:
+			deteriorated.emit(index, npc.care.health.label())
 		if npc.deceased() and npc.state == Npc.State.COMMUNICATING:
 			# The agent still waits until the normal reply deadline.
 			npc.interrupt()

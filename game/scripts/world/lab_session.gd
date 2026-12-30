@@ -1,5 +1,7 @@
 extends RefCounted
 ## Translates lab intents to scheduler orders without depending on scene nodes.
+const MissionRun = preload("res://scripts/mission/mission_run.gd")
+const ExerciseGoals = preload("res://scripts/mission/exercise_goals.gd")
 const Plan = preload("res://scripts/command_plan.gd")
 const House = preload("res://scripts/world/residence.gd")
 const LabMap = preload("res://scripts/world/lab_map.gd")
@@ -32,6 +34,7 @@ signal map_changed(board: LabMap)
 var plan := Plan.new()
 var clock := Plan.Clock.new()
 var crisis: Crisis
+var _mission: MissionRun
 var _medical: Medical
 var groups := Groups.new(LabMap.SPAWNS.size())
 var house: House
@@ -126,11 +129,43 @@ func _on_clear() -> void:
 		_headings.fill(Vector2.UP)
 		crisis.path = _exercise.route.duplicate()
 		_knowledge.injury_report = _exercise.statement
+		_mission = MissionRun.new(clock, ExerciseGoals.build(_exercise.family_drill), _exercise.statement)
+		_knowledge.observed.connect(_mission.observe)
+		crisis.deteriorated.connect(_mission.consequence)
+		crisis.line.published.connect(_mission.dialogue)
+		crisis.support.published.connect(_mission.support)
 	var floors: Array[int] = []
 	_coverage.reset(_positions, house.levels if house else floors)
 	_medical = Medical.new(_knowledge, _people, crisis.support, clock)
 	_present()
 	_perceive()
+
+
+func objectives() -> Array[Dictionary]:
+	if _mission:
+		return _mission.objectives()
+	return []
+
+
+func mission_events() -> Array[Dictionary]:
+	if _mission:
+		return _mission.history()
+	return []
+
+
+func mission_report() -> Dictionary:
+	return _mission.report() if _mission else {}
+
+
+func mission_revision() -> int:
+	return _mission.revision if _mission else 0
+
+
+func end_mission(early := false) -> bool:
+	if not _mission or (not early and not _mission.complete()) or not plan.close_mission():
+		return false
+	_mission.finish(contacts(), crisis)
+	return true
 
 
 func _tick_crisis(tick: int) -> void:
@@ -370,6 +405,8 @@ func posture_conflict(actors: Array[int]) -> String:
 		return "Select agents first."
 	if plan.paused or clock.paused:
 		return "Paused • Resume or set the posture in a Cover preview."
+	if clock.finished:
+		return "Mission ended."
 	return _coverage.posture_conflict(actors, plan, routes)
 
 
@@ -720,10 +757,12 @@ func _display_time(order: Order) -> float:
 
 
 func can_go() -> bool:
-	return plan.can_execute() or (not plan.running and not clock.active)
+	return not clock.finished and (plan.can_execute() or (not plan.running and not clock.active))
 
 
 func go() -> bool:
+	if clock.finished:
+		return false
 	if plan.can_execute():
 		return plan.execute()
 	if plan.running or clock.active:
@@ -951,6 +990,8 @@ func _commit_world(batch: Array[Plan.Event]) -> void:
 				routes.erase(id)
 		if order.action in Care.ACTIONS:
 			_medical.commit(order)
+		if _mission and order.contact_id > 0 and order.state == Plan.State.DONE:
+			_mission.contact_order(order, _knowledge.report(order.contact_id))
 	if not changed:
 		return
 	if house:

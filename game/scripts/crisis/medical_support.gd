@@ -10,6 +10,8 @@ class Report:
 	var history: Array[String] = []
 
 
+signal published(sequence: int, phase: String)
+
 var _clock: Clock
 var _phase := Phase.NOT_REQUESTED
 var _arrival := -1
@@ -33,6 +35,7 @@ func report() -> Report:
 func _publish(phase: Phase) -> void:
 	_phase = phase
 	_history.append("%.3f %s" % [_clock.elapsed, Phase.keys()[phase]])
+	published.emit(_history.size(), Phase.keys()[phase])
 
 
 func request(response_seconds := 5) -> bool:
@@ -44,6 +47,8 @@ func request(response_seconds := 5) -> bool:
 
 
 func step(tick: int) -> void:
+	if _clock.finished:
+		return
 	if _phase == Phase.REQUESTED:
 		_publish(Phase.EN_ROUTE)
 	if _phase == Phase.EN_ROUTE and tick >= _arrival:

@@ -26,6 +26,8 @@ class Report:
 	var mission_time := 0.0
 
 
+signal published(sequence: int, kind: StringName, message: String)
+
 var revision := 0
 var _phase := Phase.OFFLINE
 var _approach := -1
@@ -71,6 +73,7 @@ func _publish(kind: StringName, message: String) -> void:
 	_events.append(kind)
 	_history.append("%05.1f   %s" % [_clock.elapsed, message])
 	revision += 1
+	published.emit(revision, kind, message)
 
 
 func contact() -> bool:

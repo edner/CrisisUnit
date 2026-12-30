@@ -27,6 +27,7 @@ class Report:
 	var safe: bool:
 		get:
 			return evacuated or protected
+	var identity := ""
 	var role := ""
 	var reaction := ""
 	var confidence: Confidence:
@@ -55,12 +56,15 @@ class Report:
 		result.protected = protected
 		result.cooperative = cooperative
 		result.interrupted_escort = interrupted_escort
+		result.identity = identity
 		result.role = role
 		result.reaction = reaction
 		return result
 
 
 # Unverified exercise statement, deliberately not linked to an observed identity.
+signal observed(item: Report)
+
 var injury_report := ""
 var _records: Array[Report] = []
 var _replies: Dictionary[int, String] = {}
@@ -162,7 +166,8 @@ func sample(board: Board, agents: Array[Vector2], headings: Array[Vector2], peop
 			if slot >= 0:
 				_records[slot].visible = false
 			continue
-		if slot < 0:
+		var first := slot < 0
+		if first:
 			slot = _records.size()
 			_discovered.append(index)
 			_records.append(Report.new())
@@ -176,9 +181,13 @@ func sample(board: Board, agents: Array[Vector2], headings: Array[Vector2], peop
 		item.round_id = round_id
 		item.seen_at = at
 		item.mission_at = mission_at
+		if first:
+			observed.emit(item.copy())
 		for actor: int in observers:
-			if frontal.has(actor):
+			if frontal.has(actor) and item.role.is_empty():
 				item.role = "Suspect" if npc.suspect else "Civilian"
+				item.identity = npc.identity
+				observed.emit(item.copy())
 				break
 		# House contacts can deteriorate privately. Publish confirmed dialogue
 		# outcomes, never a change of posture that would reveal a private deadline.
